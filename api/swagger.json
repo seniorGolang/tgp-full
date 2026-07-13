@@ -1,0 +1,3700 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "test server service API",
+        "description": "Integration test API demonstrating all plugin annotation formats",
+        "version": "v1.0.0"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:9000",
+            "description": "local"
+        },
+        {
+            "url": "http://staging.local:9000",
+            "description": "staging"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Annotations",
+            "description": "Демонстрация форматов аннотаций"
+        },
+        {
+            "name": "AnnotationsOverride",
+            "description": "Контракт для проверки всех форматов аннотаций плагинов"
+        },
+        {
+            "name": "Http",
+            "description": "Http — контракт только HTTP: все аспекты сервера (method, path, query, headers, cookies, body, multipart, errors)."
+        },
+        {
+            "name": "Hybrid",
+            "description": "Гибридный контракт: JSON-RPC и HTTP на одном интерфейсе"
+        },
+        {
+            "name": "Modes",
+            "description": "Демонстрация explicit, implicit и body режимов транспорта"
+        },
+        {
+            "name": "Overrides",
+            "description": "Демонстрация handler= и http-response= аннотаций"
+        },
+        {
+            "name": "Rpc",
+            "description": "Rpc — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки)."
+        },
+        {
+            "name": "Shapes",
+            "description": "Проверка алиасов DTO и внешних типов"
+        },
+        {
+            "name": "demo",
+            "description": "Дополнительный тег группировки"
+        }
+    ],
+    "paths": {
+        "/api/v1/annotations/arg-desc": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "description": "ArgDesc — dot-notation desc на аргументе.",
+                "operationId": "AnnotationsArgDesc",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "description": "Bearer token from dot notation",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "description": "Bearer token from dot notation"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsArgDescResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/cookie-required": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Required cookie parameter",
+                "description": "CookieRequired — explicit cookie и dot-notation required.",
+                "operationId": "AnnotationsCookieRequired",
+                "parameters": [
+                    {
+                        "in": "cookie",
+                        "name": "SessionId",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsCookieRequiredResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/deprecated": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Deprecated operation",
+                "description": "DeprecatedOp — устаревшая операция.",
+                "operationId": "AnnotationsDeprecatedOp",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsDeprecatedOpResponse"
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": true
+            }
+        },
+        "/api/v1/annotations/dto": {
+            "post": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Annotated DTO body",
+                "description": "PostAnnotated — JSON body с аннотированным DTO.",
+                "operationId": "AnnotationsPostAnnotated",
+                "requestBody": {
+                    "description": "Тело запроса с dto.Annotated",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AnnotationsPostAnnotatedRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsPostAnnotatedResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/form": {
+            "post": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "description": "FormBody — application/x-www-form-urlencoded и form: тег.",
+                "operationId": "AnnotationsFormBody",
+                "requestBody": {
+                    "description": "Форма с переименованным полем displayName",
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AnnotationsFormBodyRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsFormBodyResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/header-required": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Required header parameter",
+                "description": "Демонстрирует explicit header и token.required",
+                "operationId": "AnnotationsHeaderRequired",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Auth-Token",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsHeaderRequiredResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/inline-status": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "HTTP inline single result",
+                "description": "InlineStatus — enableInlineSingle для HTTP-ответа.",
+                "operationId": "AnnotationsInlineStatus",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/inline-struct": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Inline struct response",
+                "description": "InlineStructResult — json:inline для результата-структуры.",
+                "operationId": "AnnotationsInlineStructResult",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "value"
+                                    ],
+                                    "properties": {
+                                        "value": {
+                                            "type": "string",
+                                            "description": "Inline field value"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/method-tags": {
+            "get": {
+                "tags": [
+                    "AnnotationsOverride"
+                ],
+                "summary": "Method-level swagger tags",
+                "description": "MethodSwaggerTags — переопределение swaggerTags на уровне метода.",
+                "operationId": "AnnotationsMethodSwaggerTags",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsMethodSwaggerTagsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/query-optional": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Optional query parameter",
+                "description": "QueryOptional — необязательный query-параметр (pointer).",
+                "operationId": "AnnotationsQueryOptional",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "filter",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsQueryOptionalResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/query-required": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Required query parameter",
+                "description": "QueryRequired — обязательный query-параметр (value type).",
+                "operationId": "AnnotationsQueryRequired",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsQueryRequiredResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/result-header": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Result mapped to response header",
+                "description": "ResultHeader — результат метода маппится в response header.",
+                "operationId": "AnnotationsResultHeader",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnotationsResultHeaderResponse"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Correlation-Id": {
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/created": {
+            "post": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "PostWithSuccess — кастомный код успеха http-success=201.",
+                "operationId": "HttpPostWithSuccess",
+                "requestBody": {
+                    "description": "PostWithSuccess — кастомный код успеха http-success=201.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HttpPostWithSuccessRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpPostWithSuccessResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/download-multi": {
+            "get": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "DownloadMultipart — несколько io.ReadCloser → multipart ответ.",
+                "operationId": "HttpDownloadMultipart",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "multipart/form-data": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "part1": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        },
+                                        "part2": {
+                                            "type": "string",
+                                            "format": "binary"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/error": {
+            "get": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "ReturnsError — возвращает errs.NotFound (проверка маппинга ошибок).",
+                "operationId": "HttpReturnsError",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpReturnsErrorResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/http/getByQuery": {
+            "get": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "GetByQuery — GET с query-параметром.",
+                "operationId": "HttpGetByQuery",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpGetByQueryResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/http/patch": {
+            "patch": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "Patch — PATCH с path и body.",
+                "operationId": "HttpPatch",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "Patch — PATCH с path и body.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HttpPatchRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpPatchResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/hybrid/echo": {
+            "get": {
+                "tags": [
+                    "Hybrid"
+                ],
+                "summary": "Hybrid HTTP echo",
+                "description": "HttpEcho — явный HTTP-метод на том же интерфейсе.",
+                "operationId": "HybridHttpEcho",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "msg",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HybridHttpEchoResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/hybrid/rpcPing": {
+            "post": {
+                "tags": [
+                    "Hybrid"
+                ],
+                "description": "RpcPing — только JSON-RPC (без http-method).",
+                "operationId": "HybridRpcPing",
+                "requestBody": {
+                    "description": "RpcPing — только JSON-RPC (без http-method).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/HybridRpcPingRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/HybridRpcPingResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/item": {
+            "post": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "PostBody — POST с JSON body.",
+                "operationId": "HttpPostBody",
+                "requestBody": {
+                    "description": "PostBody — POST с JSON body.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HttpPostBodyRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpPostBodyResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/item/options": {
+            "options": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "OptionsProbe — OPTIONS для проверки http-method.",
+                "operationId": "HttpOptionsProbe",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpOptionsProbeResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/item/{id}": {
+            "get": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "GetByPath — GET с параметром пути (:id).",
+                "operationId": "HttpGetByPath",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpGetByPathResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "Put — PUT с path и body.",
+                "operationId": "HttpPut",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "Put — PUT с path и body.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HttpPutRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpPutResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "Delete — DELETE с path.",
+                "operationId": "HttpDelete",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpDeleteResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/body-cookie": {
+            "post": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Body mode cookie",
+                "description": "BodyCookie — cookie в режиме body (overlay в JSON body).",
+                "operationId": "ModesBodyCookie",
+                "parameters": [
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "BodyCookie — cookie в режиме body (overlay в JSON body).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ModesBodyCookieRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesBodyCookieResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/body-header": {
+            "post": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Body mode header",
+                "description": "BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).",
+                "operationId": "ModesBodyHeader",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ModesBodyHeaderRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesBodyHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/explicit-cookie": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Explicit cookie mode",
+                "description": "ExplicitCookie — cookie в режиме explicit.",
+                "operationId": "ModesExplicitCookie",
+                "parameters": [
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesExplicitCookieResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/implicit-header": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Implicit header mode",
+                "description": "ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).",
+                "operationId": "ModesImplicitHeader",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Locale",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesImplicitHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/overrides/echo": {
+            "get": {
+                "tags": [
+                    "Overrides"
+                ],
+                "summary": "Custom http-response writer",
+                "description": "CustomEcho — кастомная запись HTTP-ответа через http-response.",
+                "operationId": "OverridesCustomEcho",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "text",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Ответ определяется кастомным обработчиком"
+                    }
+                }
+            }
+        },
+        "/api/v1/overrides/ping": {
+            "get": {
+                "tags": [
+                    "Overrides"
+                ],
+                "summary": "Custom fiber handler",
+                "description": "CustomPing — полностью свой обработчик маршрута.",
+                "operationId": "OverridesCustomPing",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OverridesCustomPingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/rpc/add": {
+            "post": {
+                "tags": [
+                    "Rpc"
+                ],
+                "description": "Add — несколько параметров.",
+                "operationId": "RpcAdd",
+                "requestBody": {
+                    "description": "Add — несколько параметров.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RpcAddRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RpcAddResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/rpc/do": {
+            "post": {
+                "tags": [
+                    "Rpc"
+                ],
+                "description": "Do — метод без параметров.",
+                "operationId": "RpcDo",
+                "requestBody": {
+                    "description": "Do — метод без параметров.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RpcDoRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RpcDoResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/rpc/echo": {
+            "post": {
+                "tags": [
+                    "Rpc"
+                ],
+                "description": "Echo — один параметр.",
+                "operationId": "RpcEcho",
+                "requestBody": {
+                    "description": "Echo — один параметр.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RpcEchoRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RpcEchoResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                    "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                    "id": {
+                                                    "type": "number"
+                                                },
+                    "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                }
+            }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/rpc/echoAnnotated": {
+            "post": {
+                "tags": [
+                    "Rpc"
+                ],
+                "summary": "Echo annotated DTO",
+                "description": "Передаёт dto.Annotated в params и result",
+                "operationId": "RpcEchoAnnotated",
+                "requestBody": {
+                    "description": "Передаёт dto.Annotated в params и result",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RpcEchoAnnotatedRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RpcEchoAnnotatedResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/rpc/inlineSingle": {
+            "post": {
+                "tags": [
+                    "Rpc"
+                ],
+                "description": "InlineSingle — один результат, enableInlineSingle (result без обёртки).",
+                "operationId": "RpcInlineSingle",
+                "requestBody": {
+                    "description": "InlineSingle — один результат, enableInlineSingle (result без обёртки).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RpcInlineSingleRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/rpc/returnsError": {
+            "post": {
+                "tags": [
+                    "Rpc"
+                ],
+                "description": "ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).",
+                "operationId": "RpcReturnsError",
+                "requestBody": {
+                    "description": "ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RpcReturnsErrorRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RpcReturnsErrorResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/rpc/secretGreeting": {
+            "post": {
+                "tags": [
+                    "Rpc"
+                ],
+                "description": "SecretGreeting — log-skip на аргументе метода.",
+                "operationId": "RpcSecretGreeting",
+                "requestBody": {
+                    "description": "SecretGreeting — log-skip на аргументе метода.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RpcSecretGreetingRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RpcSecretGreetingResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/echoEntity": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "description": "EchoEntity — JSON-RPC round-trip struct с алиасами.",
+                "operationId": "ShapesEchoEntity",
+                "requestBody": {
+                    "description": "EchoEntity — JSON-RPC round-trip struct с алиасами.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/ShapesEchoEntityRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/ShapesEchoEntityResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/entity": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "summary": "Post entity with alias fields",
+                "description": "PostEntity — HTTP body с dto.Entity (swagger + HTTP client).",
+                "operationId": "ShapesPostEntity",
+                "requestBody": {
+                    "description": "PostEntity — HTTP body с dto.Entity (swagger + HTTP client).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ShapesPostEntityRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShapesPostEntityResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/parseFilter": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "description": "ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.",
+                "operationId": "ShapesParseFilter",
+                "requestBody": {
+                    "description": "ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/ShapesParseFilterRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/ShapesParseFilterResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/parseFilterDirect": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "description": "ParseFilterDirect — прямой внешний тип в аргументе.",
+                "operationId": "ShapesParseFilterDirect",
+                "requestBody": {
+                    "description": "ParseFilterDirect — прямой внешний тип в аргументе.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/ShapesParseFilterDirectRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/ShapesParseFilterDirectResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/stream/download": {
+            "get": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "Download — один io.ReadCloser: тело ответа одним потоком (не multipart).",
+                "operationId": "HttpDownload",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/stream/pipe": {
+            "post": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "Pipe — in io.Reader, out io.ReadCloser: поток через (request body → response body).",
+                "operationId": "HttpPipe",
+                "requestBody": {
+                    "description": "Pipe — in io.Reader, out io.ReadCloser: поток через (request body → response body).",
+                    "content": {
+                        "application/octet-stream": {
+                            "schema": {
+                                "type": "string",
+                                "format": "binary"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/octet-stream": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/stream/upload": {
+            "post": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "Upload — один io.Reader: тело запроса одним потоком (не multipart).",
+                "operationId": "HttpUpload",
+                "requestBody": {
+                    "description": "Upload — один io.Reader: тело запроса одним потоком (не multipart).",
+                    "content": {
+                        "application/octet-stream": {
+                            "schema": {
+                                "type": "string",
+                                "format": "binary"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpUploadResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/upload": {
+            "post": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "MultipartUpload — один io.Reader + http-multipart (одна часть multipart).",
+                "operationId": "HttpMultipartUpload",
+                "requestBody": {
+                    "description": "MultipartUpload — один io.Reader + http-multipart (одна часть multipart).",
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "file": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                }
+                            },
+                            "encoding": {
+                                "file": {
+                                    "contentType": "application/octet-stream"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpMultipartUploadResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/upload-multi": {
+            "post": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "MultipartUploadMulti — несколько io.Reader → multipart (несколько частей).",
+                "operationId": "HttpMultipartUploadMulti",
+                "requestBody": {
+                    "description": "MultipartUploadMulti — несколько io.Reader → multipart (несколько частей).",
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "partA": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    },
+                                    "partB": {
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                }
+                            },
+                            "encoding": {
+                                "partA": {
+                                    "contentType": "text/plain"
+                                },
+                                "partB": {
+                                    "contentType": "application/octet-stream"
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpMultipartUploadMultiResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/with-cookie": {
+            "get": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "GetWithCookie — GET, аргумент из cookie (explicit).",
+                "operationId": "HttpGetWithCookie",
+                "parameters": [
+                    {
+                        "in": "cookie",
+                        "name": "SessionId",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpGetWithCookieResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/with-header": {
+            "get": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "GetWithHeader — GET, аргумент из заголовка (explicit).",
+                "operationId": "HttpGetWithHeader",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Custom",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpGetWithHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/xml/echo": {
+            "post": {
+                "tags": [
+                    "Http"
+                ],
+                "description": "XmlRoundTrip — XML request/response content types.",
+                "operationId": "HttpXmlRoundTrip",
+                "requestBody": {
+                    "description": "XmlRoundTrip — XML request/response content types.",
+                    "content": {
+                        "application/xml": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HttpXmlRoundTripRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/xml": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HttpXmlRoundTripResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AnnotationsArgDescRequest": {
+                "type": "object",
+                "required": [
+                    "token"
+                ],
+                "properties": {
+                    "token": {
+                        "type": "string",
+                        "description": "Bearer token from dot notation"
+                    }
+                }
+            },
+            "AnnotationsArgDescResponse": {
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsCookieRequiredRequest": {
+                "type": "object",
+                "required": [
+                    "session"
+                ],
+                "properties": {
+                    "session": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsCookieRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "AnnotationsDeprecatedOpRequest": {
+                "type": "object"
+            },
+            "AnnotationsDeprecatedOpResponse": {
+                "type": "object"
+            },
+            "AnnotationsFormBodyRequest": {
+                "type": "object",
+                "required": [
+                    "displayName"
+                ],
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "AnnotationsFormBodyRequestBody": {
+                "type": "object",
+                "required": [
+                    "displayName"
+                ],
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "AnnotationsFormBodyResponse": {
+                "type": "object",
+                "required": [
+                    "displayName"
+                ],
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsHeaderRequiredRequest": {
+                "type": "object",
+                "required": [
+                    "token"
+                ],
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsHeaderRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "AnnotationsInlineStatusRequest": {
+                "type": "object"
+            },
+            "AnnotationsInlineStatusResponse": {
+                "type": "object",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsInlineStructResultRequest": {
+                "type": "object"
+            },
+            "AnnotationsInlineStructResultResponse": {
+                "type": "object",
+                "required": [
+                    "result"
+                ],
+                "properties": {
+                    "result": {
+                        "$ref": "#/components/schemas/dto.AnnotatedInline"
+                    }
+                }
+            },
+            "AnnotationsMethodSwaggerTagsRequest": {
+                "type": "object"
+            },
+            "AnnotationsMethodSwaggerTagsResponse": {
+                "type": "object",
+                "required": [
+                    "tag"
+                ],
+                "properties": {
+                    "tag": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsPostAnnotatedRequest": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Annotated"
+                    }
+                }
+            },
+            "AnnotationsPostAnnotatedRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Annotated"
+                    }
+                }
+            },
+            "AnnotationsPostAnnotatedResponse": {
+                "type": "object",
+                "required": [
+                    "result"
+                ],
+                "properties": {
+                    "result": {
+                        "$ref": "#/components/schemas/dto.Annotated"
+                    }
+                }
+            },
+            "AnnotationsQueryOptionalRequest": {
+                "type": "object",
+                "properties": {
+                    "filter": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "AnnotationsQueryOptionalResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsQueryRequiredRequest": {
+                "type": "object",
+                "required": [
+                    "q"
+                ],
+                "properties": {
+                    "q": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsQueryRequiredResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "AnnotationsResultHeaderRequest": {
+                "type": "object"
+            },
+            "AnnotationsResultHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "correlationId"
+                ],
+                "properties": {
+                    "correlationId": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpDeleteRequest": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpDeleteResponse": {
+                "type": "object"
+            },
+            "HttpDownloadMultipartRequest": {
+                "type": "object"
+            },
+            "HttpDownloadMultipartResponse": {
+                "type": "object",
+                "required": [
+                    "part1",
+                    "part2"
+                ],
+                "properties": {
+                    "part1": {
+                        "type": "string",
+                        "format": "binary"
+                    },
+                    "part2": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            },
+            "HttpDownloadRequest": {
+                "type": "object"
+            },
+            "HttpDownloadResponse": {
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            },
+            "HttpGetByPathRequest": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpGetByPathResponse": {
+                "type": "object",
+                "required": [
+                    "item"
+                ],
+                "properties": {
+                    "item": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "HttpGetByQueryRequest": {
+                "type": "object",
+                "required": [
+                    "q"
+                ],
+                "properties": {
+                    "q": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpGetByQueryResponse": {
+                "type": "object",
+                "required": [
+                    "items"
+                ],
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dto.Item"
+                        }
+                    }
+                }
+            },
+            "HttpGetWithCookieRequest": {
+                "type": "object",
+                "required": [
+                    "session"
+                ],
+                "properties": {
+                    "session": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpGetWithCookieResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpGetWithHeaderRequest": {
+                "type": "object",
+                "required": [
+                    "xCustom"
+                ],
+                "properties": {
+                    "xCustom": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpGetWithHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpMultipartUploadMultiRequest": {
+                "type": "object",
+                "required": [
+                    "partA",
+                    "partB"
+                ],
+                "properties": {
+                    "partA": {
+                        "type": "string",
+                        "format": "binary"
+                    },
+                    "partB": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            },
+            "HttpMultipartUploadMultiResponse": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpMultipartUploadRequest": {
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            },
+            "HttpMultipartUploadResponse": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpOptionsProbeRequest": {
+                "type": "object"
+            },
+            "HttpOptionsProbeResponse": {
+                "type": "object"
+            },
+            "HttpPatchRequest": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpPatchRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    }
+                }
+            },
+            "HttpPatchResponse": {
+                "type": "object",
+                "required": [
+                    "item"
+                ],
+                "properties": {
+                    "item": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "HttpPipeRequest": {
+                "type": "object",
+                "required": [
+                    "in"
+                ],
+                "properties": {
+                    "in": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            },
+            "HttpPipeResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            },
+            "HttpPostBodyRequest": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    }
+                }
+            },
+            "HttpPostBodyRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    }
+                }
+            },
+            "HttpPostBodyResponse": {
+                "type": "object",
+                "required": [
+                    "item"
+                ],
+                "properties": {
+                    "item": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "HttpPostWithSuccessRequest": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    }
+                }
+            },
+            "HttpPostWithSuccessRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    }
+                }
+            },
+            "HttpPostWithSuccessResponse": {
+                "type": "object",
+                "required": [
+                    "item"
+                ],
+                "properties": {
+                    "item": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "HttpPutRequest": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpPutRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    }
+                }
+            },
+            "HttpPutResponse": {
+                "type": "object",
+                "required": [
+                    "item"
+                ],
+                "properties": {
+                    "item": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "HttpReturnsErrorRequest": {
+                "type": "object"
+            },
+            "HttpReturnsErrorResponse": {
+                "type": "object"
+            },
+            "HttpUploadRequest": {
+                "type": "object",
+                "required": [
+                    "file"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "format": "binary"
+                    }
+                }
+            },
+            "HttpUploadResponse": {
+                "type": "object",
+                "required": [
+                    "result"
+                ],
+                "properties": {
+                    "result": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpXmlRoundTripRequest": {
+                "type": "object",
+                "required": [
+                    "payload"
+                ],
+                "properties": {
+                    "payload": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpXmlRoundTripRequestBody": {
+                "type": "object",
+                "required": [
+                    "payload"
+                ],
+                "properties": {
+                    "payload": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HttpXmlRoundTripResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HybridHttpEchoRequest": {
+                "type": "object",
+                "required": [
+                    "msg"
+                ],
+                "properties": {
+                    "msg": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HybridHttpEchoResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HybridRpcPingRequest": {
+                "type": "object"
+            },
+            "HybridRpcPingResponse": {
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyCookieRequest": {
+                "type": "object",
+                "required": [
+                    "ref",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "ref": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyCookieRequestBody": {
+                "type": "object",
+                "required": [
+                    "ref",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "ref": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyCookieResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesBodyHeaderRequest": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyHeaderRequestBody": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesExplicitCookieRequest": {
+                "type": "object",
+                "required": [
+                    "session"
+                ],
+                "properties": {
+                    "session": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesExplicitCookieResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesImplicitHeaderRequest": {
+                "type": "object",
+                "required": [
+                    "locale"
+                ],
+                "properties": {
+                    "locale": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesImplicitHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OverridesCustomEchoRequest": {
+                "type": "object",
+                "required": [
+                    "text"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OverridesCustomEchoResponse": {
+                "type": "object",
+                "required": [
+                    "echo"
+                ],
+                "properties": {
+                    "echo": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OverridesCustomPingRequest": {
+                "type": "object"
+            },
+            "OverridesCustomPingResponse": {
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RpcAddRequest": {
+                "type": "object",
+                "required": [
+                    "a",
+                    "b"
+                ],
+                "properties": {
+                    "a": {
+                        "type": "integer"
+                    },
+                    "b": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "RpcAddResponse": {
+                "type": "object",
+                "required": [
+                    "sum"
+                ],
+                "properties": {
+                    "sum": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "RpcDoRequest": {
+                "type": "object"
+            },
+            "RpcDoResponse": {
+                "type": "object"
+            },
+            "RpcEchoAnnotatedRequest": {
+                "type": "object",
+                "required": [
+                    "payload"
+                ],
+                "properties": {
+                    "payload": {
+                        "$ref": "#/components/schemas/dto.Annotated"
+                    }
+                }
+            },
+            "RpcEchoAnnotatedResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "$ref": "#/components/schemas/dto.Annotated"
+                    }
+                }
+            },
+            "RpcEchoRequest": {
+                "type": "object",
+                "required": [
+                    "msg"
+                ],
+                "properties": {
+                    "msg": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RpcEchoResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RpcInlineSingleRequest": {
+                "type": "object"
+            },
+            "RpcInlineSingleResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RpcReturnsErrorRequest": {
+                "type": "object"
+            },
+            "RpcReturnsErrorResponse": {
+                "type": "object"
+            },
+            "RpcSecretGreetingRequest": {
+                "type": "object",
+                "required": [
+                    "secret",
+                    "name"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Display name for greeting"
+                    },
+                    "secret": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RpcSecretGreetingResponse": {
+                "type": "object",
+                "required": [
+                    "greeting"
+                ],
+                "properties": {
+                    "greeting": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ShapesEchoEntityRequest": {
+                "type": "object",
+                "required": [
+                    "entity"
+                ],
+                "properties": {
+                    "entity": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesEchoEntityResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesParseFilterDirectRequest": {
+                "type": "object",
+                "required": [
+                    "filter"
+                ],
+                "properties": {
+                    "filter": {
+                        "$ref": "#/components/schemas/dto.AttrFilter"
+                    }
+                }
+            },
+            "ShapesParseFilterDirectResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ShapesParseFilterRequest": {
+                "type": "object",
+                "required": [
+                    "filter"
+                ],
+                "properties": {
+                    "filter": {
+                        "$ref": "#/components/schemas/dto.AttrFilter"
+                    }
+                }
+            },
+            "ShapesParseFilterResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ShapesPostEntityRequest": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesPostEntityRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesPostEntityResponse": {
+                "type": "object",
+                "required": [
+                    "result"
+                ],
+                "properties": {
+                    "result": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "dto.Annotated": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "example": "550e8400-e29b-41d4-a716-446655440000",
+                        "description": "Unique identifier"
+                    },
+                    "internal": {
+                        "type": "string",
+                        "description": "Hidden in dumper output"
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Display name"
+                    },
+                    "note": {
+                        "type": "string",
+                        "description": "Optional note"
+                    },
+                    "secret": {
+                        "type": "string",
+                        "description": "Sensitive value excluded from logs"
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "active",
+                            "inactive",
+                            "pending"
+                        ],
+                        "description": "Item status"
+                    }
+                },
+                "description": "Annotated — DTO с полными аннотациями полей для swagger и клиентов."
+            },
+            "dto.AnnotatedInline": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string",
+                        "description": "Inline field value"
+                    }
+                },
+                "description": "AnnotatedInline — вложенная структура для json:inline в ответе."
+            },
+            "dto.AttrFilter": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/filters.AttrFilter"
+                    }
+                ]
+            },
+            "dto.Entity": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "filter",
+                    "tags"
+                ],
+                "properties": {
+                    "filter": {
+                        "$ref": "#/components/schemas/dto.AttrFilter"
+                    },
+                    "id": {
+                        "$ref": "#/components/schemas/dto.ID"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {}
+                    }
+                },
+                "description": "Entity — struct с полями-алиасами и внешними типами."
+            },
+            "dto.ID": {
+                "type": "string",
+                "format": "uuid"
+            },
+            "dto.Item": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "description": "Item — DTO для HTTP-сценариев."
+            },
+            "errs.Error": {
+                "type": "object",
+                "required": [
+                    "trKey"
+                ],
+                "properties": {
+                    "trKey": {
+                        "type": "string"
+                    }
+                }
+            },
+            "filters.AttrFilter": {
+                "type": "object",
+                "required": [
+                    "scope",
+                    "objects",
+                    "subjects"
+                ],
+                "properties": {
+                    "objects": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "scope": {
+                        "type": "string"
+                    },
+                    "subjects": {
+                        "type": "array",
+                        "items": {}
+                    }
+                },
+                "description": "AttrFilter — внешний struct, используется через алиас в dto."
+            }
+        },
+        "securitySchemes": {
+            "apiKey_header_X-Api-Key": {
+                "type": "apiKey",
+                "name": "X-Api-Key",
+                "in": "header"
+            },
+            "http_bearer": {
+                "type": "http",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "security": [
+        {
+            "http_bearer": []
+        },
+        {
+            "apiKey_header_X-Api-Key": []
+        }
+    ]
+}

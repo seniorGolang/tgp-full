@@ -1,0 +1,2108 @@
+# API Документация
+Автоматически сгенерированная документация API для Go клиента.
+## Оглавление
+- [Описание клиента](#описание-клиента)
+  
+**Контракты:**
+  
+- [Annotations](#contract-annotations)
+  
+  - [GET /api/v1/annotations/header-required](#contract-annotations-get-api-v1-annotations-header-required)
+  
+  - [GET /api/v1/annotations/cookie-required](#contract-annotations-get-api-v1-annotations-cookie-required)
+  
+  - [GET /api/v1/annotations/query-optional](#contract-annotations-get-api-v1-annotations-query-optional)
+  
+  - [GET /api/v1/annotations/query-required](#contract-annotations-get-api-v1-annotations-query-required)
+  
+  - [POST /api/v1/annotations/form](#contract-annotations-post-api-v1-annotations-form)
+  
+  - [POST /api/v1/annotations/dto](#contract-annotations-post-api-v1-annotations-dto)
+  
+  - [GET /api/v1/annotations/inline-struct](#contract-annotations-get-api-v1-annotations-inline-struct)
+  
+  - [GET /api/v1/annotations/deprecated](#contract-annotations-get-api-v1-annotations-deprecated)
+  
+  - [GET /api/v1/annotations/arg-desc](#contract-annotations-get-api-v1-annotations-arg-desc)
+  
+  - [GET /api/v1/annotations/method-tags](#contract-annotations-get-api-v1-annotations-method-tags)
+  
+  - [GET /api/v1/annotations/inline-status](#contract-annotations-get-api-v1-annotations-inline-status)
+  
+  - [GET /api/v1/annotations/result-header](#contract-annotations-get-api-v1-annotations-result-header)
+  
+- [Http](#contract-http)
+  
+  - [GET /api/v1/item/:id](#contract-http-get-api-v1-item-id)
+  
+  - [GET /api/v1/http/getByQuery](#contract-http-get-api-v1-http-getbyquery)
+  
+  - [POST /api/v1/item](#contract-http-post-api-v1-item)
+  
+  - [PUT /api/v1/item/:id](#contract-http-put-api-v1-item-id)
+  
+  - [PATCH /api/v1/http/patch](#contract-http-patch-api-v1-http-patch)
+  
+  - [DELETE /api/v1/item/:id](#contract-http-delete-api-v1-item-id)
+  
+  - [GET /api/v1/with-header](#contract-http-get-api-v1-with-header)
+  
+  - [GET /api/v1/with-cookie](#contract-http-get-api-v1-with-cookie)
+  
+  - [POST /api/v1/stream/upload](#contract-http-post-api-v1-stream-upload)
+  
+  - [GET /api/v1/stream/download](#contract-http-get-api-v1-stream-download)
+  
+  - [POST /api/v1/stream/pipe](#contract-http-post-api-v1-stream-pipe)
+  
+  - [POST /api/v1/upload](#contract-http-post-api-v1-upload)
+  
+  - [POST /api/v1/upload-multi](#contract-http-post-api-v1-upload-multi)
+  
+  - [GET /api/v1/download-multi](#contract-http-get-api-v1-download-multi)
+  
+  - [POST /api/v1/created](#contract-http-post-api-v1-created)
+  
+  - [GET /api/v1/error](#contract-http-get-api-v1-error)
+  
+  - [OPTIONS /api/v1/item/options](#contract-http-options-api-v1-item-options)
+  
+  - [POST /api/v1/xml/echo](#contract-http-post-api-v1-xml-echo)
+  
+- [Hybrid](#contract-hybrid)
+  
+  - [RpcPing](#contract-hybrid-rpcping)
+  
+  - [GET /api/v1/hybrid/echo](#contract-hybrid-get-api-v1-hybrid-echo)
+  
+- [Modes](#contract-modes)
+  
+  - [POST /api/v1/modes/body-header](#contract-modes-post-api-v1-modes-body-header)
+  
+  - [GET /api/v1/modes/implicit-header](#contract-modes-get-api-v1-modes-implicit-header)
+  
+  - [GET /api/v1/modes/explicit-cookie](#contract-modes-get-api-v1-modes-explicit-cookie)
+  
+  - [POST /api/v1/modes/body-cookie](#contract-modes-post-api-v1-modes-body-cookie)
+  
+- [Overrides](#contract-overrides)
+  
+  - [GET /api/v1/overrides/ping](#contract-overrides-get-api-v1-overrides-ping)
+  
+  - [GET /api/v1/overrides/echo](#contract-overrides-get-api-v1-overrides-echo)
+  
+- [Rpc](#contract-rpc)
+  
+  - [Do](#contract-rpc-do)
+  
+  - [Echo](#contract-rpc-echo)
+  
+  - [Add](#contract-rpc-add)
+  
+  - [InlineSingle](#contract-rpc-inlinesingle)
+  
+  - [ReturnsError](#contract-rpc-returnserror)
+  
+  - [EchoAnnotated](#contract-rpc-echoannotated)
+  
+  - [SecretGreeting](#contract-rpc-secretgreeting)
+  
+- [Shapes](#contract-shapes)
+  
+  - [EchoEntity](#contract-shapes-echoentity)
+  
+  - [ParseFilter](#contract-shapes-parsefilter)
+  
+  - [ParseFilterDirect](#contract-shapes-parsefilterdirect)
+  
+  - [POST /api/v1/shapes/entity](#contract-shapes-post-api-v1-shapes-entity)
+  
+  
+**Типы данных:**
+  
+- [Общие типы](#общие-типы)
+  
+  - [Annotated](#type-annotated)
+  
+  - [AnnotatedInline](#type-annotatedinline)
+  
+  - [Entity](#type-entity)
+  
+  - [Item](#type-item)
+  
+  
+**Вспомогательные разделы:**
+  
+- [Batch запросы (JSON-RPC)](#batch-запросы-(json-rpc))
+  
+- [Обработка ошибок](#обработка-ошибок)
+  
+- [Логирование](#логирование)
+  
+- [Метрики](#метрики)
+  
+---
+## Описание клиента
+Go клиент для работы с API. Клиент поддерживает JSON-RPC и HTTP методы.
+  
+Основные возможности:
+  
+- Поддержка JSON-RPC 2.0
+- Поддержка HTTP методов (GET, POST, PUT, DELETE и др.)
+- Upload/Download: потоковая передача тела запроса (io.Reader) и ответа (io.ReadCloser)
+- Batch запросы для JSON-RPC
+- Автоматическая обработка ошибок
+- Типизированные методы для всех контрактов
+- Поддержка Prometheus метрик
+  
+**Инициализация клиента:**
+  
+```go
+package main
+
+import (
+    "context"
+    "log/slog"
+
+    "demo/pkg/client"
+)
+
+func main() {
+    // Простая инициализация
+    client := client.New("http://localhost:9000")
+    
+    // Использование клиента
+    ctx := context.Background()
+    annotations := client.Annotations()
+    result, err := annotations.HeaderRequired(ctx, "example")
+    if err != nil {
+        slog.Error("Request failed",
+            slog.String("error", err.Error()),
+        )
+        return
+    }
+    slog.Info("Request completed successfully", 
+        slog.Group("response",
+            slog.Any("result", result),
+        ),
+    )
+}
+
+
+```
+  
+**Инициализация с опциями:**
+  
+```go
+package main
+
+import (
+    "context"
+    "crypto/tls"
+    "crypto/x509"
+    "log/slog"
+    "os"
+
+    "demo/pkg/client"
+)
+
+func main() {
+    // Загружаем клиентский сертификат и ключ
+    cert, err := tls.LoadX509KeyPair("client.crt", "client.key")
+    if err != nil {
+        slog.Error("Failed to load client certificate", "error", err)
+        return
+    }
+    
+    // Загружаем CA сертификат для проверки сервера (опционально)
+    caCert, err := os.ReadFile("ca.crt")
+    if err != nil {
+        slog.Error("Failed to load CA certificate", "error", err)
+        return
+    }
+    caCertPool := x509.NewCertPool()
+    if !caCertPool.AppendCertsFromPEM(caCert) {
+        slog.Error("Failed to parse CA certificate")
+        return
+    }
+    
+    // Настраиваем TLS конфигурацию
+    tlsConfig := &tls.Config{
+        Certificates: []tls.Certificate{cert},
+        RootCAs:      caCertPool,
+    }
+    
+    // Инициализация клиента с опциями
+    client := client.New("https://localhost:9000",
+        client.ConfigTLS(tlsConfig),
+        client.LogRequest(),
+        client.LogOnError(),
+    )
+    
+    // Использование клиента
+    annotations := client.Annotations()
+    result, err := annotations.HeaderRequired(context.Background(), "example")
+    if err != nil {
+        slog.Error("Request failed",
+            slog.String("error", err.Error()),
+        )
+        return
+    }
+    slog.Info("Request completed successfully", 
+        slog.Group("response",
+            slog.Any("result", result),
+        ),
+    )
+}
+
+
+```
+  
+**Инициализация с кастомными заголовками:**
+  
+```go
+package main
+
+import (
+    "context"
+    "log/slog"
+
+    "demo/pkg/client"
+)
+
+func main() {
+    // Клиент с кастомными заголовками
+    // Определяем типизированные ключи для контекста
+    type contextKey string
+    const (
+        authorizationKey contextKey = "Authorization"
+        apiKeyKey        contextKey = "X-Api-Key"
+        requestSignKey   contextKey = "X-Request-Sign"
+    )
+    
+    client := client.New("http://localhost:9000",
+        client.Headers(
+            authorizationKey,
+            apiKeyKey,
+            requestSignKey,
+        ),
+    )
+    
+    // Значения, установленные в контексте, автоматически передаются в HTTP заголовки
+    // при вызове методов клиента, используя ключи, указанные в опции Headers
+    ctx := context.WithValue(context.Background(), authorizationKey, "Bearer token123")
+    ctx = context.WithValue(ctx, apiKeyKey, "api-key-value")
+    ctx = context.WithValue(ctx, requestSignKey, "abc123def456")
+    
+    // Заголовки будут автоматически добавляться ко всем запросам
+    annotations := client.Annotations()
+    result, err := annotations.HeaderRequired(ctx, "example")
+    if err != nil {
+        slog.Error("Request failed",
+            slog.String("error", err.Error()),
+        )
+        return
+    }
+    slog.Info("Request completed successfully", 
+        slog.Group("response",
+            slog.Any("result", result),
+        ),
+    )
+}
+
+
+```
+  
+**Поддерживаемые опции клиента:**
+  
+- **`DecodeError`** - Декодер JSON-RPC error из ответа; по умолчанию errorJsonRPC
+  
+  Сигнатура: `func DecodeError(decoder ErrorDecoder) Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.DecodeError(func(errData json.RawMessage) error {
+        var e mypkg.BusinessError
+        if err := json.Unmarshal(errData, &e); err != nil {
+            return err
+        }
+        return e
+    }),
+)
+```
+  
+- **`DecodeHTTPError`** - Декодер тела HTTP-ошибки (REST); по умолчанию *ResponseError
+  
+  Сигнатура: `func DecodeHTTPError(decoder HTTPErrorDecoder) Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.DecodeHTTPError(func(statusCode int, contentType string, body []byte) error {
+        var e mypkg.BusinessError
+        if err := json.Unmarshal(body, &e); err != nil {
+            return err
+        }
+        return e
+    }),
+)
+```
+  
+- **`Headers`** - Регистрирует ключи заголовков, значения которых будут браться из контекста при выполнении запросов. Значения заголовков должны быть установлены в контексте через context.WithValue
+  
+  Сигнатура: `func Headers(headers ...any) Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.Headers("Authorization", "X-API-Key"),
+)
+
+// При вызове методов передавайте контекст с значениями заголовков:
+ctx := context.WithValue(context.Background(), "Authorization", "Bearer token123")
+ctx = context.WithValue(ctx, "X-API-Key", "api-key-value")
+result, err := service.Method(ctx, params...)
+```
+  
+- **`ConfigTLS`** - Настраивает TLS конфигурацию для HTTPS соединений
+  
+  Сигнатура: `func ConfigTLS(tlsConfig *tls.Config) Option`
+  
+```go
+tlsConfig := &tls.Config{
+    InsecureSkipVerify: false,
+}
+client := demo/pkg/client.New("https://localhost:8443",
+    demo/pkg/client.ConfigTLS(tlsConfig),
+)
+```
+  
+- **`LogRequest`** - Включает логирование всех HTTP запросов на уровне Debug. Логи выводятся в структурированном формате через slog и содержат метод запроса и команду curl для воспроизведения запроса. Внимание: в логах могут содержаться чувствительные данные, включая заголовки авторизации, токены, пароли и тело запроса. Не используйте эту опцию в production окружении без дополнительной фильтрации чувствительных данных.
+  
+  Сигнатура: `func LogRequest() Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.LogRequest(),
+)
+```
+  
+- **`LogOnError`** - Включает логирование только при ошибках на уровне Error. Логи выводятся в структурированном формате через slog и содержат метод запроса, команду curl для воспроизведения запроса и информацию об ошибке. Внимание: в логах могут содержаться чувствительные данные, включая заголовки авторизации, токены, пароли и тело запроса. Не используйте эту опцию в production окружении без дополнительной фильтрации чувствительных данных.
+  
+  Сигнатура: `func LogOnError() Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.LogOnError(),
+)
+```
+  
+- **`ClientHTTP`** - Устанавливает кастомный HTTP клиент
+  
+  Сигнатура: `func ClientHTTP(client *http.Client) Option`
+  
+```go
+customClient := &http.Client{
+    Timeout: 60 * time.Second,
+}
+client := client.New("http://localhost:9000",
+    client.ClientHTTP(customClient),
+)
+```
+  
+- **`Transport`** - Устанавливает кастомный HTTP транспорт
+  
+  Сигнатура: `func Transport(transport http.RoundTripper) Option`
+  
+```go
+transport := &http.Transport{
+    MaxIdleConns: 100,
+}
+client := client.New("http://localhost:9000",
+    client.Transport(transport),
+)
+```
+  
+- **`BeforeRequest`** - Устанавливает функцию, вызываемую перед каждым запросом. Позволяет модифицировать запрос
+  
+  Сигнатура: `func BeforeRequest(before func(ctx context.Context, req *http.Request) context.Context) Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.BeforeRequest(func(ctx context.Context, req *http.Request) context.Context {
+        req.Header.Set("X-Custom", "value")
+        return ctx
+    }),
+)
+```
+  
+- **`AfterRequest`** - Устанавливает функцию, вызываемую после каждого запроса. Позволяет обработать ответ
+  
+  Сигнатура: `func AfterRequest(after func(ctx context.Context, res *http.Response) error) Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.AfterRequest(func(ctx context.Context, res *http.Response) error {
+        // Обработка ответа
+        return nil
+    }),
+)
+```
+  
+- **`WithMetrics`** - Включает сбор Prometheus метрик
+  
+  Сигнатура: `func WithMetrics() Option`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.WithMetrics(),
+)
+```
+  
+---
+<a id="contract-annotations"></a>
+  
+## Annotations
+Annotations — матрица аннотаций для swagger, server и клиентов.
+  
+<a id="contract-annotations-get-api-v1-annotations-header-required"></a>
+  
+### GET /api/v1/annotations/header-required
+**Описание:** Required header parameter
+  
+HeaderRequired — explicit header и dot-notation required.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) HeaderRequired(ctx context.Context, token string) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `token` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-cookie-required"></a>
+  
+### GET /api/v1/annotations/cookie-required
+**Описание:** Required cookie parameter
+  
+CookieRequired — explicit cookie и dot-notation required.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) CookieRequired(ctx context.Context, session string) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `session` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-query-optional"></a>
+  
+### GET /api/v1/annotations/query-optional
+**Описание:** Optional query parameter
+  
+QueryOptional — необязательный query-параметр (pointer).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) QueryOptional(ctx context.Context, filter string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `filter` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-query-required"></a>
+  
+### GET /api/v1/annotations/query-required
+**Описание:** Required query parameter
+  
+QueryRequired — обязательный query-параметр (value type).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) QueryRequired(ctx context.Context, q string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `q` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-post-api-v1-annotations-form"></a>
+  
+### POST /api/v1/annotations/form
+**Описание:** FormBody — application/x-www-form-urlencoded и form: тег.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) FormBody(ctx context.Context, name string, optionalNote string) (displayName string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `name` | `string` |  | - |
+| `optionalNote` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `displayName` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-post-api-v1-annotations-dto"></a>
+  
+### POST /api/v1/annotations/dto
+**Описание:** Annotated DTO body
+  
+PostAnnotated — JSON body с аннотированным DTO.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) PostAnnotated(ctx context.Context, body dto.Annotated) (result dto.Annotated, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `body` | `dto.Annotated` |  | [dto.Annotated](#type-annotated) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `result` | `dto.Annotated` |  | [dto.Annotated](#type-annotated) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-inline-struct"></a>
+  
+### GET /api/v1/annotations/inline-struct
+**Описание:** Inline struct response
+  
+InlineStructResult — json:inline для результата-структуры.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) InlineStructResult(ctx context.Context) (result dto.AnnotatedInline, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `result` | `dto.AnnotatedInline` |  | [dto.AnnotatedInline](#type-annotatedinline) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-deprecated"></a>
+  
+### GET /api/v1/annotations/deprecated
+**Описание:** Deprecated operation
+  
+DeprecatedOp — устаревшая операция.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) DeprecatedOp(ctx context.Context) (err error)
+```
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-arg-desc"></a>
+  
+### GET /api/v1/annotations/arg-desc
+**Описание:** ArgDesc — dot-notation desc на аргументе.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) ArgDesc(ctx context.Context, token string) (message string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `token` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `message` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-method-tags"></a>
+  
+### GET /api/v1/annotations/method-tags
+**Описание:** Method-level swagger tags
+  
+MethodSwaggerTags — переопределение swaggerTags на уровне метода.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) MethodSwaggerTags(ctx context.Context) (tag string, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `tag` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-inline-status"></a>
+  
+### GET /api/v1/annotations/inline-status
+**Описание:** HTTP inline single result
+  
+InlineStatus — enableInlineSingle для HTTP-ответа.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) InlineStatus(ctx context.Context) (status string, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `status` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-annotations-get-api-v1-annotations-result-header"></a>
+  
+### GET /api/v1/annotations/result-header
+**Описание:** Result mapped to response header
+  
+ResultHeader — результат метода маппится в response header.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientAnnotationsHTTP) ResultHeader(ctx context.Context) (correlationId string, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `correlationId` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+---
+<a id="contract-http"></a>
+  
+## Http
+Http — контракт только HTTP: все аспекты сервера (method, path, query, headers, cookies, body, multipart, errors).
+  
+<a id="contract-http-get-api-v1-item-id"></a>
+  
+### GET /api/v1/item/:id
+**Описание:** GetByPath — GET с параметром пути (:id).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) GetByPath(ctx context.Context, id string) (item dto.Item, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `item` | `dto.Item` |  | [dto.Item](#type-item) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-get-api-v1-http-getbyquery"></a>
+  
+### GET /api/v1/http/getByQuery
+**Описание:** GetByQuery — GET с query-параметром.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) GetByQuery(ctx context.Context, q string) (items []dto.Item, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `q` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `items` | `[]dto.Item` |  | [dto.Item](#type-item) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-post-api-v1-item"></a>
+  
+### POST /api/v1/item
+**Описание:** PostBody — POST с JSON body.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) PostBody(ctx context.Context, body dto.Item) (item dto.Item, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `item` | `dto.Item` |  | [dto.Item](#type-item) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-put-api-v1-item-id"></a>
+  
+### PUT /api/v1/item/:id
+**Описание:** Put — PUT с path и body.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) Put(ctx context.Context, id string, body dto.Item) (item dto.Item, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `item` | `dto.Item` |  | [dto.Item](#type-item) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-patch-api-v1-http-patch"></a>
+  
+### PATCH /api/v1/http/patch
+**Описание:** Patch — PATCH с path и body.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) Patch(ctx context.Context, id string, body dto.Item) (item dto.Item, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `item` | `dto.Item` |  | [dto.Item](#type-item) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-delete-api-v1-item-id"></a>
+  
+### DELETE /api/v1/item/:id
+**Описание:** Delete — DELETE с path.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) Delete(ctx context.Context, id string) (err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+
+  
+  
+<a id="contract-http-get-api-v1-with-header"></a>
+  
+### GET /api/v1/with-header
+**Описание:** GetWithHeader — GET, аргумент из заголовка (explicit).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) GetWithHeader(ctx context.Context, xCustom string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `xCustom` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-get-api-v1-with-cookie"></a>
+  
+### GET /api/v1/with-cookie
+**Описание:** GetWithCookie — GET, аргумент из cookie (explicit).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) GetWithCookie(ctx context.Context, session string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `session` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-post-api-v1-stream-upload"></a>
+  
+### POST /api/v1/stream/upload
+**Описание:** Upload — один io.Reader: тело запроса одним потоком (не multipart).
+  
+**Upload:** тело запроса передаётся потоком (аргумент `file` `io.Reader`). Content-Type из аннотации `requestContentType` или `application/octet-stream`.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) Upload(ctx context.Context, file io.Reader) (result string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `file` | `io.Reader` |  | [io.Reader](https://pkg.go.dev/io) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `result` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-get-api-v1-stream-download"></a>
+  
+### GET /api/v1/stream/download
+**Описание:** Download — один io.ReadCloser: тело ответа одним потоком (не multipart).
+  
+**Download:** тело ответа возвращается потоком (`file` `io.ReadCloser`). Вызывающий обязан закрыть `ReadCloser` после чтения.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) Download(ctx context.Context) (file io.ReadCloser, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `file` | `io.ReadCloser` |  | [io.ReadCloser](https://pkg.go.dev/io) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-post-api-v1-stream-pipe"></a>
+  
+### POST /api/v1/stream/pipe
+**Описание:** Pipe — in io.Reader, out io.ReadCloser: поток через (request body → response body).
+  
+**Upload:** тело запроса передаётся потоком (аргумент `in` `io.Reader`). Content-Type из аннотации `requestContentType` или `application/octet-stream`.
+  
+**Download:** тело ответа возвращается потоком (`out` `io.ReadCloser`). Вызывающий обязан закрыть `ReadCloser` после чтения.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) Pipe(ctx context.Context, in io.Reader) (out io.ReadCloser, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `in` | `io.Reader` |  | [io.Reader](https://pkg.go.dev/io) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `io.ReadCloser` |  | [io.ReadCloser](https://pkg.go.dev/io) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-post-api-v1-upload"></a>
+  
+### POST /api/v1/upload
+**Описание:** MultipartUpload — один io.Reader + http-multipart (одна часть multipart).
+  
+**Upload (multipart):** тело запроса передаётся как `multipart/form-data` (части: `file`). Имя и Content-Type части — аннотации `http-part-name`, `http-part-content`.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) MultipartUpload(ctx context.Context, file io.Reader) (id string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `file` | `io.Reader` |  | [io.Reader](https://pkg.go.dev/io) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-post-api-v1-upload-multi"></a>
+  
+### POST /api/v1/upload-multi
+**Описание:** MultipartUploadMulti — несколько io.Reader → multipart (несколько частей).
+  
+**Upload (multipart):** тело запроса передаётся как `multipart/form-data` (части: `partA`, `partB`). Имя и Content-Type части — аннотации `http-part-name`, `http-part-content`.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) MultipartUploadMulti(ctx context.Context, partA io.Reader, partB io.Reader) (id string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `partA` | `io.Reader` |  | [io.Reader](https://pkg.go.dev/io) |
+| `partB` | `io.Reader` |  | [io.Reader](https://pkg.go.dev/io) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-get-api-v1-download-multi"></a>
+  
+### GET /api/v1/download-multi
+**Описание:** DownloadMultipart — несколько io.ReadCloser → multipart ответ.
+  
+**Download (multipart):** тело ответа возвращается как `multipart/form-data` (части: `part1`, `part2`). Вызывающий обязан закрыть все `ReadCloser` после чтения.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) DownloadMultipart(ctx context.Context) (part1 io.ReadCloser, part2 io.ReadCloser, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `part1` | `io.ReadCloser` |  | [io.ReadCloser](https://pkg.go.dev/io) |
+| `part2` | `io.ReadCloser` |  | [io.ReadCloser](https://pkg.go.dev/io) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-post-api-v1-created"></a>
+  
+### POST /api/v1/created
+**Описание:** PostWithSuccess — кастомный код успеха http-success=201.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) PostWithSuccess(ctx context.Context, body dto.Item) (item dto.Item, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `item` | `dto.Item` |  | [dto.Item](#type-item) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-http-get-api-v1-error"></a>
+  
+### GET /api/v1/error
+**Описание:** ReturnsError — возвращает errs.NotFound (проверка маппинга ошибок).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) ReturnsError(ctx context.Context) (err error)
+```
+  
+  
+**Возможные ошибки:**
+  
+- `NotFound`
+  
+  
+<a id="contract-http-options-api-v1-item-options"></a>
+  
+### OPTIONS /api/v1/item/options
+**Описание:** OptionsProbe — OPTIONS для проверки http-method.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) OptionsProbe(ctx context.Context) (err error)
+```
+  
+  
+<a id="contract-http-post-api-v1-xml-echo"></a>
+  
+### POST /api/v1/xml/echo
+**Описание:** XmlRoundTrip — XML request/response content types.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHttpHTTP) XmlRoundTrip(ctx context.Context, payload string) (out string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `payload` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+---
+<a id="contract-hybrid"></a>
+  
+## Hybrid
+Hybrid — контракт с jsonRPC-server и http-server на одном интерфейсе.
+  
+<a id="contract-hybrid-rpcping"></a>
+  
+### RpcPing
+**Описание:** RpcPing — только JSON-RPC (без http-method).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHybrid) RpcPing(ctx context.Context) (message string, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `message` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-hybrid-get-api-v1-hybrid-echo"></a>
+  
+### GET /api/v1/hybrid/echo
+**Описание:** Hybrid HTTP echo
+  
+HttpEcho — явный HTTP-метод на том же интерфейсе.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientHybridHTTP) HttpEcho(ctx context.Context, msg string) (out string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `msg` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+---
+<a id="contract-modes"></a>
+  
+## Modes
+Modes — режимы маппинга http-headers / http-cookies / http-args.
+  
+<a id="contract-modes-post-api-v1-modes-body-header"></a>
+  
+### POST /api/v1/modes/body-header
+**Описание:** Body mode header
+  
+BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) BodyHeader(ctx context.Context, token string, body dto.Item) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `token` | `string` |  | - |
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-get-api-v1-modes-implicit-header"></a>
+  
+### GET /api/v1/modes/implicit-header
+**Описание:** Implicit header mode
+  
+ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) ImplicitHeader(ctx context.Context, locale string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `locale` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-get-api-v1-modes-explicit-cookie"></a>
+  
+### GET /api/v1/modes/explicit-cookie
+**Описание:** Explicit cookie mode
+  
+ExplicitCookie — cookie в режиме explicit.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) ExplicitCookie(ctx context.Context, session string) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `session` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-post-api-v1-modes-body-cookie"></a>
+  
+### POST /api/v1/modes/body-cookie
+**Описание:** Body mode cookie
+  
+BodyCookie — cookie в режиме body (overlay в JSON body).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) BodyCookie(ctx context.Context, ref string, body dto.Item) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ref` | `string` |  | - |
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+---
+<a id="contract-overrides"></a>
+  
+## Overrides
+Overrides — кастомные fiber handler и http-response writer.
+  
+<a id="contract-overrides-get-api-v1-overrides-ping"></a>
+  
+### GET /api/v1/overrides/ping
+**Описание:** Custom fiber handler
+  
+CustomPing — полностью свой обработчик маршрута.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientOverridesHTTP) CustomPing(ctx context.Context) (message string, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `message` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-overrides-get-api-v1-overrides-echo"></a>
+  
+### GET /api/v1/overrides/echo
+**Описание:** Custom http-response writer
+  
+CustomEcho — кастомная запись HTTP-ответа через http-response.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientOverridesHTTP) CustomEcho(ctx context.Context, text string) (echo string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `text` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `echo` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+---
+<a id="contract-rpc"></a>
+  
+## Rpc
+Rpc — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки).
+  
+<a id="contract-rpc-do"></a>
+  
+### Do
+**Описание:** Do — метод без параметров.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRpc) Do(ctx context.Context) (err error)
+```
+  
+  
+<a id="contract-rpc-echo"></a>
+  
+### Echo
+**Описание:** Echo — один параметр.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRpc) Echo(ctx context.Context, msg string) (out string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `msg` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-rpc-add"></a>
+  
+### Add
+**Описание:** Add — несколько параметров.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRpc) Add(ctx context.Context, a int, b int) (sum int, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `a` | `int` |  | - |
+| `b` | `int` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `sum` | `int` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-rpc-inlinesingle"></a>
+  
+### InlineSingle
+**Описание:** InlineSingle — один результат, enableInlineSingle (result без обёртки).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRpc) InlineSingle(ctx context.Context) (value string, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-rpc-returnserror"></a>
+  
+### ReturnsError
+**Описание:** ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRpc) ReturnsError(ctx context.Context) (err error)
+```
+  
+  
+**Возможные ошибки:**
+  
+- `NotFound`
+  
+  
+<a id="contract-rpc-echoannotated"></a>
+  
+### EchoAnnotated
+**Описание:** Echo annotated DTO
+  
+EchoAnnotated — JSON-RPC с аннотированным DTO.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `payload` | `dto.Annotated` |  | [dto.Annotated](#type-annotated) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `dto.Annotated` |  | [dto.Annotated](#type-annotated) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-rpc-secretgreeting"></a>
+  
+### SecretGreeting
+**Описание:** SecretGreeting — log-skip на аргументе метода.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRpc) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `secret` | `string` |  | - |
+| `name` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `greeting` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+---
+<a id="contract-shapes"></a>
+  
+## Shapes
+Shapes — матрица DTO: алиасы, цепочки, внешние импорты.
+  
+<a id="contract-shapes-echoentity"></a>
+  
+### EchoEntity
+**Описание:** EchoEntity — JSON-RPC round-trip struct с алиасами.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientShapes) EchoEntity(ctx context.Context, entity dto.Entity) (out dto.Entity, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `entity` | `dto.Entity` |  | [dto.Entity](#type-entity) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `dto.Entity` |  | [dto.Entity](#type-entity) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-shapes-parsefilter"></a>
+  
+### ParseFilter
+**Описание:** ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientShapes) ParseFilter(ctx context.Context, filter dto.AttrFilter) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `filter` | `dto.AttrFilter` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-shapes-parsefilterdirect"></a>
+  
+### ParseFilterDirect
+**Описание:** ParseFilterDirect — прямой внешний тип в аргументе.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientShapes) ParseFilterDirect(ctx context.Context, filter dto.AttrFilter) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `filter` | `dto.AttrFilter` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-shapes-post-api-v1-shapes-entity"></a>
+  
+### POST /api/v1/shapes/entity
+**Описание:** Post entity with alias fields
+  
+PostEntity — HTTP body с dto.Entity (swagger + HTTP client).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientShapesHTTP) PostEntity(ctx context.Context, body dto.Entity) (result dto.Entity, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `body` | `dto.Entity` |  | [dto.Entity](#type-entity) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `result` | `dto.Entity` |  | [dto.Entity](#type-entity) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+---
+<a id="общие-типы"></a>
+  
+## Общие типы
+Типы данных, используемые в клиенте. Типы, используемые в нескольких методах, описаны здесь для избежания дублирования.
+  
+<a id="type-annotated"></a>
+  
+#### Annotated
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `id` | `string` | Нет | Нет | Нет | - |
+| `name` | `string` | Нет | Нет | Нет | - |
+| `status` | `string` | Нет | Нет | Да | - |
+| `note` | `string` | Нет | Нет | Да | - |
+| `secret` | `string` | Нет | Нет | Да | - |
+| `internal` | `string` | Нет | Нет | Да | - |
+
+  
+<a id="type-annotatedinline"></a>
+  
+#### AnnotatedInline
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `value` | `string` | Нет | Нет | Нет | - |
+
+  
+<a id="type-entity"></a>
+  
+#### Entity
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `id` | `dto.ID` | Нет | Нет | Нет | - |
+| `count` | `dto.Count` | Нет | Нет | Нет | - |
+| `filter` | `dto.AttrFilter` | Нет | Нет | Нет | - |
+| `tags` | `[]uid.ID` | Нет | Нет | Нет | - |
+
+  
+<a id="type-item"></a>
+  
+#### Item
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `id` | `string` | Нет | Нет | Нет | - |
+| `name` | `string` | Нет | Нет | Нет | - |
+
+  
+---
+<a id="batch-запросы-(json-rpc)"></a>
+  
+## Batch запросы (JSON-RPC)
+Для выполнения нескольких JSON-RPC запросов одновременно используйте метод `Batch`. Это позволяет отправить несколько запросов в одном HTTP запросе.
+  
+**Пример использования:**
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "log/slog"
+
+    "demo/pkg/client"
+)
+
+func main() {
+
+    client := client.New("http://localhost:9000")
+
+
+    hybrid := client.Hybrid()
+
+
+    rpc := client.Rpc()
+
+    // Создаем batch запрос с несколькими методами
+    var requests = []client.RequestRPC{
+        hybrid.ReqRpcPing(callback1),
+        rpc.ReqDo(callback2),
+    }
+
+    // Выполняем batch запрос
+    client.Batch(context.Background(), requests...)
+
+    // Callback функции будут вызваны автоматически при получении ответов
+    // Результаты доступны в переменных result1, result2, ...
+}
+
+func callback1(message string, err error) {
+    if err != nil {
+        fmt.Printf("Error in Hybrid.RpcPing: %v\n", err)
+        return
+    }
+    slog.Info("Request completed successfully",
+        slog.String("service", "Hybrid"),
+        slog.String("method", "RpcPing"),
+        slog.Group("response",
+            slog.Any("result", message),
+        ),
+    )}
+
+
+func callback2(err error) {
+    if err != nil {
+        fmt.Printf("Error in Rpc.Do: %v\n", err)
+        return
+    }}
+
+
+```
+  
+---
+<a id="обработка-ошибок"></a>
+  
+## Обработка ошибок
+<a id="json-rpc-ошибки"></a>
+  
+### JSON-RPC ошибки
+При JSON-RPC ошибке вызывается `ErrorDecoder` с `rpcResponse.Error.Raw()`; по умолчанию — `errorJsonRPC` (как в `error.go`). Свой тип — `DecodeError`.
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "demo/pkg/client"
+	"tgp/internal/model"
+)
+
+func main() {
+    client := client.New("http://localhost:9000")
+    jsonRpcService := client.SomeService()
+
+    result, err := jsonRpcService.SomeMethod(context.Background(), "example")
+    if err != nil {
+        fmt.Printf("Error: %v\n", err)
+        return
+    }
+}
+```
+**Коды ошибок JSON-RPC 2.0:**
+- `-32700` - Parse error
+- `-32600` - Invalid Request
+- `-32601` - Method not found
+- `-32602` - Invalid params
+- `-32603` - Internal error
+- `-32000 to -32099` - Server error (зарезервировано для серверных ошибок)
+<a id="http-ошибки"></a>
+  
+### HTTP ошибки
+При работе с HTTP клиентом ошибки обрабатываются автоматически. Если сервер возвращает HTTP статус код, отличный от ожидаемого успешного кода, клиент возвращает ошибку типа `error` с описанием ошибки.
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "demo/pkg/client"
+	"tgp/internal/model"
+)
+
+func main() {
+    client := client.New("http://localhost:9000")
+    httpService := client.SomeServiceHTTP()
+
+    result, err := httpService.GetItem(context.Background(), "123")
+    if err != nil {
+        fmt.Printf("HTTP Error: %v\n", err)
+        return
+    }
+}
+```
+HTTP клиент автоматически проверяет статус код ответа и возвращает ошибку, если код не соответствует ожидаемому успешному коду для метода.
+  
+**Формат тела ошибки REST.** Сервер отдаёт тело как `json.Encode(err)`, поэтому формат зависит от типа `err`:
+  
+- Строка (ошибки разбора path/query/header): тело — JSON-строка, например `"path arguments could not be decoded: invalid id"`.
+- Сгенерированный `errValidation` (например, `errBadRequestData("...")`): объект `{"trKey":"badRequest","data":"..."}`.
+- Кастомные ошибки с `withErrorCode`: формат задаётся проектом, часто `{"code":404,"message":"not found"}`.
+  
+**Дефолтный HTTPErrorDecoder.** Возвращает `*ResponseError` (status, Content-Type, тело). `Error()` — status и сырое тело; `Code()` — HTTP status для метрик. Свой тип — `DecodeHTTPError` и разбор `e.Body`.
+  
+**Свой тип.** Опция `DecodeHTTPError`: `func(statusCode int, contentType string, body []byte) error`.
+  
+```go
+cli := client.New("http://localhost:9000",
+    client.DecodeHTTPError(func(statusCode int, contentType string, body []byte) error {
+        var e mypkg.BusinessError
+        if err := json.Unmarshal(body, &e); err != nil {
+            return err
+        }
+        return e
+    }),
+)
+```
+<a id="логирование"></a>
+  
+## Логирование
+Клиент поддерживает структурированное логирование через стандартную библиотеку `log/slog`. Логирование позволяет отслеживать все HTTP/JSON-RPC запросы и ошибки, а также интегрировать логи клиента с существующей системой логирования приложения.
+  
+**Структурированное логирование с slog:**
+  
+`log/slog` — это стандартная библиотека Go для структурированного логирования, которая предоставляет единый интерфейс для работы с различными бэкендами логирования. Основные преимущества структурированного логирования:
+  
+- Единый формат логов с ключ-значение парами, что упрощает парсинг и анализ
+- Возможность фильтрации и поиска по структурированным полям
+- Интеграция с системами мониторинга и анализа логов (ELK, Loki, Splunk и др.)
+- Улучшенная читаемость и контекстность логов
+- Поддержка уровней логирования (Debug, Info, Warn, Error)
+- Гибкость в выборе формата вывода (JSON, текстовый) и бэкенда
+  
+**Бэкенды для slog:**
+  
+`slog` поддерживает различные бэкенды через реализацию интерфейса `slog.Handler`. В качестве бэкенда можно использовать:
+  
+- **zerolog** — один из самых эффективных и производительных бэкендов для slog. Обеспечивает высокую скорость записи логов и минимальные накладные расходы. Рекомендуется для production окружений с высокими нагрузками.
+- **zap** — популярный структурированный логгер от Uber с высокой производительностью. Поддерживает различные форматы вывода и настройки производительности.
+- **slog.NewJSONHandler** — стандартный JSON handler из библиотеки `log/slog`. Простой в использовании, подходит для большинства случаев.
+- **slog.NewTextHandler** — текстовый handler для человекочитаемого формата. Удобен для разработки и отладки.
+- Другие популярные бэкенды — можно использовать любую библиотеку логирования, которая реализует интерфейс `slog.Handler` (например, logrus и др.).
+  
+**Опции логирования:**
+  
+- **LogRequest()** - включает логирование всех HTTP/JSON-RPC запросов на уровне Debug. Каждый лог содержит метод запроса и команду curl для воспроизведения запроса.
+- **LogOnError()** - включает логирование только при ошибках на уровне Error. Логи содержат метод запроса, команду curl и информацию об ошибке.
+  
+Формат логов:
+  
+Логи выводятся в структурированном формате через `slog` и содержат следующие поля:
+  
+- `method` - HTTP метод или имя JSON-RPC метода
+- `curl` - команда curl для воспроизведения запроса (включает URL, заголовки и тело запроса)
+- `error` - информация об ошибке (только для LogOnError)
+- `count` - количество запросов в batch (только для JSON-RPC batch запросов)
+  
+---
+  
+### Инициализация логирования
+Для использования логирования необходимо настроить `slog` handler перед созданием клиента. Клиент использует глобальный logger через `slog.Default()`, поэтому все настройки handler применяются автоматически.
+  
+```go
+package main
+
+import (
+    "context"
+    "log/slog"
+    "os"
+    "demo/pkg/client"
+)
+
+func main() {
+    // Настраиваем slog handler для структурированного логирования
+    // JSON handler для production
+    handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+        Level: slog.LevelDebug,
+    })
+    logger := slog.New(handler)
+    slog.SetDefault(logger)
+    
+    // Инициализируем клиент с логированием
+    client := client.New("http://localhost:9000",
+        client.LogRequest(),
+    )
+    
+    // Использование клиента
+    ctx := context.Background()
+    // service := client.ServiceName()
+    // result, err := service.MethodName(ctx, params...)
+}
+
+
+```
+  
+### ⚠️ Безопасность и рекомендации
+В логах могут содержаться чувствительные данные, включая:
+  
+- Заголовки авторизации (токены, API ключи)
+- Пароли и секреты в теле запросов
+- Персональные данные пользователей
+- Внутренние URL и структуры данных
+  
+Рекомендации:
+  
+- В production окружении используйте `LogOnError()` вместо `LogRequest()` для уменьшения объема логов
+- Настройте уровень логирования через `slog.HandlerOptions.Level` для фильтрации по уровням
+- Используйте кастомные handlers для фильтрации или маскировки чувствительных данных
+- Не логируйте в production без необходимости или используйте отдельный logger с ограниченным доступом
+- Рассмотрите возможность использования middleware для фильтрации чувствительных полей перед логированием
+  
+---
+<a id="метрики"></a>
+  
+## Метрики
+Клиент поддерживает сбор Prometheus метрик для мониторинга работы API клиента.
+  
+**Включение метрик:**
+  
+```go
+package main
+
+import (
+    "demo/pkg/client"
+	"tgp/internal/model"
+)
+
+func main() {
+    // Создаем клиент с метриками
+    client := client.New("http://localhost:9000",
+        client.WithMetrics(),
+    )
+    
+    // Метрики автоматически собираются при выполнении запросов
+}
+```
+  
+**Доступные метрики:**
+  
+- **`client_versions_count`** - Версии компонентов клиента
+  
+  Метки: `part, version, hostname`
+  
+- **`client_requests_count`** - Количество отправленных запросов
+  
+  Метки: `service, method, success, errCode, client_id`
+  
+- **`client_requests_all_count`** - Общее количество всех запросов
+  
+  Метки: `service, method, success, errCode, client_id`
+  
+- **`client_requests_latency_seconds`** - Задержка выполнения запросов в секундах
+  
+  Метки: `service, method, success, errCode, client_id`
+  
+**Экспорт метрик (один клиент):**
+  
+```go
+reg := client.GetMetricsRegistry()
+if reg != nil {
+    http.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+}
+http.ListenAndServe(":9090", nil)
+```
+  
+**Несколько клиентов — объединение реестров в один /metrics:**
+  
+```go
+var gatherers []prometheus.Gatherer
+if reg := clientA.GetMetricsRegistry(); reg != nil {
+    gatherers = append(gatherers, reg)
+}
+if reg := clientB.GetMetricsRegistry(); reg != nil {
+    gatherers = append(gatherers, reg)
+}
+if len(gatherers) > 0 {
+    http.Handle("/metrics", promhttp.HandlerFor(prometheus.Gatherers(gatherers), promhttp.HandlerOpts{}))
+}
+```
+  
+---
