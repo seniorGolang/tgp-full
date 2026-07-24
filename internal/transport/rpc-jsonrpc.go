@@ -12,20 +12,20 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-func (http *httpRpc) serveDo(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveDo(ftx *fiber.Ctx) (err error) {
 	return http._serveMethod(ftx, "do", http.do)
 }
-func (http *httpRpc) do(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) do(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
 	return http.doWithContext(ftx.UserContext(), requestBase)
 }
-func (http *httpRpc) doWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) doWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
-	ctx = withMethodLogger(ctx, "rpc", "do")
+	ctx = withMethodLogger(ctx, "RPC", "do")
 
 	var err error
-	var request requestRpcDo
-	var response responseRpcDo
+	var request requestRPCDo
+	var response responseRPCDo
 
 	if requestBase.Params != nil {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
@@ -54,20 +54,20 @@ func (http *httpRpc) doWithContext(ctx context.Context, requestBase baseJsonRPC)
 
 	return
 }
-func (http *httpRpc) serveEcho(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveEcho(ftx *fiber.Ctx) (err error) {
 	return http._serveMethod(ftx, "echo", http.echo)
 }
-func (http *httpRpc) echo(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) echo(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
 	return http.echoWithContext(ftx.UserContext(), requestBase)
 }
-func (http *httpRpc) echoWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) echoWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
-	ctx = withMethodLogger(ctx, "rpc", "echo")
+	ctx = withMethodLogger(ctx, "RPC", "echo")
 
 	var err error
-	var request requestRpcEcho
-	var response responseRpcEcho
+	var request requestRPCEcho
+	var response responseRPCEcho
 
 	if requestBase.Params != nil {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
@@ -96,20 +96,20 @@ func (http *httpRpc) echoWithContext(ctx context.Context, requestBase baseJsonRP
 
 	return
 }
-func (http *httpRpc) serveAdd(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveAdd(ftx *fiber.Ctx) (err error) {
 	return http._serveMethod(ftx, "add", http.add)
 }
-func (http *httpRpc) add(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) add(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
 	return http.addWithContext(ftx.UserContext(), requestBase)
 }
-func (http *httpRpc) addWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) addWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
-	ctx = withMethodLogger(ctx, "rpc", "add")
+	ctx = withMethodLogger(ctx, "RPC", "add")
 
 	var err error
-	var request requestRpcAdd
-	var response responseRpcAdd
+	var request requestRPCAdd
+	var response responseRPCAdd
 
 	if requestBase.Params != nil {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
@@ -138,20 +138,20 @@ func (http *httpRpc) addWithContext(ctx context.Context, requestBase baseJsonRPC
 
 	return
 }
-func (http *httpRpc) serveInlineSingle(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveInlineSingle(ftx *fiber.Ctx) (err error) {
 	return http._serveMethod(ftx, "inlinesingle", http.inlineSingle)
 }
-func (http *httpRpc) inlineSingle(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) inlineSingle(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
 	return http.inlineSingleWithContext(ftx.UserContext(), requestBase)
 }
-func (http *httpRpc) inlineSingleWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) inlineSingleWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
-	ctx = withMethodLogger(ctx, "rpc", "inlineSingle")
+	ctx = withMethodLogger(ctx, "RPC", "inlineSingle")
 
 	var err error
-	var request requestRpcInlineSingle
-	var response responseRpcInlineSingle
+	var request requestRPCInlineSingle
+	var response responseRPCInlineSingle
 
 	if requestBase.Params != nil {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
@@ -180,20 +180,20 @@ func (http *httpRpc) inlineSingleWithContext(ctx context.Context, requestBase ba
 
 	return
 }
-func (http *httpRpc) serveReturnsError(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveReturnsError(ftx *fiber.Ctx) (err error) {
 	return http._serveMethod(ftx, "returnserror", http.returnsError)
 }
-func (http *httpRpc) returnsError(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) returnsError(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
 	return http.returnsErrorWithContext(ftx.UserContext(), requestBase)
 }
-func (http *httpRpc) returnsErrorWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) returnsErrorWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
-	ctx = withMethodLogger(ctx, "rpc", "returnsError")
+	ctx = withMethodLogger(ctx, "RPC", "returnsError")
 
 	var err error
-	var request requestRpcReturnsError
-	var response responseRpcReturnsError
+	var request requestRPCReturnsError
+	var response responseRPCReturnsError
 
 	if requestBase.Params != nil {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
@@ -222,20 +222,20 @@ func (http *httpRpc) returnsErrorWithContext(ctx context.Context, requestBase ba
 
 	return
 }
-func (http *httpRpc) serveEchoAnnotated(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveEchoAnnotated(ftx *fiber.Ctx) (err error) {
 	return http._serveMethod(ftx, "echoannotated", http.echoAnnotated)
 }
-func (http *httpRpc) echoAnnotated(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) echoAnnotated(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
 	return http.echoAnnotatedWithContext(ftx.UserContext(), requestBase)
 }
-func (http *httpRpc) echoAnnotatedWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) echoAnnotatedWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
-	ctx = withMethodLogger(ctx, "rpc", "echoAnnotated")
+	ctx = withMethodLogger(ctx, "RPC", "echoAnnotated")
 
 	var err error
-	var request requestRpcEchoAnnotated
-	var response responseRpcEchoAnnotated
+	var request requestRPCEchoAnnotated
+	var response responseRPCEchoAnnotated
 
 	if requestBase.Params != nil {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
@@ -264,20 +264,20 @@ func (http *httpRpc) echoAnnotatedWithContext(ctx context.Context, requestBase b
 
 	return
 }
-func (http *httpRpc) serveSecretGreeting(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveSecretGreeting(ftx *fiber.Ctx) (err error) {
 	return http._serveMethod(ftx, "secretgreeting", http.secretGreeting)
 }
-func (http *httpRpc) secretGreeting(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) secretGreeting(ftx *fiber.Ctx, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
 	return http.secretGreetingWithContext(ftx.UserContext(), requestBase)
 }
-func (http *httpRpc) secretGreetingWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
+func (http *httpRPC) secretGreetingWithContext(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
 
-	ctx = withMethodLogger(ctx, "rpc", "secretGreeting")
+	ctx = withMethodLogger(ctx, "RPC", "secretGreeting")
 
 	var err error
-	var request requestRpcSecretGreeting
-	var response responseRpcSecretGreeting
+	var request requestRPCSecretGreeting
+	var response responseRPCSecretGreeting
 
 	if requestBase.Params != nil {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
@@ -306,7 +306,7 @@ func (http *httpRpc) secretGreetingWithContext(ctx context.Context, requestBase 
 
 	return
 }
-func (http *httpRpc) _serveMethod(ftx *fiber.Ctx, methodName string, methodHandler methodJsonRPCWithFiber) (err error) {
+func (http *httpRPC) _serveMethod(ftx *fiber.Ctx, methodName string, methodHandler methodJsonRPCWithFiber) (err error) {
 
 	methodHTTP := ftx.Method()
 	if methodHTTP != fiber.MethodPost {
@@ -338,12 +338,12 @@ func (http *httpRpc) _serveMethod(ftx *fiber.Ctx, methodName string, methodHandl
 	}
 	return
 }
-func (http *httpRpc) serveBatch(ftx *fiber.Ctx) (err error) {
+func (http *httpRPC) serveBatch(ftx *fiber.Ctx) (err error) {
 
 	var single bool
 	var requests []baseJsonRPC
 	clientID := srvctx.GetClientID(ftx.UserContext())
-	methods := http.srv.jsonRPCMethodMaps["/api/v1/rpc"]
+	methods := http.srv.jsonRPCMethodMaps["/api/v1/RPC"]
 	methodHTTP := ftx.Method()
 	if methodHTTP != fiber.MethodPost {
 		ftx.Response().SetStatusCode(fiber.StatusMethodNotAllowed)
@@ -407,7 +407,7 @@ func (http *httpRpc) serveBatch(ftx *fiber.Ctx) (err error) {
 		return sendHTTPError(ftx, fiber.StatusBadRequest, "batch size exceeded")
 	}
 	if http.srv != nil && http.srv.metrics != nil {
-		http.srv.metrics.BatchSize.WithLabelValues("json-rpc", "/api/v1/rpc", clientID).Observe(float64(len(requests)))
+		http.srv.metrics.BatchSize.WithLabelValues("json-rpc", "/api/v1/RPC", clientID).Observe(float64(len(requests)))
 	}
 	if single {
 		if err = validateJsonRPCRequest(requests[0]); err != nil {

@@ -1,0 +1,714 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "test server service API",
+        "description": "Integration test API demonstrating all plugin annotation formats",
+        "version": "v1.0.1"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:9000",
+            "description": "local"
+        },
+        {
+            "url": "http://staging.local:9000",
+            "description": "staging"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Hybrid",
+            "description": "Гибридный контракт: JSON-RPC и HTTP на одном интерфейсе"
+        },
+        {
+            "name": "Shapes",
+            "description": "Проверка алиасов DTO и внешних типов"
+        }
+    ],
+    "paths": {
+        "/api/v1/hybrid/echo": {
+            "get": {
+                "tags": [
+                    "Hybrid"
+                ],
+                "summary": "Hybrid HTTP echo",
+                "description": "HttpEcho — явный HTTP-метод на том же интерфейсе.",
+                "operationId": "HybridHttpEcho",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "msg",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HybridHttpEchoResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/hybrid/rpcPing": {
+            "post": {
+                "tags": [
+                    "Hybrid"
+                ],
+                "description": "RpcPing — только JSON-RPC (без http-method).",
+                "operationId": "HybridRpcPing",
+                "requestBody": {
+                    "description": "RpcPing — только JSON-RPC (без http-method).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/HybridRpcPingRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/HybridRpcPingResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/echoEntity": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "description": "EchoEntity — JSON-RPC round-trip struct с алиасами.",
+                "operationId": "ShapesEchoEntity",
+                "requestBody": {
+                    "description": "EchoEntity — JSON-RPC round-trip struct с алиасами.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/ShapesEchoEntityRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/ShapesEchoEntityResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/entity": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "summary": "Post entity with alias fields",
+                "description": "PostEntity — HTTP body с dto.Entity (swagger + HTTP client).",
+                "operationId": "ShapesPostEntity",
+                "requestBody": {
+                    "description": "PostEntity — HTTP body с dto.Entity (swagger + HTTP client).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ShapesPostEntityRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ShapesPostEntityResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/parseFilter": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "description": "ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.",
+                "operationId": "ShapesParseFilter",
+                "requestBody": {
+                    "description": "ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/ShapesParseFilterRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/ShapesParseFilterResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/shapes/parseFilterDirect": {
+            "post": {
+                "tags": [
+                    "Shapes"
+                ],
+                "description": "ParseFilterDirect — прямой внешний тип в аргументе.",
+                "operationId": "ShapesParseFilterDirect",
+                "requestBody": {
+                    "description": "ParseFilterDirect — прямой внешний тип в аргументе.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/ShapesParseFilterDirectRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/ShapesParseFilterDirectResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "HybridHttpEchoRequest": {
+                "type": "object",
+                "required": [
+                    "msg"
+                ],
+                "properties": {
+                    "msg": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HybridHttpEchoResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "HybridRpcPingRequest": {
+                "type": "object"
+            },
+            "HybridRpcPingResponse": {
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ShapesEchoEntityRequest": {
+                "type": "object",
+                "required": [
+                    "entity"
+                ],
+                "properties": {
+                    "entity": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesEchoEntityResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesParseFilterDirectRequest": {
+                "type": "object",
+                "required": [
+                    "filter"
+                ],
+                "properties": {
+                    "filter": {
+                        "$ref": "#/components/schemas/dto.AttrFilter"
+                    }
+                }
+            },
+            "ShapesParseFilterDirectResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ShapesParseFilterRequest": {
+                "type": "object",
+                "required": [
+                    "filter"
+                ],
+                "properties": {
+                    "filter": {
+                        "$ref": "#/components/schemas/dto.AttrFilter"
+                    }
+                }
+            },
+            "ShapesParseFilterResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ShapesPostEntityRequest": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesPostEntityRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "ShapesPostEntityResponse": {
+                "type": "object",
+                "required": [
+                    "result"
+                ],
+                "properties": {
+                    "result": {
+                        "$ref": "#/components/schemas/dto.Entity"
+                    }
+                }
+            },
+            "dto.AttrFilter": {
+                "allOf": [
+                    {
+                        "$ref": "#/components/schemas/filters.AttrFilter"
+                    }
+                ]
+            },
+            "dto.Entity": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "filter",
+                    "tags"
+                ],
+                "properties": {
+                    "filter": {
+                        "$ref": "#/components/schemas/dto.AttrFilter"
+                    },
+                    "id": {
+                        "$ref": "#/components/schemas/dto.ID"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {}
+                    }
+                },
+                "description": "Entity — struct с полями-алиасами и внешними типами."
+            },
+            "dto.ID": {
+                "type": "string",
+                "format": "uuid"
+            },
+            "filters.AttrFilter": {
+                "type": "object",
+                "required": [
+                    "scope",
+                    "objects",
+                    "subjects"
+                ],
+                "properties": {
+                    "objects": {
+                        "type": "array",
+                        "items": {}
+                    },
+                    "scope": {
+                        "type": "string"
+                    },
+                    "subjects": {
+                        "type": "array",
+                        "items": {}
+                    }
+                },
+                "description": "AttrFilter — внешний struct, используется через алиас в dto."
+            }
+        },
+        "securitySchemes": {
+            "apiKey_header_X-Api-Key": {
+                "type": "apiKey",
+                "name": "X-Api-Key",
+                "in": "header"
+            },
+            "http_bearer": {
+                "type": "http",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "security": [
+        {
+            "http_bearer": []
+        },
+        {
+            "apiKey_header_X-Api-Key": []
+        }
+    ]
+}

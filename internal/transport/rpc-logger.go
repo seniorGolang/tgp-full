@@ -12,17 +12,17 @@ import (
 	"demo/internal/transport/viewer"
 )
 
-type loggerRpc struct {
-	next contracts.Rpc
+type loggerRPC struct {
+	next contracts.RPC
 }
 
-func loggerMiddlewareRpc() MiddlewareRpc {
-	return func(next contracts.Rpc) contracts.Rpc {
-		return &loggerRpc{next: next}
+func loggerMiddlewareRPC() MiddlewareRPC {
+	return func(next contracts.RPC) contracts.RPC {
+		return &loggerRPC{next: next}
 	}
 }
 
-func (m loggerRpc) Do(ctx context.Context) (err error) {
+func (m loggerRPC) Do(ctx context.Context) (err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
 		sLogger = slog.Default()
@@ -38,7 +38,7 @@ func (m loggerRpc) Do(ctx context.Context) (err error) {
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRpcDo{}))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCDo{}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -51,7 +51,7 @@ func (m loggerRpc) Do(ctx context.Context) (err error) {
 	return m.next.Do(ctx)
 }
 
-func (m loggerRpc) Echo(ctx context.Context, msg string) (out string, err error) {
+func (m loggerRPC) Echo(ctx context.Context, msg string) (out string, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
 		sLogger = slog.Default()
@@ -67,8 +67,8 @@ func (m loggerRpc) Echo(ctx context.Context, msg string) (out string, err error)
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRpcEcho{Msg: msg}))
-		_attrs_ = append(_attrs_, viewer.Any("response", responseRpcEcho{Out: out}))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCEcho{Msg: msg}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCEcho{Out: out}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -81,7 +81,7 @@ func (m loggerRpc) Echo(ctx context.Context, msg string) (out string, err error)
 	return m.next.Echo(ctx, msg)
 }
 
-func (m loggerRpc) Add(ctx context.Context, a int, b int) (sum int, err error) {
+func (m loggerRPC) Add(ctx context.Context, a int, b int) (sum int, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
 		sLogger = slog.Default()
@@ -97,11 +97,11 @@ func (m loggerRpc) Add(ctx context.Context, a int, b int) (sum int, err error) {
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRpcAdd{
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCAdd{
 			A: a,
 			B: b,
 		}))
-		_attrs_ = append(_attrs_, viewer.Any("response", responseRpcAdd{Sum: sum}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCAdd{Sum: sum}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -114,7 +114,7 @@ func (m loggerRpc) Add(ctx context.Context, a int, b int) (sum int, err error) {
 	return m.next.Add(ctx, a, b)
 }
 
-func (m loggerRpc) InlineSingle(ctx context.Context) (value string, err error) {
+func (m loggerRPC) InlineSingle(ctx context.Context) (value string, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
 		sLogger = slog.Default()
@@ -130,8 +130,8 @@ func (m loggerRpc) InlineSingle(ctx context.Context) (value string, err error) {
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRpcInlineSingle{}))
-		_attrs_ = append(_attrs_, viewer.Any("response", responseRpcInlineSingle{Value: value}))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCInlineSingle{}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCInlineSingle{Value: value}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -144,7 +144,7 @@ func (m loggerRpc) InlineSingle(ctx context.Context) (value string, err error) {
 	return m.next.InlineSingle(ctx)
 }
 
-func (m loggerRpc) ReturnsError(ctx context.Context) (err error) {
+func (m loggerRPC) ReturnsError(ctx context.Context) (err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
 		sLogger = slog.Default()
@@ -160,7 +160,7 @@ func (m loggerRpc) ReturnsError(ctx context.Context) (err error) {
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRpcReturnsError{}))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCReturnsError{}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -173,7 +173,7 @@ func (m loggerRpc) ReturnsError(ctx context.Context) (err error) {
 	return m.next.ReturnsError(ctx)
 }
 
-func (m loggerRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
+func (m loggerRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
 		sLogger = slog.Default()
@@ -189,8 +189,8 @@ func (m loggerRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (ou
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRpcEchoAnnotated{Payload: payload}))
-		_attrs_ = append(_attrs_, viewer.Any("response", responseRpcEchoAnnotated{Out: out}))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCEchoAnnotated{Payload: payload}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCEchoAnnotated{Out: out}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -203,7 +203,7 @@ func (m loggerRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (ou
 	return m.next.EchoAnnotated(ctx, payload)
 }
 
-func (m loggerRpc) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
+func (m loggerRPC) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
 		sLogger = slog.Default()
@@ -219,11 +219,11 @@ func (m loggerRpc) SecretGreeting(ctx context.Context, secret string, name strin
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRpcSecretGreeting{
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCSecretGreeting{
 			Name:   name,
 			Secret: secret,
 		}))
-		_attrs_ = append(_attrs_, viewer.Any("response", responseRpcSecretGreeting{Greeting: greeting}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCSecretGreeting{Greeting: greeting}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}

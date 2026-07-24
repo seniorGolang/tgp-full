@@ -8,20 +8,20 @@ import (
 	"demo/contracts/dto"
 )
 
-type RpcDo func(ctx context.Context) (err error)
-type RpcEcho func(ctx context.Context, msg string) (out string, err error)
-type RpcAdd func(ctx context.Context, a int, b int) (sum int, err error)
-type RpcInlineSingle func(ctx context.Context) (value string, err error)
-type RpcReturnsError func(ctx context.Context) (err error)
-type RpcEchoAnnotated func(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error)
-type RpcSecretGreeting func(ctx context.Context, secret string, name string) (greeting string, err error)
+type RPCDo func(ctx context.Context) (err error)
+type RPCEcho func(ctx context.Context, msg string) (out string, err error)
+type RPCAdd func(ctx context.Context, a int, b int) (sum int, err error)
+type RPCInlineSingle func(ctx context.Context) (value string, err error)
+type RPCReturnsError func(ctx context.Context) (err error)
+type RPCEchoAnnotated func(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error)
+type RPCSecretGreeting func(ctx context.Context, secret string, name string) (greeting string, err error)
 
-type MiddlewareRpc func(next contracts.Rpc) contracts.Rpc
+type MiddlewareRPC func(next contracts.RPC) contracts.RPC
 
-type MiddlewareRpcDo func(next RpcDo) RpcDo
-type MiddlewareRpcEcho func(next RpcEcho) RpcEcho
-type MiddlewareRpcAdd func(next RpcAdd) RpcAdd
-type MiddlewareRpcInlineSingle func(next RpcInlineSingle) RpcInlineSingle
-type MiddlewareRpcReturnsError func(next RpcReturnsError) RpcReturnsError
-type MiddlewareRpcEchoAnnotated func(next RpcEchoAnnotated) RpcEchoAnnotated
-type MiddlewareRpcSecretGreeting func(next RpcSecretGreeting) RpcSecretGreeting
+type MiddlewareRPCDo func(next RPCDo) RPCDo
+type MiddlewareRPCEcho func(next RPCEcho) RPCEcho
+type MiddlewareRPCAdd func(next RPCAdd) RPCAdd
+type MiddlewareRPCInlineSingle func(next RPCInlineSingle) RPCInlineSingle
+type MiddlewareRPCReturnsError func(next RPCReturnsError) RPCReturnsError
+type MiddlewareRPCEchoAnnotated func(next RPCEchoAnnotated) RPCEchoAnnotated
+type MiddlewareRPCSecretGreeting func(next RPCSecretGreeting) RPCSecretGreeting

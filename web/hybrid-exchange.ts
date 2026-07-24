@@ -2,67 +2,85 @@
 
 export namespace dto {
     export interface Annotated {
-        id: string;
-        internal: string;
-        name: string;
-        note: string;
-        secret: string;
-        status: string;
-    }
-
-    export interface AnnotatedInline {
-        value: string;
-    }
-
-    export type AttrFilter = filters.AttrFilter;
-    export type Count = number;
-
-    export interface Entity {
-        count: dto.Count;
-        filter: dto.AttrFilter;
-        id: dto.ID;
-        tags?: string[];
-    }
-
-    export type ID = string;
-
-    export interface Item {
-        id: string;
-        name: string;
-    }
+    id:string;
+    internal:string;
+    name:string;
+    note:string;
+    secret:string;
+    status:string;
 }
-export type Annotated = dto.Annotated;
-export type AnnotatedInline = dto.AnnotatedInline;
-export type AttrFilter = dto.AttrFilter;
-export type Count = dto.Count;
-export type Entity = dto.Entity;
-export type ID = dto.ID;
-export type Item = dto.Item;
+    export interface AnnotatedInline {
+    value:string;
+}
+    export type AttrFilter =filters.AttrFilter;
+    export interface ChatIn {
+    text:string;
+}
+    export interface ChatOut {
+    echo:boolean;
+    text:string;
+}
+    export type Count =number;
+    export interface Entity {
+    count:dto.Count;
+    filter:dto.AttrFilter;
+    id:dto.ID;
+    tags?:string[];
+}
+    export interface Event {
+    id:string;
+    message:string;
+}
+    export type ID =string;
+    export interface Item {
+    id:string;
+    name:string;
+}
+    export interface Sample {
+    name:string;
+    value:number;
+}
+    export interface Tick {
+    meta:string;
+    price:number;
+    symbol:string;
+}
+}
+export type Annotated =dto.Annotated;
+export type AnnotatedInline =dto.AnnotatedInline;
+export type AttrFilter =dto.AttrFilter;
+export type ChatIn =dto.ChatIn;
+export type ChatOut =dto.ChatOut;
+export type Count =dto.Count;
+export type Entity =dto.Entity;
+export type Event =dto.Event;
+export type ID =dto.ID;
+export type Item =dto.Item;
+export type Sample =dto.Sample;
+export type Tick =dto.Tick;
 export namespace filters {
     export interface AttrFilter {
-        objects?: string[];
-        scope: string;
-        subjects?: string[];
-    }
+    objects?:string[];
+    scope:string;
+    subjects?:string[];
+}
 }
 // Request type for Hybrid.RpcPing
 // RpcPing — только JSON-RPC (без http-method).
 // Formal exchange type, please do not delete.
-export type RequestHybridRpcPing = Record<string, never>;
+export type RequestHybridRpcPing =Record<string, never>;
 // Response type for Hybrid.RpcPing
 // RpcPing — только JSON-RPC (без http-method).
 export interface ResponseHybridRpcPing {
-    message: string;
+    message:string;
 }
-
 // Request type for Hybrid.HttpEcho
 // HttpEcho — явный HTTP-метод на том же интерфейсе.
 export interface RequestHybridHttpEcho {
-    msg: string;
+    msg:string;
 }
-
 // Response type for Hybrid.HttpEcho
 // HttpEcho — явный HTTP-метод на том же интерфейсе.
 export interface ResponseHybridHttpEcho {
-    out: string;
+    out:string;
 }

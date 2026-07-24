@@ -45,21 +45,23 @@ func (cli *Client) doRoundTrip(ctx context.Context, methodName string, httpReq *
 	if cli.beforeRequest != nil {
 		ctx = cli.beforeRequest(ctx, httpReq)
 	}
-	if cli.logRequests {
+	var curlCmd string
+	if cli.logRequests || cli.logOnError {
 		if cmd, cmdErr := jsonrpc.ToCurl(httpReq); cmdErr == nil {
-			slog.DebugContext(ctx, "HTTP request", slog.String("method", httpReq.Method), slog.String("curl", cmd.String()))
+			curlCmd = cmd.String()
+			if cli.logRequests {
+				slog.DebugContext(ctx, "HTTP request", slog.String("method", httpReq.Method), slog.String("curl", curlCmd))
+			}
 		}
 	}
+	defer func() {
+		if err != nil && cli.logOnError {
+			slog.ErrorContext(ctx, "HTTP request failed", slog.String("method", httpReq.Method), slog.String("curl", curlCmd), slog.Any("error", err))
+		}
+	}()
 	if httpResp, err = cli.httpClient.Do(httpReq); err != nil {
 		return nil, err
 	}
-	defer func() {
-		if err != nil && cli.logOnError && httpReq != nil {
-			if cmd, cmdErr := jsonrpc.ToCurl(httpReq); cmdErr == nil {
-				slog.ErrorContext(ctx, "HTTP request failed", slog.String("method", httpReq.Method), slog.String("curl", cmd.String()), slog.Any("error", err))
-			}
-		}
-	}()
 	if cli.afterRequest != nil {
 		if err = cli.afterRequest(ctx, httpResp); err != nil {
 			_ = httpResp.Body.Close()
@@ -73,7 +75,7 @@ func (cli *Client) doRoundTrip(ctx context.Context, methodName string, httpReq *
 		} else {
 			err = cli.httpErrorDecoder(httpResp.StatusCode, httpResp.Header.Get("Content-Type"), respBodyBytes)
 		}
-		httpResp.Body.Close()
+		_ = httpResp.Body.Close()
 		return nil, err
 	}
 	return httpResp, nil

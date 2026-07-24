@@ -26,17 +26,21 @@ type Server struct {
 	maxParallelBatch  int
 	jsonRPCMethodMaps map[string]map[string]methodJsonRPC
 
-	httpAnnotations *httpAnnotations
-
-	httpHttp *httpHttp
-
 	httpHybrid *httpHybrid
+
+	httpLive *httpLive
+
+	httpLiveMapping *httpLiveMapping
+
+	httpMatrix *httpMatrix
 
 	httpModes *httpModes
 
 	httpOverrides *httpOverrides
 
-	httpRpc *httpRpc
+	httpREST *httpREST
+
+	httpRPC *httpRPC
 
 	httpShapes *httpShapes
 
@@ -129,12 +133,12 @@ func doesNotRequireHTTP(option Option) bool {
 	}
 	option(testSrv)
 	noHTTPService := testSrv.srvHTTP == nil
-	noHTTPService = noHTTPService && testSrv.httpAnnotations == nil
-	noHTTPService = noHTTPService && testSrv.httpHttp == nil
 	noHTTPService = noHTTPService && testSrv.httpHybrid == nil
+	noHTTPService = noHTTPService && testSrv.httpMatrix == nil
 	noHTTPService = noHTTPService && testSrv.httpModes == nil
 	noHTTPService = noHTTPService && testSrv.httpOverrides == nil
-	noHTTPService = noHTTPService && testSrv.httpRpc == nil
+	noHTTPService = noHTTPService && testSrv.httpREST == nil
+	noHTTPService = noHTTPService && testSrv.httpRPC == nil
 	noHTTPService = noHTTPService && testSrv.httpShapes == nil
 	return noHTTPService
 }
@@ -144,14 +148,11 @@ func (srv *Server) Fiber() *fiber.App {
 }
 
 func (srv *Server) WithLog() *Server {
-	if srv.httpAnnotations != nil {
-		srv.httpAnnotations = srv.httpAnnotations.WithLog()
-	}
-	if srv.httpHttp != nil {
-		srv.httpHttp = srv.httpHttp.WithLog()
-	}
 	if srv.httpHybrid != nil {
 		srv.httpHybrid = srv.httpHybrid.WithLog()
+	}
+	if srv.httpMatrix != nil {
+		srv.httpMatrix = srv.httpMatrix.WithLog()
 	}
 	if srv.httpModes != nil {
 		srv.httpModes = srv.httpModes.WithLog()
@@ -159,8 +160,11 @@ func (srv *Server) WithLog() *Server {
 	if srv.httpOverrides != nil {
 		srv.httpOverrides = srv.httpOverrides.WithLog()
 	}
-	if srv.httpRpc != nil {
-		srv.httpRpc = srv.httpRpc.WithLog()
+	if srv.httpREST != nil {
+		srv.httpREST = srv.httpREST.WithLog()
+	}
+	if srv.httpRPC != nil {
+		srv.httpRPC = srv.httpRPC.WithLog()
 	}
 	if srv.httpShapes != nil {
 		srv.httpShapes = srv.httpShapes.WithLog()
@@ -263,14 +267,11 @@ func (srv *Server) WithMetrics() *Server {
 	if srv.metrics == nil {
 		srv.metrics = NewMetrics()
 	}
-	if srv.httpAnnotations != nil {
-		srv.httpAnnotations = srv.httpAnnotations.WithMetrics(srv.metrics)
-	}
-	if srv.httpHttp != nil {
-		srv.httpHttp = srv.httpHttp.WithMetrics(srv.metrics)
-	}
 	if srv.httpHybrid != nil {
 		srv.httpHybrid = srv.httpHybrid.WithMetrics(srv.metrics)
+	}
+	if srv.httpMatrix != nil {
+		srv.httpMatrix = srv.httpMatrix.WithMetrics(srv.metrics)
 	}
 	if srv.httpModes != nil {
 		srv.httpModes = srv.httpModes.WithMetrics(srv.metrics)
@@ -278,8 +279,11 @@ func (srv *Server) WithMetrics() *Server {
 	if srv.httpOverrides != nil {
 		srv.httpOverrides = srv.httpOverrides.WithMetrics(srv.metrics)
 	}
-	if srv.httpRpc != nil {
-		srv.httpRpc = srv.httpRpc.WithMetrics(srv.metrics)
+	if srv.httpREST != nil {
+		srv.httpREST = srv.httpREST.WithMetrics(srv.metrics)
+	}
+	if srv.httpRPC != nil {
+		srv.httpRPC = srv.httpRPC.WithMetrics(srv.metrics)
 	}
 	if srv.httpShapes != nil {
 		srv.httpShapes = srv.httpShapes.WithMetrics(srv.metrics)
@@ -287,16 +291,20 @@ func (srv *Server) WithMetrics() *Server {
 	return srv
 }
 
-func (srv *Server) Annotations() *httpAnnotations {
-	return srv.httpAnnotations
-}
-
-func (srv *Server) Http() *httpHttp {
-	return srv.httpHttp
-}
-
 func (srv *Server) Hybrid() *httpHybrid {
 	return srv.httpHybrid
+}
+
+func (srv *Server) Live() *httpLive {
+	return srv.httpLive
+}
+
+func (srv *Server) LiveMapping() *httpLiveMapping {
+	return srv.httpLiveMapping
+}
+
+func (srv *Server) Matrix() *httpMatrix {
+	return srv.httpMatrix
 }
 
 func (srv *Server) Modes() *httpModes {
@@ -305,6 +313,14 @@ func (srv *Server) Modes() *httpModes {
 
 func (srv *Server) Overrides() *httpOverrides {
 	return srv.httpOverrides
+}
+
+func (srv *Server) REST() *httpREST {
+	return srv.httpREST
+}
+
+func (srv *Server) RPC() *httpRPC {
+	return srv.httpRPC
 }
 
 func (srv *Server) Shapes() *httpShapes {

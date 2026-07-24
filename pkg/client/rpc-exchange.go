@@ -3,55 +3,50 @@ package client
 
 import "demo/pkg/client/dto"
 
-// Formal exchange type, please do not delete.
-type requestRpcDo struct{}
+type requestRPCDo struct{}
 
-// Formal exchange type, please do not delete.
-type responseRpcDo struct{}
+type responseRPCDo struct{}
 
-type requestRpcEcho struct {
+type requestRPCEcho struct {
 	Msg string `json:"msg"`
 }
 
-type responseRpcEcho struct {
+type responseRPCEcho struct {
 	Out string `json:"out"`
 }
 
-type requestRpcAdd struct {
+type requestRPCAdd struct {
 	A int `json:"a"`
 	B int `json:"b"`
 }
 
-type responseRpcAdd struct {
+type responseRPCAdd struct {
 	Sum int `json:"sum"`
 }
 
-// Formal exchange type, please do not delete.
-type requestRpcInlineSingle struct{}
+type requestRPCInlineSingle struct{}
 
-type responseRpcInlineSingle struct {
+type responseRPCInlineSingle struct {
 	Value string `json:"value"`
 }
 
-// Formal exchange type, please do not delete.
-type requestRpcReturnsError struct{}
+type requestRPCReturnsError struct{}
 
-// Formal exchange type, please do not delete.
-type responseRpcReturnsError struct{}
+type responseRPCReturnsError struct{}
 
-type requestRpcEchoAnnotated struct {
+type requestRPCEchoAnnotated struct {
 	Payload dto.Annotated `json:"payload"`
 }
 
-type responseRpcEchoAnnotated struct {
+type responseRPCEchoAnnotated struct {
 	Out dto.Annotated `json:"out"`
 }
 
-type requestRpcSecretGreeting struct {
+type requestRPCSecretGreeting struct {
 	Name   string `json:"name"`
 	Secret string `json:"secret"`
 }
 
-type responseRpcSecretGreeting struct {
+type responseRPCSecretGreeting struct {
 	Greeting string `json:"greeting"`
 }

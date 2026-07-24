@@ -2,8 +2,6 @@
 package transport
 
 import (
-	"log/slog"
-
 	"demo/contracts/dto"
 	"demo/pkg/filters"
 )
@@ -12,62 +10,30 @@ type requestShapesEchoEntity struct {
 	Entity dto.Entity `json:"entity"`
 }
 
-func (r requestShapesEchoEntity) LogValue() slog.Value {
-	return slog.StringValue("<requestShapesEchoEntity>")
-}
-
 type responseShapesEchoEntity struct {
 	Out dto.Entity `json:"out"`
-}
-
-func (r responseShapesEchoEntity) LogValue() slog.Value {
-	return slog.StringValue("<responseShapesEchoEntity>")
 }
 
 type requestShapesParseFilter struct {
 	Filter filters.AttrFilter `json:"filter"`
 }
 
-func (r requestShapesParseFilter) LogValue() slog.Value {
-	return slog.StringValue("<requestShapesParseFilter>")
-}
-
 type responseShapesParseFilter struct {
 	Ok bool `json:"ok"`
-}
-
-func (r responseShapesParseFilter) LogValue() slog.Value {
-	return slog.StringValue("<responseShapesParseFilter>")
 }
 
 type requestShapesParseFilterDirect struct {
 	Filter filters.AttrFilter `json:"filter"`
 }
 
-func (r requestShapesParseFilterDirect) LogValue() slog.Value {
-	return slog.StringValue("<requestShapesParseFilterDirect>")
-}
-
 type responseShapesParseFilterDirect struct {
 	Ok bool `json:"ok"`
-}
-
-func (r responseShapesParseFilterDirect) LogValue() slog.Value {
-	return slog.StringValue("<responseShapesParseFilterDirect>")
 }
 
 type requestShapesPostEntity struct {
 	Body dto.Entity `json:"body"`
 }
 
-func (r requestShapesPostEntity) LogValue() slog.Value {
-	return slog.StringValue("<requestShapesPostEntity>")
-}
-
 type responseShapesPostEntity struct {
 	Result dto.Entity `json:"result"`
-}
-
-func (r responseShapesPostEntity) LogValue() slog.Value {
-	return slog.StringValue("<responseShapesPostEntity>")
 }

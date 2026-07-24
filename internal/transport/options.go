@@ -25,21 +25,42 @@ func Service(svc ServiceRoute) Option {
 	}
 }
 
-func Annotations(svc contracts.Annotations) Option {
+func Hybrid(svc contracts.Hybrid) Option {
 	return func(srv *Server) {
 		if srv.srvHTTP != nil {
-			httpSvc := newAnnotations(svc)
-			srv.httpAnnotations = httpSvc
+			httpSvc := newHybrid(svc)
+			srv.httpHybrid = httpSvc
+			httpSvc.srv = srv
 			httpSvc.SetRoutes(srv.Fiber())
 		}
 	}
 }
 
-func Http(svc contracts.Http) Option {
+func Live(svc contracts.Live) Option {
 	return func(srv *Server) {
 		if srv.srvHTTP != nil {
-			httpSvc := newHttp(svc)
-			srv.httpHttp = httpSvc
+			httpSvc := newLive(svc)
+			srv.httpLive = httpSvc
+			httpSvc.SetRoutes(srv.Fiber())
+		}
+	}
+}
+
+func LiveMapping(svc contracts.LiveMapping) Option {
+	return func(srv *Server) {
+		if srv.srvHTTP != nil {
+			httpSvc := newLiveMapping(svc)
+			srv.httpLiveMapping = httpSvc
+			httpSvc.SetRoutes(srv.Fiber())
+		}
+	}
+}
+
+func Matrix(svc contracts.Matrix) Option {
+	return func(srv *Server) {
+		if srv.srvHTTP != nil {
+			httpSvc := newMatrix(svc)
+			srv.httpMatrix = httpSvc
 			httpSvc.SetRoutes(srv.Fiber())
 		}
 	}
@@ -65,22 +86,21 @@ func Overrides(svc contracts.Overrides) Option {
 	}
 }
 
-func Hybrid(svc contracts.Hybrid) Option {
+func REST(svc contracts.REST) Option {
 	return func(srv *Server) {
 		if srv.srvHTTP != nil {
-			httpSvc := newHybrid(svc)
-			srv.httpHybrid = httpSvc
-			httpSvc.srv = srv
+			httpSvc := newREST(svc)
+			srv.httpREST = httpSvc
 			httpSvc.SetRoutes(srv.Fiber())
 		}
 	}
 }
 
-func Rpc(svc contracts.Rpc) Option {
+func RPC(svc contracts.RPC) Option {
 	return func(srv *Server) {
 		if srv.srvHTTP != nil {
-			httpSvc := newRpc(svc)
-			srv.httpRpc = httpSvc
+			httpSvc := newRPC(svc)
+			srv.httpRPC = httpSvc
 			httpSvc.srv = srv
 			httpSvc.SetRoutes(srv.Fiber())
 		}

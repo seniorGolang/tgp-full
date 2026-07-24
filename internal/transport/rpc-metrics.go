@@ -12,29 +12,29 @@ import (
 )
 
 const (
-	metricServiceRpc = "rpc"
+	metricServiceRPC = "RPC"
 )
-const metricMethodRpcDo = "do"
-const metricMethodRpcEcho = "echo"
-const metricMethodRpcAdd = "add"
-const metricMethodRpcInlineSingle = "inlineSingle"
-const metricMethodRpcReturnsError = "returnsError"
-const metricMethodRpcEchoAnnotated = "echoAnnotated"
-const metricMethodRpcSecretGreeting = "secretGreeting"
+const metricMethodRPCDo = "do"
+const metricMethodRPCEcho = "echo"
+const metricMethodRPCAdd = "add"
+const metricMethodRPCInlineSingle = "inlineSingle"
+const metricMethodRPCReturnsError = "returnsError"
+const metricMethodRPCEchoAnnotated = "echoAnnotated"
+const metricMethodRPCSecretGreeting = "secretGreeting"
 
-type metricsRpc struct {
-	next    contracts.Rpc
+type metricsRPC struct {
+	next    contracts.RPC
 	metrics *Metrics
 }
 
-func metricsMiddlewareRpc(next contracts.Rpc, metrics *Metrics) contracts.Rpc {
-	return &metricsRpc{
+func metricsMiddlewareRPC(next contracts.RPC, metrics *Metrics) contracts.RPC {
+	return &metricsRPC{
 		metrics: metrics,
 		next:    next,
 	}
 }
 
-func (m metricsRpc) Do(ctx context.Context) (err error) {
+func (m metricsRPC) Do(ctx context.Context) (err error) {
 
 	defer func(_begin_ time.Time) {
 		if m.metrics == nil {
@@ -54,19 +54,19 @@ func (m metricsRpc) Do(ctx context.Context) (err error) {
 		}
 		clientID := srvctx.GetClientID(ctx)
 		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcDo, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcDo, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCDo, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCDo, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		} else {
 			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcDo, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcDo, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCDo, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCDo, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		}
 	}(time.Now())
 
 	return m.next.Do(ctx)
 }
 
-func (m metricsRpc) Echo(ctx context.Context, msg string) (out string, err error) {
+func (m metricsRPC) Echo(ctx context.Context, msg string) (out string, err error) {
 
 	defer func(_begin_ time.Time) {
 		if m.metrics == nil {
@@ -86,19 +86,19 @@ func (m metricsRpc) Echo(ctx context.Context, msg string) (out string, err error
 		}
 		clientID := srvctx.GetClientID(ctx)
 		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcEcho, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcEcho, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCEcho, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCEcho, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		} else {
 			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcEcho, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcEcho, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCEcho, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCEcho, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		}
 	}(time.Now())
 
 	return m.next.Echo(ctx, msg)
 }
 
-func (m metricsRpc) Add(ctx context.Context, a int, b int) (sum int, err error) {
+func (m metricsRPC) Add(ctx context.Context, a int, b int) (sum int, err error) {
 
 	defer func(_begin_ time.Time) {
 		if m.metrics == nil {
@@ -118,19 +118,19 @@ func (m metricsRpc) Add(ctx context.Context, a int, b int) (sum int, err error) 
 		}
 		clientID := srvctx.GetClientID(ctx)
 		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcAdd, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcAdd, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCAdd, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCAdd, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		} else {
 			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcAdd, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcAdd, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCAdd, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCAdd, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		}
 	}(time.Now())
 
 	return m.next.Add(ctx, a, b)
 }
 
-func (m metricsRpc) InlineSingle(ctx context.Context) (value string, err error) {
+func (m metricsRPC) InlineSingle(ctx context.Context) (value string, err error) {
 
 	defer func(_begin_ time.Time) {
 		if m.metrics == nil {
@@ -150,19 +150,19 @@ func (m metricsRpc) InlineSingle(ctx context.Context) (value string, err error) 
 		}
 		clientID := srvctx.GetClientID(ctx)
 		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcInlineSingle, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcInlineSingle, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCInlineSingle, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCInlineSingle, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		} else {
 			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcInlineSingle, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcInlineSingle, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCInlineSingle, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCInlineSingle, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		}
 	}(time.Now())
 
 	return m.next.InlineSingle(ctx)
 }
 
-func (m metricsRpc) ReturnsError(ctx context.Context) (err error) {
+func (m metricsRPC) ReturnsError(ctx context.Context) (err error) {
 
 	defer func(_begin_ time.Time) {
 		if m.metrics == nil {
@@ -182,19 +182,19 @@ func (m metricsRpc) ReturnsError(ctx context.Context) (err error) {
 		}
 		clientID := srvctx.GetClientID(ctx)
 		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcReturnsError, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcReturnsError, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCReturnsError, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCReturnsError, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		} else {
 			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcReturnsError, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcReturnsError, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCReturnsError, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCReturnsError, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		}
 	}(time.Now())
 
 	return m.next.ReturnsError(ctx)
 }
 
-func (m metricsRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
+func (m metricsRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
 
 	defer func(_begin_ time.Time) {
 		if m.metrics == nil {
@@ -214,19 +214,19 @@ func (m metricsRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (o
 		}
 		clientID := srvctx.GetClientID(ctx)
 		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcEchoAnnotated, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcEchoAnnotated, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCEchoAnnotated, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCEchoAnnotated, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		} else {
 			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcEchoAnnotated, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcEchoAnnotated, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCEchoAnnotated, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCEchoAnnotated, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		}
 	}(time.Now())
 
 	return m.next.EchoAnnotated(ctx, payload)
 }
 
-func (m metricsRpc) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
+func (m metricsRPC) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
 
 	defer func(_begin_ time.Time) {
 		if m.metrics == nil {
@@ -246,12 +246,12 @@ func (m metricsRpc) SecretGreeting(ctx context.Context, secret string, name stri
 		}
 		clientID := srvctx.GetClientID(ctx)
 		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcSecretGreeting, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcSecretGreeting, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCSecretGreeting, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCSecretGreeting, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		} else {
 			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceRpc, metricMethodRpcSecretGreeting, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceRpc, metricMethodRpcSecretGreeting, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+			m.metrics.RequestCount.WithLabelValues(metricServiceRPC, metricMethodRPCSecretGreeting, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceRPC, metricMethodRPCSecretGreeting, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
 		}
 	}(time.Now())
 

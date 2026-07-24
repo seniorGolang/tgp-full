@@ -122,8 +122,8 @@ func initJsonRPCMethodMaps(srv *Server) {
 	if srv.jsonRPCMethodMaps["/api/v1/hybrid"] == nil {
 		srv.jsonRPCMethodMaps["/api/v1/hybrid"] = make(map[string]methodJsonRPC)
 	}
-	if srv.jsonRPCMethodMaps["/api/v1/rpc"] == nil {
-		srv.jsonRPCMethodMaps["/api/v1/rpc"] = make(map[string]methodJsonRPC)
+	if srv.jsonRPCMethodMaps["/api/v1/RPC"] == nil {
+		srv.jsonRPCMethodMaps["/api/v1/RPC"] = make(map[string]methodJsonRPC)
 	}
 	if srv.jsonRPCMethodMaps["/api/v1/shapes"] == nil {
 		srv.jsonRPCMethodMaps["/api/v1/shapes"] = make(map[string]methodJsonRPC)
@@ -140,76 +140,76 @@ func initJsonRPCMethodMaps(srv *Server) {
 			srv.jsonRPCMethodMaps["/api/v1/hybrid"]["rpcping"] = handler
 		}
 	}
-	if srv.httpRpc != nil {
+	if srv.httpRPC != nil {
 		{
 			handler := func(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
-				ctx = withMethodLogger(ctx, "rpc", "add")
-				return srv.httpRpc.addWithContext(ctx, requestBase)
+				ctx = withMethodLogger(ctx, "RPC", "add")
+				return srv.httpRPC.addWithContext(ctx, requestBase)
 			}
 			srv.jsonRPCMethodMaps["/"]["rpc.add"] = handler
 			srv.jsonRPCMethodMaps["/api"]["rpc.add"] = handler
 			srv.jsonRPCMethodMaps["/api/v1"]["rpc.add"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/rpc"]["add"] = handler
+			srv.jsonRPCMethodMaps["/api/v1/RPC"]["add"] = handler
 		}
 		{
 			handler := func(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
-				ctx = withMethodLogger(ctx, "rpc", "do")
-				return srv.httpRpc.doWithContext(ctx, requestBase)
+				ctx = withMethodLogger(ctx, "RPC", "do")
+				return srv.httpRPC.doWithContext(ctx, requestBase)
 			}
 			srv.jsonRPCMethodMaps["/"]["rpc.do"] = handler
 			srv.jsonRPCMethodMaps["/api"]["rpc.do"] = handler
 			srv.jsonRPCMethodMaps["/api/v1"]["rpc.do"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/rpc"]["do"] = handler
+			srv.jsonRPCMethodMaps["/api/v1/RPC"]["do"] = handler
 		}
 		{
 			handler := func(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
-				ctx = withMethodLogger(ctx, "rpc", "echo")
-				return srv.httpRpc.echoWithContext(ctx, requestBase)
+				ctx = withMethodLogger(ctx, "RPC", "echo")
+				return srv.httpRPC.echoWithContext(ctx, requestBase)
 			}
 			srv.jsonRPCMethodMaps["/"]["rpc.echo"] = handler
 			srv.jsonRPCMethodMaps["/api"]["rpc.echo"] = handler
 			srv.jsonRPCMethodMaps["/api/v1"]["rpc.echo"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/rpc"]["echo"] = handler
+			srv.jsonRPCMethodMaps["/api/v1/RPC"]["echo"] = handler
 		}
 		{
 			handler := func(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
-				ctx = withMethodLogger(ctx, "rpc", "echoAnnotated")
-				return srv.httpRpc.echoAnnotatedWithContext(ctx, requestBase)
+				ctx = withMethodLogger(ctx, "RPC", "echoAnnotated")
+				return srv.httpRPC.echoAnnotatedWithContext(ctx, requestBase)
 			}
 			srv.jsonRPCMethodMaps["/"]["rpc.echoannotated"] = handler
 			srv.jsonRPCMethodMaps["/api"]["rpc.echoannotated"] = handler
 			srv.jsonRPCMethodMaps["/api/v1"]["rpc.echoannotated"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/rpc"]["echoannotated"] = handler
+			srv.jsonRPCMethodMaps["/api/v1/RPC"]["echoannotated"] = handler
 		}
 		{
 			handler := func(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
-				ctx = withMethodLogger(ctx, "rpc", "inlineSingle")
-				return srv.httpRpc.inlineSingleWithContext(ctx, requestBase)
+				ctx = withMethodLogger(ctx, "RPC", "inlineSingle")
+				return srv.httpRPC.inlineSingleWithContext(ctx, requestBase)
 			}
 			srv.jsonRPCMethodMaps["/"]["rpc.inlinesingle"] = handler
 			srv.jsonRPCMethodMaps["/api"]["rpc.inlinesingle"] = handler
 			srv.jsonRPCMethodMaps["/api/v1"]["rpc.inlinesingle"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/rpc"]["inlinesingle"] = handler
+			srv.jsonRPCMethodMaps["/api/v1/RPC"]["inlinesingle"] = handler
 		}
 		{
 			handler := func(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
-				ctx = withMethodLogger(ctx, "rpc", "returnsError")
-				return srv.httpRpc.returnsErrorWithContext(ctx, requestBase)
+				ctx = withMethodLogger(ctx, "RPC", "returnsError")
+				return srv.httpRPC.returnsErrorWithContext(ctx, requestBase)
 			}
 			srv.jsonRPCMethodMaps["/"]["rpc.returnserror"] = handler
 			srv.jsonRPCMethodMaps["/api"]["rpc.returnserror"] = handler
 			srv.jsonRPCMethodMaps["/api/v1"]["rpc.returnserror"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/rpc"]["returnserror"] = handler
+			srv.jsonRPCMethodMaps["/api/v1/RPC"]["returnserror"] = handler
 		}
 		{
 			handler := func(ctx context.Context, requestBase baseJsonRPC) (responseBase *baseJsonRPC) {
-				ctx = withMethodLogger(ctx, "rpc", "secretGreeting")
-				return srv.httpRpc.secretGreetingWithContext(ctx, requestBase)
+				ctx = withMethodLogger(ctx, "RPC", "secretGreeting")
+				return srv.httpRPC.secretGreetingWithContext(ctx, requestBase)
 			}
 			srv.jsonRPCMethodMaps["/"]["rpc.secretgreeting"] = handler
 			srv.jsonRPCMethodMaps["/api"]["rpc.secretgreeting"] = handler
 			srv.jsonRPCMethodMaps["/api/v1"]["rpc.secretgreeting"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/rpc"]["secretgreeting"] = handler
+			srv.jsonRPCMethodMaps["/api/v1/RPC"]["secretgreeting"] = handler
 		}
 	}
 	if srv.httpShapes != nil {

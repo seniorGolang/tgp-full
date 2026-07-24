@@ -1,0 +1,424 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "test server service API",
+        "description": "Integration test API demonstrating all plugin annotation formats",
+        "version": "v1.0.1"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:9000",
+            "description": "local"
+        },
+        {
+            "url": "http://staging.local:9000",
+            "description": "staging"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Modes",
+            "description": "Демонстрация explicit, implicit и body режимов транспорта"
+        },
+        {
+            "name": "Overrides",
+            "description": "Демонстрация handler= и http-response= аннотаций"
+        }
+    ],
+    "paths": {
+        "/api/v1/modes/body-cookie": {
+            "post": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Body mode cookie",
+                "description": "BodyCookie — cookie в режиме body (overlay в JSON body).",
+                "operationId": "ModesBodyCookie",
+                "parameters": [
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "BodyCookie — cookie в режиме body (overlay в JSON body).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ModesBodyCookieRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesBodyCookieResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/body-header": {
+            "post": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Body mode header",
+                "description": "BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).",
+                "operationId": "ModesBodyHeader",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ModesBodyHeaderRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesBodyHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/explicit-cookie": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Explicit cookie mode",
+                "description": "ExplicitCookie — cookie в режиме explicit.",
+                "operationId": "ModesExplicitCookie",
+                "parameters": [
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesExplicitCookieResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/implicit-header": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Implicit header mode",
+                "description": "ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).",
+                "operationId": "ModesImplicitHeader",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Locale",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesImplicitHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/overrides/echo": {
+            "get": {
+                "tags": [
+                    "Overrides"
+                ],
+                "summary": "Custom http-response writer",
+                "description": "CustomEcho — кастомная запись HTTP-ответа через http-response.",
+                "operationId": "OverridesCustomEcho",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "text",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Ответ определяется кастомным обработчиком"
+                    }
+                }
+            }
+        },
+        "/api/v1/overrides/ping": {
+            "get": {
+                "tags": [
+                    "Overrides"
+                ],
+                "summary": "Custom fiber handler",
+                "description": "CustomPing — полностью свой обработчик маршрута.",
+                "operationId": "OverridesCustomPing",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OverridesCustomPingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "ModesBodyCookieRequest": {
+                "type": "object",
+                "required": [
+                    "ref",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "ref": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyCookieRequestBody": {
+                "type": "object",
+                "required": [
+                    "ref",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "ref": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyCookieResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesBodyHeaderRequest": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyHeaderRequestBody": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesExplicitCookieRequest": {
+                "type": "object",
+                "required": [
+                    "session"
+                ],
+                "properties": {
+                    "session": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesExplicitCookieResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesImplicitHeaderRequest": {
+                "type": "object",
+                "required": [
+                    "locale"
+                ],
+                "properties": {
+                    "locale": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesImplicitHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OverridesCustomEchoRequest": {
+                "type": "object",
+                "required": [
+                    "text"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OverridesCustomEchoResponse": {
+                "type": "object",
+                "required": [
+                    "echo"
+                ],
+                "properties": {
+                    "echo": {
+                        "type": "string"
+                    }
+                }
+            },
+            "OverridesCustomPingRequest": {
+                "type": "object"
+            },
+            "OverridesCustomPingResponse": {
+                "type": "object",
+                "required": [
+                    "message"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            },
+            "dto.Item": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "description": "Item — DTO для HTTP-сценариев."
+            }
+        },
+        "securitySchemes": {
+            "apiKey_header_X-Api-Key": {
+                "type": "apiKey",
+                "name": "X-Api-Key",
+                "in": "header"
+            },
+            "http_bearer": {
+                "type": "http",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "security": [
+        {
+            "http_bearer": []
+        },
+        {
+            "apiKey_header_X-Api-Key": []
+        }
+    ]
+}

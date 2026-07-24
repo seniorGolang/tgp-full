@@ -6,48 +6,48 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
-type httpRpc struct {
+type httpRPC struct {
 	errorHandler ErrorHandler
-	svc          *serverRpc
-	base         contracts.Rpc
+	svc          *serverRPC
+	base         contracts.RPC
 	srv          *Server
 }
 
-func newRpc(svcRpc contracts.Rpc) (srv *httpRpc) {
+func newRPC(svcRPC contracts.RPC) (srv *httpRPC) {
 
-	srv = &httpRpc{
-		base: svcRpc,
-		svc:  newServerRpc(svcRpc),
+	srv = &httpRPC{
+		base: svcRPC,
+		svc:  newServerRPC(svcRPC),
 	}
 	return
 }
 
-func (http *httpRpc) Service() *serverRpc {
+func (http *httpRPC) Service() *serverRPC {
 	return http.svc
 }
 
-func (http *httpRpc) WithLog() *httpRpc {
+func (http *httpRPC) WithLog() *httpRPC {
 	http.svc.WithLog()
 	return http
 }
 
-func (http *httpRpc) WithMetrics(metrics *Metrics) *httpRpc {
+func (http *httpRPC) WithMetrics(metrics *Metrics) *httpRPC {
 	http.svc.WithMetrics(metrics)
 	return http
 }
 
-func (http *httpRpc) WithErrorHandler(handler ErrorHandler) *httpRpc {
+func (http *httpRPC) WithErrorHandler(handler ErrorHandler) *httpRPC {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpRpc) SetRoutes(route *fiber.App) {
-	route.Post("/api/v1/rpc", http.serveBatch)
-	route.Post("/api/v1/rpc/do", http.serveDo)
-	route.Post("/api/v1/rpc/echo", http.serveEcho)
-	route.Post("/api/v1/rpc/add", http.serveAdd)
-	route.Post("/api/v1/rpc/inlineSingle", http.serveInlineSingle)
-	route.Post("/api/v1/rpc/returnsError", http.serveReturnsError)
-	route.Post("/api/v1/rpc/echoAnnotated", http.serveEchoAnnotated)
-	route.Post("/api/v1/rpc/secretGreeting", http.serveSecretGreeting)
+func (http *httpRPC) SetRoutes(route *fiber.App) {
+	route.Post("/api/v1/RPC", http.serveBatch)
+	route.Post("/api/v1/RPC/do", http.serveDo)
+	route.Post("/api/v1/RPC/echo", http.serveEcho)
+	route.Post("/api/v1/RPC/add", http.serveAdd)
+	route.Post("/api/v1/RPC/inlineSingle", http.serveInlineSingle)
+	route.Post("/api/v1/RPC/returnsError", http.serveReturnsError)
+	route.Post("/api/v1/RPC/echoAnnotated", http.serveEchoAnnotated)
+	route.Post("/api/v1/RPC/secretGreeting", http.serveSecretGreeting)
 }

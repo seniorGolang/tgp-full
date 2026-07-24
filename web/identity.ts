@@ -2,18 +2,18 @@
 
 import {VersionASTg} from "./version";
 
-type NodeProcess = { versions?: { node?: string } };
-type NodeRequire = (id: string) => { hostname: () => string };
+type NodeProcess = {versions?: {node?: string}};
+type NodeRequire = (id: string) => {hostname: () => string};
 
 let cachedClientName: string | undefined;
 
 function isNodeRuntime(): boolean {
-    const proc = (globalThis as { process?: NodeProcess }).process;
+    const proc = (globalThis as {process?: NodeProcess}).process;
     return typeof proc?.versions?.node === "string";
 }
 
 function readNodeHostname(): string {
-    const req = (globalThis as { require?: NodeRequire }).require;
+    const req = (globalThis as {require?: NodeRequire}).require;
     return req!("node:os").hostname();
 }
 

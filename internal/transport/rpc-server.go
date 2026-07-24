@@ -8,33 +8,33 @@ import (
 	"demo/contracts/dto"
 )
 
-type serverRpc struct {
-	svc            contracts.Rpc
-	do             RpcDo
-	echo           RpcEcho
-	add            RpcAdd
-	inlineSingle   RpcInlineSingle
-	returnsError   RpcReturnsError
-	echoAnnotated  RpcEchoAnnotated
-	secretGreeting RpcSecretGreeting
+type serverRPC struct {
+	svc            contracts.RPC
+	do             RPCDo
+	echo           RPCEcho
+	add            RPCAdd
+	inlineSingle   RPCInlineSingle
+	returnsError   RPCReturnsError
+	echoAnnotated  RPCEchoAnnotated
+	secretGreeting RPCSecretGreeting
 }
 
-type MiddlewareSetRpc interface {
-	Wrap(m MiddlewareRpc)
-	WrapDo(m MiddlewareRpcDo)
-	WrapEcho(m MiddlewareRpcEcho)
-	WrapAdd(m MiddlewareRpcAdd)
-	WrapInlineSingle(m MiddlewareRpcInlineSingle)
-	WrapReturnsError(m MiddlewareRpcReturnsError)
-	WrapEchoAnnotated(m MiddlewareRpcEchoAnnotated)
-	WrapSecretGreeting(m MiddlewareRpcSecretGreeting)
+type MiddlewareSetRPC interface {
+	Wrap(m MiddlewareRPC)
+	WrapDo(m MiddlewareRPCDo)
+	WrapEcho(m MiddlewareRPCEcho)
+	WrapAdd(m MiddlewareRPCAdd)
+	WrapInlineSingle(m MiddlewareRPCInlineSingle)
+	WrapReturnsError(m MiddlewareRPCReturnsError)
+	WrapEchoAnnotated(m MiddlewareRPCEchoAnnotated)
+	WrapSecretGreeting(m MiddlewareRPCSecretGreeting)
 
 	WithMetrics(metrics *Metrics)
 	WithLog()
 }
 
-func newServerRpc(svc contracts.Rpc) *serverRpc {
-	return &serverRpc{
+func newServerRPC(svc contracts.RPC) *serverRPC {
+	return &serverRPC{
 		add:            svc.Add,
 		do:             svc.Do,
 		echo:           svc.Echo,
@@ -46,7 +46,7 @@ func newServerRpc(svc contracts.Rpc) *serverRpc {
 	}
 }
 
-func (srv *serverRpc) Wrap(m MiddlewareRpc) {
+func (srv *serverRPC) Wrap(m MiddlewareRPC) {
 	srv.svc = m(srv.svc)
 	srv.do = srv.svc.Do
 	srv.echo = srv.svc.Echo
@@ -57,68 +57,68 @@ func (srv *serverRpc) Wrap(m MiddlewareRpc) {
 	srv.secretGreeting = srv.svc.SecretGreeting
 }
 
-func (srv *serverRpc) Do(ctx context.Context) (err error) {
+func (srv *serverRPC) Do(ctx context.Context) (err error) {
 	return srv.do(ctx)
 }
 
-func (srv *serverRpc) Echo(ctx context.Context, msg string) (out string, err error) {
+func (srv *serverRPC) Echo(ctx context.Context, msg string) (out string, err error) {
 	return srv.echo(ctx, msg)
 }
 
-func (srv *serverRpc) Add(ctx context.Context, a int, b int) (sum int, err error) {
+func (srv *serverRPC) Add(ctx context.Context, a int, b int) (sum int, err error) {
 	return srv.add(ctx, a, b)
 }
 
-func (srv *serverRpc) InlineSingle(ctx context.Context) (value string, err error) {
+func (srv *serverRPC) InlineSingle(ctx context.Context) (value string, err error) {
 	return srv.inlineSingle(ctx)
 }
 
-func (srv *serverRpc) ReturnsError(ctx context.Context) (err error) {
+func (srv *serverRPC) ReturnsError(ctx context.Context) (err error) {
 	return srv.returnsError(ctx)
 }
 
-func (srv *serverRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
+func (srv *serverRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
 	return srv.echoAnnotated(ctx, payload)
 }
 
-func (srv *serverRpc) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
+func (srv *serverRPC) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
 	return srv.secretGreeting(ctx, secret, name)
 }
 
-func (srv *serverRpc) WrapDo(m MiddlewareRpcDo) {
+func (srv *serverRPC) WrapDo(m MiddlewareRPCDo) {
 	srv.do = m(srv.do)
 }
 
-func (srv *serverRpc) WrapEcho(m MiddlewareRpcEcho) {
+func (srv *serverRPC) WrapEcho(m MiddlewareRPCEcho) {
 	srv.echo = m(srv.echo)
 }
 
-func (srv *serverRpc) WrapAdd(m MiddlewareRpcAdd) {
+func (srv *serverRPC) WrapAdd(m MiddlewareRPCAdd) {
 	srv.add = m(srv.add)
 }
 
-func (srv *serverRpc) WrapInlineSingle(m MiddlewareRpcInlineSingle) {
+func (srv *serverRPC) WrapInlineSingle(m MiddlewareRPCInlineSingle) {
 	srv.inlineSingle = m(srv.inlineSingle)
 }
 
-func (srv *serverRpc) WrapReturnsError(m MiddlewareRpcReturnsError) {
+func (srv *serverRPC) WrapReturnsError(m MiddlewareRPCReturnsError) {
 	srv.returnsError = m(srv.returnsError)
 }
 
-func (srv *serverRpc) WrapEchoAnnotated(m MiddlewareRpcEchoAnnotated) {
+func (srv *serverRPC) WrapEchoAnnotated(m MiddlewareRPCEchoAnnotated) {
 	srv.echoAnnotated = m(srv.echoAnnotated)
 }
 
-func (srv *serverRpc) WrapSecretGreeting(m MiddlewareRpcSecretGreeting) {
+func (srv *serverRPC) WrapSecretGreeting(m MiddlewareRPCSecretGreeting) {
 	srv.secretGreeting = m(srv.secretGreeting)
 }
 
-func (srv *serverRpc) WithMetrics(metrics *Metrics) {
-	srv.Wrap(func(next contracts.Rpc) contracts.Rpc {
-		return metricsMiddlewareRpc(next, metrics)
+func (srv *serverRPC) WithMetrics(metrics *Metrics) {
+	srv.Wrap(func(next contracts.RPC) contracts.RPC {
+		return metricsMiddlewareRPC(next, metrics)
 	})
 }
 
-func (srv *serverRpc) WithLog() {
-	srv.Wrap(loggerMiddlewareRpc())
+func (srv *serverRPC) WithLog() {
+	srv.Wrap(loggerMiddlewareRPC())
 }

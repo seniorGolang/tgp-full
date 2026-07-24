@@ -89,7 +89,3 @@ func headerValue(src any) (value string) {
 type iHeaderValue interface {
 	Header() string
 }
-
-type cookieType interface {
-	Cookie() fiber.Cookie
-}

@@ -6,11 +6,11 @@ import (
 	"demo/contracts/dto"
 )
 
-// Rpc — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки).
+// RPC — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки).
 //
 // @tg http-prefix=api/v1
 // @tg jsonRPC-server log metrics
-type Rpc interface {
+type RPC interface {
 	// Do — метод без параметров.
 	Do(ctx context.Context) (err error)
 

@@ -52,16 +52,18 @@ func (client *ClientRPC) doCall(ctx context.Context, request *RequestRPC) (rpcRe
 	if client.options.before != nil {
 		ctx = client.options.before(ctx, httpRequest)
 	}
-	if client.options.logRequests {
+	var curlCmd string
+	if client.options.logRequests || client.options.logOnError {
 		if cmd, cmdErr := ToCurl(httpRequest); cmdErr == nil {
-			slog.DebugContext(ctx, "call", slog.String("method", request.Method), slog.String("curl", cmd.String()))
+			curlCmd = cmd.String()
+			if client.options.logRequests {
+				slog.DebugContext(ctx, "call", slog.String("method", request.Method), slog.String("curl", curlCmd))
+			}
 		}
 	}
 	defer func() {
 		if err != nil && client.options.logOnError {
-			if cmd, cmdErr := ToCurl(httpRequest); cmdErr == nil {
-				slog.ErrorContext(ctx, "call", slog.String("method", request.Method), slog.String("curl", cmd.String()), slog.Any("error", err))
-			}
+			slog.ErrorContext(ctx, "call", slog.String("method", request.Method), slog.String("curl", curlCmd), slog.Any("error", err))
 		}
 	}()
 	var httpResponse *http.Response
@@ -126,16 +128,18 @@ func (client *ClientRPC) doBatchCall(ctx context.Context, rpcRequests []*Request
 	if client.options.before != nil {
 		ctx = client.options.before(ctx, httpRequest)
 	}
-	if client.options.logRequests {
+	var curlCmd string
+	if client.options.logRequests || client.options.logOnError {
 		if cmd, cmdErr := ToCurl(httpRequest); cmdErr == nil {
-			slog.DebugContext(ctx, "call", slog.String("method", "batch"), slog.Int("count", len(rpcRequests)), slog.String("curl", cmd.String()))
+			curlCmd = cmd.String()
+			if client.options.logRequests {
+				slog.DebugContext(ctx, "call", slog.String("method", "batch"), slog.Int("count", len(rpcRequests)), slog.String("curl", curlCmd))
+			}
 		}
 	}
 	defer func() {
 		if err != nil && client.options.logOnError {
-			if cmd, cmdErr := ToCurl(httpRequest); cmdErr == nil {
-				slog.ErrorContext(ctx, "call", slog.String("method", "batch"), slog.Int("count", len(rpcRequests)), slog.String("curl", cmd.String()), slog.Any("error", err))
-			}
+			slog.ErrorContext(ctx, "call", slog.String("method", "batch"), slog.Int("count", len(rpcRequests)), slog.String("curl", curlCmd), slog.Any("error", err))
 		}
 	}()
 	var httpResponse *http.Response

@@ -12,11 +12,11 @@ import (
 	"demo/pkg/client/jsonrpc"
 )
 
-type ClientRpc struct {
+type ClientRPC struct {
 	*Client
 }
 
-func (cli *ClientRpc) recordRPCMetrics(method string, _begin time.Time, err error) {
+func (cli *ClientRPC) recordRPCMetrics(method string, _begin time.Time, err error) {
 	if cli.metrics == nil {
 		return
 	}
@@ -38,29 +38,29 @@ func (cli *ClientRpc) recordRPCMetrics(method string, _begin time.Time, err erro
 	} else {
 		successStr, errCodeStr = "false", strconv.Itoa(errCode)
 	}
-	cli.metrics.RequestCount.WithLabelValues("rpc", method, successStr, errCodeStr, cli.Client.name).Add(1)
-	cli.metrics.RequestCountAll.WithLabelValues("rpc", method, successStr, errCodeStr, cli.Client.name).Add(1)
-	cli.metrics.RequestLatency.WithLabelValues("rpc", method, successStr, errCodeStr, cli.Client.name).Observe(time.Since(_begin).Seconds())
+	cli.metrics.RequestCount.WithLabelValues("RPC", method, successStr, errCodeStr, cli.Client.name).Add(1)
+	cli.metrics.RequestCountAll.WithLabelValues("RPC", method, successStr, errCodeStr, cli.Client.name).Add(1)
+	cli.metrics.RequestLatency.WithLabelValues("RPC", method, successStr, errCodeStr, cli.Client.name).Observe(time.Since(_begin).Seconds())
 }
 
-type retRpcDo = func(err error)
-type retRpcEcho = func(out string, err error)
-type retRpcAdd = func(sum int, err error)
-type retRpcInlineSingle = func(value string, err error)
-type retRpcReturnsError = func(err error)
-type retRpcEchoAnnotated = func(out dto.Annotated, err error)
-type retRpcSecretGreeting = func(greeting string, err error)
+type retRPCDo = func(err error)
+type retRPCEcho = func(out string, err error)
+type retRPCAdd = func(sum int, err error)
+type retRPCInlineSingle = func(value string, err error)
+type retRPCReturnsError = func(err error)
+type retRPCEchoAnnotated = func(out dto.Annotated, err error)
+type retRPCSecretGreeting = func(greeting string, err error)
 
-func (cli *ClientRpc) Do(ctx context.Context) (err error) {
+func (cli *ClientRPC) Do(ctx context.Context) (err error) {
 
 	defer func(_begin time.Time) {
 		cli.recordRPCMetrics("do", _begin, err)
 	}(time.Now())
 
-	_request := requestRpcDo{}
-	var _response_ responseRpcDo
+	_request := requestRPCDo{}
+	var _response_ responseRPCDo
 	var rpcResponse *jsonrpc.ResponseRPC
-	if rpcResponse, err = cli.rpc.Call(ctx, "rpc.do", _request); err != nil || rpcResponse == nil {
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.do", _request); err != nil || rpcResponse == nil {
 		return
 	}
 	if rpcResponse.Error != nil {
@@ -77,16 +77,16 @@ func (cli *ClientRpc) Do(ctx context.Context) (err error) {
 	return err
 }
 
-func (cli *ClientRpc) ReqDo(callback retRpcDo) (_request RequestRPC) {
+func (cli *ClientRPC) ReqDo(callback retRPCDo) (_request RequestRPC) {
 
 	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
 		ID:      jsonrpc.NewID(),
 		JSONRPC: jsonrpc.Version,
-		Method:  "rpc.do",
-		Params:  requestRpcDo{},
+		Method:  "RPC.do",
+		Params:  requestRPCDo{},
 	}}
 	if callback != nil {
-		var _response_ responseRpcDo
+		var _response_ responseRPCDo
 		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
 			if err == nil && rpcResponse != nil {
 				if rpcResponse.Error != nil {
@@ -105,16 +105,16 @@ func (cli *ClientRpc) ReqDo(callback retRpcDo) (_request RequestRPC) {
 	return
 }
 
-func (cli *ClientRpc) Echo(ctx context.Context, msg string) (out string, err error) {
+func (cli *ClientRPC) Echo(ctx context.Context, msg string) (out string, err error) {
 
 	defer func(_begin time.Time) {
 		cli.recordRPCMetrics("echo", _begin, err)
 	}(time.Now())
 
-	_request := requestRpcEcho{Msg: msg}
-	var _response_ responseRpcEcho
+	_request := requestRPCEcho{Msg: msg}
+	var _response_ responseRPCEcho
 	var rpcResponse *jsonrpc.ResponseRPC
-	if rpcResponse, err = cli.rpc.Call(ctx, "rpc.echo", _request); err != nil || rpcResponse == nil {
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.echo", _request); err != nil || rpcResponse == nil {
 		return
 	}
 	if rpcResponse.Error != nil {
@@ -131,16 +131,16 @@ func (cli *ClientRpc) Echo(ctx context.Context, msg string) (out string, err err
 	return _response_.Out, err
 }
 
-func (cli *ClientRpc) ReqEcho(callback retRpcEcho, msg string) (_request RequestRPC) {
+func (cli *ClientRPC) ReqEcho(callback retRPCEcho, msg string) (_request RequestRPC) {
 
 	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
 		ID:      jsonrpc.NewID(),
 		JSONRPC: jsonrpc.Version,
-		Method:  "rpc.echo",
-		Params:  requestRpcEcho{Msg: msg},
+		Method:  "RPC.echo",
+		Params:  requestRPCEcho{Msg: msg},
 	}}
 	if callback != nil {
-		var _response_ responseRpcEcho
+		var _response_ responseRPCEcho
 		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
 			if err == nil && rpcResponse != nil {
 				if rpcResponse.Error != nil {
@@ -159,19 +159,19 @@ func (cli *ClientRpc) ReqEcho(callback retRpcEcho, msg string) (_request Request
 	return
 }
 
-func (cli *ClientRpc) Add(ctx context.Context, a int, b int) (sum int, err error) {
+func (cli *ClientRPC) Add(ctx context.Context, a int, b int) (sum int, err error) {
 
 	defer func(_begin time.Time) {
 		cli.recordRPCMetrics("add", _begin, err)
 	}(time.Now())
 
-	_request := requestRpcAdd{
+	_request := requestRPCAdd{
 		A: a,
 		B: b,
 	}
-	var _response_ responseRpcAdd
+	var _response_ responseRPCAdd
 	var rpcResponse *jsonrpc.ResponseRPC
-	if rpcResponse, err = cli.rpc.Call(ctx, "rpc.add", _request); err != nil || rpcResponse == nil {
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.add", _request); err != nil || rpcResponse == nil {
 		return
 	}
 	if rpcResponse.Error != nil {
@@ -188,19 +188,19 @@ func (cli *ClientRpc) Add(ctx context.Context, a int, b int) (sum int, err error
 	return _response_.Sum, err
 }
 
-func (cli *ClientRpc) ReqAdd(callback retRpcAdd, a int, b int) (_request RequestRPC) {
+func (cli *ClientRPC) ReqAdd(callback retRPCAdd, a int, b int) (_request RequestRPC) {
 
 	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
 		ID:      jsonrpc.NewID(),
 		JSONRPC: jsonrpc.Version,
-		Method:  "rpc.add",
-		Params: requestRpcAdd{
+		Method:  "RPC.add",
+		Params: requestRPCAdd{
 			A: a,
 			B: b,
 		},
 	}}
 	if callback != nil {
-		var _response_ responseRpcAdd
+		var _response_ responseRPCAdd
 		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
 			if err == nil && rpcResponse != nil {
 				if rpcResponse.Error != nil {
@@ -219,16 +219,16 @@ func (cli *ClientRpc) ReqAdd(callback retRpcAdd, a int, b int) (_request Request
 	return
 }
 
-func (cli *ClientRpc) InlineSingle(ctx context.Context) (value string, err error) {
+func (cli *ClientRPC) InlineSingle(ctx context.Context) (value string, err error) {
 
 	defer func(_begin time.Time) {
 		cli.recordRPCMetrics("inlineSingle", _begin, err)
 	}(time.Now())
 
-	_request := requestRpcInlineSingle{}
-	var _response_ responseRpcInlineSingle
+	_request := requestRPCInlineSingle{}
+	var _response_ responseRPCInlineSingle
 	var rpcResponse *jsonrpc.ResponseRPC
-	if rpcResponse, err = cli.rpc.Call(ctx, "rpc.inlineSingle", _request); err != nil || rpcResponse == nil {
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.inlineSingle", _request); err != nil || rpcResponse == nil {
 		return
 	}
 	if rpcResponse.Error != nil {
@@ -245,16 +245,16 @@ func (cli *ClientRpc) InlineSingle(ctx context.Context) (value string, err error
 	return _response_.Value, err
 }
 
-func (cli *ClientRpc) ReqInlineSingle(callback retRpcInlineSingle) (_request RequestRPC) {
+func (cli *ClientRPC) ReqInlineSingle(callback retRPCInlineSingle) (_request RequestRPC) {
 
 	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
 		ID:      jsonrpc.NewID(),
 		JSONRPC: jsonrpc.Version,
-		Method:  "rpc.inlineSingle",
-		Params:  requestRpcInlineSingle{},
+		Method:  "RPC.inlineSingle",
+		Params:  requestRPCInlineSingle{},
 	}}
 	if callback != nil {
-		var _response_ responseRpcInlineSingle
+		var _response_ responseRPCInlineSingle
 		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
 			if err == nil && rpcResponse != nil {
 				if rpcResponse.Error != nil {
@@ -273,16 +273,16 @@ func (cli *ClientRpc) ReqInlineSingle(callback retRpcInlineSingle) (_request Req
 	return
 }
 
-func (cli *ClientRpc) ReturnsError(ctx context.Context) (err error) {
+func (cli *ClientRPC) ReturnsError(ctx context.Context) (err error) {
 
 	defer func(_begin time.Time) {
 		cli.recordRPCMetrics("returnsError", _begin, err)
 	}(time.Now())
 
-	_request := requestRpcReturnsError{}
-	var _response_ responseRpcReturnsError
+	_request := requestRPCReturnsError{}
+	var _response_ responseRPCReturnsError
 	var rpcResponse *jsonrpc.ResponseRPC
-	if rpcResponse, err = cli.rpc.Call(ctx, "rpc.returnsError", _request); err != nil || rpcResponse == nil {
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.returnsError", _request); err != nil || rpcResponse == nil {
 		return
 	}
 	if rpcResponse.Error != nil {
@@ -299,16 +299,16 @@ func (cli *ClientRpc) ReturnsError(ctx context.Context) (err error) {
 	return err
 }
 
-func (cli *ClientRpc) ReqReturnsError(callback retRpcReturnsError) (_request RequestRPC) {
+func (cli *ClientRPC) ReqReturnsError(callback retRPCReturnsError) (_request RequestRPC) {
 
 	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
 		ID:      jsonrpc.NewID(),
 		JSONRPC: jsonrpc.Version,
-		Method:  "rpc.returnsError",
-		Params:  requestRpcReturnsError{},
+		Method:  "RPC.returnsError",
+		Params:  requestRPCReturnsError{},
 	}}
 	if callback != nil {
-		var _response_ responseRpcReturnsError
+		var _response_ responseRPCReturnsError
 		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
 			if err == nil && rpcResponse != nil {
 				if rpcResponse.Error != nil {
@@ -327,16 +327,16 @@ func (cli *ClientRpc) ReqReturnsError(callback retRpcReturnsError) (_request Req
 	return
 }
 
-func (cli *ClientRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
+func (cli *ClientRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
 
 	defer func(_begin time.Time) {
 		cli.recordRPCMetrics("echoAnnotated", _begin, err)
 	}(time.Now())
 
-	_request := requestRpcEchoAnnotated{Payload: payload}
-	var _response_ responseRpcEchoAnnotated
+	_request := requestRPCEchoAnnotated{Payload: payload}
+	var _response_ responseRPCEchoAnnotated
 	var rpcResponse *jsonrpc.ResponseRPC
-	if rpcResponse, err = cli.rpc.Call(ctx, "rpc.echoAnnotated", _request); err != nil || rpcResponse == nil {
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.echoAnnotated", _request); err != nil || rpcResponse == nil {
 		return
 	}
 	if rpcResponse.Error != nil {
@@ -353,16 +353,16 @@ func (cli *ClientRpc) EchoAnnotated(ctx context.Context, payload dto.Annotated) 
 	return _response_.Out, err
 }
 
-func (cli *ClientRpc) ReqEchoAnnotated(callback retRpcEchoAnnotated, payload dto.Annotated) (_request RequestRPC) {
+func (cli *ClientRPC) ReqEchoAnnotated(callback retRPCEchoAnnotated, payload dto.Annotated) (_request RequestRPC) {
 
 	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
 		ID:      jsonrpc.NewID(),
 		JSONRPC: jsonrpc.Version,
-		Method:  "rpc.echoAnnotated",
-		Params:  requestRpcEchoAnnotated{Payload: payload},
+		Method:  "RPC.echoAnnotated",
+		Params:  requestRPCEchoAnnotated{Payload: payload},
 	}}
 	if callback != nil {
-		var _response_ responseRpcEchoAnnotated
+		var _response_ responseRPCEchoAnnotated
 		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
 			if err == nil && rpcResponse != nil {
 				if rpcResponse.Error != nil {
@@ -381,19 +381,19 @@ func (cli *ClientRpc) ReqEchoAnnotated(callback retRpcEchoAnnotated, payload dto
 	return
 }
 
-func (cli *ClientRpc) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
+func (cli *ClientRPC) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
 
 	defer func(_begin time.Time) {
 		cli.recordRPCMetrics("secretGreeting", _begin, err)
 	}(time.Now())
 
-	_request := requestRpcSecretGreeting{
+	_request := requestRPCSecretGreeting{
 		Name:   name,
 		Secret: secret,
 	}
-	var _response_ responseRpcSecretGreeting
+	var _response_ responseRPCSecretGreeting
 	var rpcResponse *jsonrpc.ResponseRPC
-	if rpcResponse, err = cli.rpc.Call(ctx, "rpc.secretGreeting", _request); err != nil || rpcResponse == nil {
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.secretGreeting", _request); err != nil || rpcResponse == nil {
 		return
 	}
 	if rpcResponse.Error != nil {
@@ -410,19 +410,19 @@ func (cli *ClientRpc) SecretGreeting(ctx context.Context, secret string, name st
 	return _response_.Greeting, err
 }
 
-func (cli *ClientRpc) ReqSecretGreeting(callback retRpcSecretGreeting, secret string, name string) (_request RequestRPC) {
+func (cli *ClientRPC) ReqSecretGreeting(callback retRPCSecretGreeting, secret string, name string) (_request RequestRPC) {
 
 	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
 		ID:      jsonrpc.NewID(),
 		JSONRPC: jsonrpc.Version,
-		Method:  "rpc.secretGreeting",
-		Params: requestRpcSecretGreeting{
+		Method:  "RPC.secretGreeting",
+		Params: requestRPCSecretGreeting{
 			Name:   name,
 			Secret: secret,
 		},
 	}}
 	if callback != nil {
-		var _response_ responseRpcSecretGreeting
+		var _response_ responseRPCSecretGreeting
 		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
 			if err == nil && rpcResponse != nil {
 				if rpcResponse.Error != nil {

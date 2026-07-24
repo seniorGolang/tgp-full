@@ -88,16 +88,20 @@ func New(endpoint string, opts ...Option) (cli *Client) {
 	return
 }
 
-func (cli *Client) Annotations() *ClientAnnotations {
-	return &ClientAnnotations{Client: cli}
-}
-
-func (cli *Client) Http() *ClientHttp {
-	return &ClientHttp{Client: cli}
-}
-
 func (cli *Client) Hybrid() *ClientHybrid {
 	return &ClientHybrid{Client: cli}
+}
+
+func (cli *Client) Live() *ClientLive {
+	return &ClientLive{Client: cli}
+}
+
+func (cli *Client) LiveMapping() *ClientLiveMapping {
+	return &ClientLiveMapping{Client: cli}
+}
+
+func (cli *Client) Matrix() *ClientMatrix {
+	return &ClientMatrix{Client: cli}
 }
 
 func (cli *Client) Modes() *ClientModes {
@@ -108,8 +112,12 @@ func (cli *Client) Overrides() *ClientOverrides {
 	return &ClientOverrides{Client: cli}
 }
 
-func (cli *Client) Rpc() *ClientRpc {
-	return &ClientRpc{Client: cli}
+func (cli *Client) REST() *ClientREST {
+	return &ClientREST{Client: cli}
+}
+
+func (cli *Client) RPC() *ClientRPC {
+	return &ClientRPC{Client: cli}
 }
 
 func (cli *Client) Shapes() *ClientShapes {

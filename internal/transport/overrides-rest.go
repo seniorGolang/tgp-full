@@ -2,35 +2,11 @@
 package transport
 
 import (
-	"context"
-
 	"demo/internal/fiberhooks"
 	"demo/internal/transport/srvctx"
 	"github.com/gofiber/fiber/v2"
 )
 
-func (http *httpOverrides) customPing(ctx context.Context, request requestOverridesCustomPing) (response responseOverridesCustomPing, err error) {
-
-	ctx = withMethodLogger(ctx, "overrides", "customPing")
-
-	if response.Message, err = http.svc.CustomPing(ctx); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpOverrides) customEcho(ctx context.Context, request requestOverridesCustomEcho) (response responseOverridesCustomEcho, err error) {
-
-	ctx = withMethodLogger(ctx, "overrides", "customEcho")
-
-	if response.Echo, err = http.svc.CustomEcho(ctx, request.Text); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
 func (http *httpOverrides) serveCustomEcho(ftx *fiber.Ctx) (err error) {
 
 	clientID := srvctx.GetClientID(ftx.UserContext())
