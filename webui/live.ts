@@ -52,15 +52,19 @@ export const liveCases: Case[] = [
         demo: "stream",
         detail:
             "Котировки стримятся клиенту по WebSocket: три тика с растущей ценой, затем count. " +
-            "stream=server → AsyncGenerator; X-Live-Token explicit не попадает в JSON params.",
+            "stream=server → AsyncGenerator; X-Live-Token explicit не попадает в JSON params. " +
+            "Отмена — AbortSignal (закрывает сокет).",
         contract:
             "// @tg stream=server\n" +
             "// @tg sse-path=/sse/live/subscribe\n" +
             "// @tg http-headers=token|X-Live-Token|explicit\n" +
             "Subscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-        clientCall: "for await (const tick of client.live().subscribe(\"BTC\", \"tok\"))",
+        clientCall: 'for await (const tick of client.live().subscribe("BTC", "tok", signal))',
         run: async ({endpoint}) => {
-            const {items, elapsed} = await collectTimed(makeClient(endpoint).live().subscribe("BTC", "tok"), 3);
+            const {items, elapsed} = await collectTimed(
+                (signal) => makeClient(endpoint).live().subscribe("BTC", "tok", signal),
+                3,
+            );
             expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
             expect(items[0]!.symbol === "BTC" && items[0]!.meta === "tok", "tick mismatch");
             expect(items[0]!.price < items[1]!.price && items[1]!.price < items[2]!.price, "prices should rise");
@@ -75,16 +79,19 @@ export const liveCases: Case[] = [
         path: liveSSEPath,
         demo: "stream",
         detail:
-            "Тот же server-stream по SSE: в панели «Поток» видны event-кадры с Δt, в «Транспорт» — HTTP GET. " +
-            "sse-path задаёт отдельный маршрут рядом с WS.",
+            "Тот же server-stream по SSE: в панели «Поток» видны event-кадры с Δt, в «Транспорт» — HTTP. " +
+            "sse-path задаёт отдельный маршрут рядом с WS. AbortSignal отменяет fetch и reader.",
         contract:
             "// @tg stream=server\n" +
             "// @tg sse-path=/sse/live/subscribe\n" +
             "// @tg http-headers=token|X-Live-Token|explicit\n" +
             "Subscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-        clientCall: "for await (const tick of client.live().subscribeSSE(\"ETH\", \"tok\"))",
+        clientCall: 'for await (const tick of client.live().subscribeSSE("ETH", "tok", signal))',
         run: async ({endpoint}) => {
-            const {items, elapsed} = await collectTimed(makeClient(endpoint).live().subscribeSSE("ETH", "tok"), 3);
+            const {items, elapsed} = await collectTimed(
+                (signal) => makeClient(endpoint).live().subscribeSSE("ETH", "tok", signal),
+                3,
+            );
             expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
             expect(items[0]!.symbol === "ETH", "symbol mismatch");
             expect(items[0]!.price < items[2]!.price, "prices should rise");
@@ -100,11 +107,11 @@ export const liveCases: Case[] = [
         demo: "stream",
         detail:
             "Клиент шлёт поток samples; сервер отвечает accepted/rejected. " +
-            "В timeline: исходящие → sample и финальный ← result.",
+            "В timeline: исходящие → sample и финальный ← result. AbortSignal закрывает WS.",
         contract:
             "// @tg stream=client\n" +
             "Ingest(ctx context.Context, batchID string, samples <-chan dto.Sample) (accepted int, rejected int, err error)",
-        clientCall: "await client.live().ingest(batchID, samples)",
+        clientCall: "await client.live().ingest(batchID, samples, signal)",
         run: async ({endpoint}) => {
             const samples = [
                 {name: "a", value: 1},
@@ -117,8 +124,14 @@ export const liveCases: Case[] = [
                 }
             }
 
+            const ac = new AbortController();
             const started = performance.now();
-            const result = await makeClient(endpoint).live().ingest("batch-1", source());
+            let result: { accepted: number; rejected: number };
+            try {
+                result = await makeClient(endpoint).live().ingest("batch-1", source(), ac.signal);
+            } finally {
+                ac.abort();
+            }
             const durationMs = Math.round(performance.now() - started);
             expect(result.accepted === 1 && result.rejected === 1, `unexpected ${JSON.stringify(result)}`);
             const timeline: StreamFrame[] = [
@@ -146,11 +159,11 @@ export const liveCases: Case[] = [
         demo: "stream",
         detail:
             "Двусторонний чат на одном WS: → сообщения клиента, ← echo с префиксом room. " +
-            "stream=bidi связывает in/out каналы.",
+            "stream=bidi связывает in/out каналы. AbortSignal останавливает producer и закрывает сокет.",
         contract:
             "// @tg stream=bidi\n" +
             "Chat(ctx context.Context, room string, in <-chan dto.ChatIn) (out <-chan dto.ChatOut, err error)",
-        clientCall: "for await (const out of client.live().chat(room, input))",
+        clientCall: "for await (const out of client.live().chat(room, input, signal))",
         run: async ({endpoint}) => {
             const inputs = [{text: "hi"}, {text: "ping"}];
 
@@ -160,7 +173,10 @@ export const liveCases: Case[] = [
                 }
             }
 
-            const {items, elapsed} = await collectTimed(makeClient(endpoint).live().chat("room1", source()), 2);
+            const {items, elapsed} = await collectTimed(
+                (signal) => makeClient(endpoint).live().chat("room1", source(), signal),
+                2,
+            );
             expect(items.length === 2, `expected 2 chat outs, got ${items.length}`);
             expect(items[0]!.text === "room1:hi" && items[0]!.echo === true, `unexpected ${JSON.stringify(items[0])}`);
             expect(items[1]!.text === "room1:ping", `unexpected ${JSON.stringify(items[1])}`);

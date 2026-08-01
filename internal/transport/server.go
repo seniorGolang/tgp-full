@@ -26,6 +26,10 @@ type Server struct {
 	maxParallelBatch  int
 	jsonRPCMethodMaps map[string]map[string]methodJsonRPC
 
+	sseHeartbeat time.Duration
+
+	httpEnums *httpEnums
+
 	httpHybrid *httpHybrid
 
 	httpLive *httpLive
@@ -54,6 +58,7 @@ const defaultReadBufferSize = 4096
 const defaultWriteBufferSize = 4096
 const defaultReadTimeout = 30 * time.Second
 const defaultWriteTimeout = 30 * time.Second
+const defaultSSEHeartbeat = 15 * time.Second
 const defaultIdleTimeout = 120 * time.Second
 const defaultConcurrency = 256 * 1024
 const contentTypeJson = "application/json"
@@ -88,6 +93,7 @@ func New(log *slog.Logger, options ...Option) (srv *Server) {
 		log:              log,
 		maxBatchSize:     defaultMaxBatchSize,
 		maxParallelBatch: defaultMaxParallelBatch,
+		sseHeartbeat:     defaultSSEHeartbeat,
 	}
 
 	var configOptions []Option
@@ -133,6 +139,7 @@ func doesNotRequireHTTP(option Option) bool {
 	}
 	option(testSrv)
 	noHTTPService := testSrv.srvHTTP == nil
+	noHTTPService = noHTTPService && testSrv.httpEnums == nil
 	noHTTPService = noHTTPService && testSrv.httpHybrid == nil
 	noHTTPService = noHTTPService && testSrv.httpMatrix == nil
 	noHTTPService = noHTTPService && testSrv.httpModes == nil
@@ -148,6 +155,9 @@ func (srv *Server) Fiber() *fiber.App {
 }
 
 func (srv *Server) WithLog() *Server {
+	if srv.httpEnums != nil {
+		srv.httpEnums = srv.httpEnums.WithLog()
+	}
 	if srv.httpHybrid != nil {
 		srv.httpHybrid = srv.httpHybrid.WithLog()
 	}
@@ -267,6 +277,9 @@ func (srv *Server) WithMetrics() *Server {
 	if srv.metrics == nil {
 		srv.metrics = NewMetrics()
 	}
+	if srv.httpEnums != nil {
+		srv.httpEnums = srv.httpEnums.WithMetrics(srv.metrics)
+	}
 	if srv.httpHybrid != nil {
 		srv.httpHybrid = srv.httpHybrid.WithMetrics(srv.metrics)
 	}
@@ -289,6 +302,10 @@ func (srv *Server) WithMetrics() *Server {
 		srv.httpShapes = srv.httpShapes.WithMetrics(srv.metrics)
 	}
 	return srv
+}
+
+func (srv *Server) Enums() *httpEnums {
+	return srv.httpEnums
 }
 
 func (srv *Server) Hybrid() *httpHybrid {

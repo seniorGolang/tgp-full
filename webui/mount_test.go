@@ -92,6 +92,15 @@ func TestMountServesBundle(t *testing.T) {
 	if !strings.Contains(text, "demo: \"stream\"") {
 		t.Fatalf("bundle missing stream demo markers")
 	}
+	if !strings.Contains(text, "AbortController") {
+		t.Fatalf("bundle missing AbortController for stream cancel")
+	}
+	if !strings.Contains(text, "enumsHTTP") {
+		t.Fatalf("bundle missing enumsHTTP client calls")
+	}
+	if !strings.Contains(text, "id: \"Enums\"") {
+		t.Fatalf("bundle missing Enums contract")
+	}
 }
 
 func TestMountServesStyles(t *testing.T) {

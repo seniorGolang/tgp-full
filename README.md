@@ -101,6 +101,17 @@
 | `shapes.parsefilterdirect`   | внешний тип в аргументе                       |
 | `POST /api/v1/shapes/entity` | HTTP body с `dto.Entity`                      |
 
+### Enums
+
+| Вызов                         | Сценарий                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `enums.echopayload` / `POST /api/v1/enums/payload` | typed `Role`/`Priority`, `*Role`, `[]Role` в DTO → OpenAPI `$ref` + client const/union |
+| `enums.echorole` / `POST /api/v1/enums/role`       | arg/result именованного string enum                                      |
+| `enums.echobare` / `POST /api/v1/enums/bare`       | голый `string` + `kind.enums=` (annotation path)                         |
+| `POST /api/v1/annotations/dto` (`status`)          | contrast: поле `string` + `@tg enums` в `dto.Annotated`                  |
+
+Typed enum: `type Role string` + typed `const`; unexported `roleHidden` входит в OpenAPI `enum`, но не в exported const Go-клиента.
+
 ### Live
 
 | Вызов | Сценарий |

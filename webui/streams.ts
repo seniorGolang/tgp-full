@@ -15,6 +15,8 @@ export type StreamDemo = {
     summary: Record<string, unknown>;
 };
 
+export type StreamSource<T> = (signal: AbortSignal) => AsyncIterable<T>;
+
 export function isStreamDemo(value: unknown): value is StreamDemo {
     if (value === null || typeof value !== "object") {
         return false;
@@ -49,30 +51,40 @@ export function formatOpen(demo: StreamDemo): string {
     return `WebSocket ${demo.path}\n(JSON-RPC stream over WS — fetch capture не видит кадры)`;
 }
 
-export async function collectTicks<T>(source: AsyncIterable<T>, limit: number): Promise<T[]> {
+export async function collectTicks<T>(open: StreamSource<T>, limit: number): Promise<T[]> {
+    const ac = new AbortController();
     const items: T[] = [];
-    for await (const item of source) {
-        items.push(item);
-        if (items.length >= limit) {
-            break;
+    try {
+        for await (const item of open(ac.signal)) {
+            items.push(item);
+            if (items.length >= limit) {
+                break;
+            }
         }
+    } finally {
+        ac.abort();
     }
     return items;
 }
 
 export async function collectTimed<T>(
-    source: AsyncIterable<T>,
+    open: StreamSource<T>,
     limit: number,
 ): Promise<{ items: T[]; elapsed: number[] }> {
+    const ac = new AbortController();
     const items: T[] = [];
     const elapsed: number[] = [];
     const started = performance.now();
-    for await (const item of source) {
-        items.push(item);
-        elapsed.push(Math.round(performance.now() - started));
-        if (items.length >= limit) {
-            break;
+    try {
+        for await (const item of open(ac.signal)) {
+            items.push(item);
+            elapsed.push(Math.round(performance.now() - started));
+            if (items.length >= limit) {
+                break;
+            }
         }
+    } finally {
+        ac.abort();
     }
     return {items, elapsed};
 }

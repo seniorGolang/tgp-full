@@ -11,6 +11,7 @@ type httpLive struct {
 	errorHandler ErrorHandler
 	svc          *serverLive
 	base         contracts.Live
+	srv          *Server
 }
 
 func newLive(svcLive contracts.Live) (srv *httpLive) {

@@ -2,106 +2,135 @@
 
 export namespace dto {
     export interface Annotated {
-    id:string;
-    internal:string;
-    name:string;
-    note:string;
-    secret:string;
-    status:string;
-}
+        id: string;
+        internal: string;
+        name: string;
+        note: string;
+        secret: string;
+        status: string;
+    }
+
     export interface AnnotatedInline {
-    value:string;
-}
-    export type AttrFilter =filters.AttrFilter;
+        value: string;
+    }
+
+    export type AttrFilter = filters.AttrFilter;
+
     export interface ChatIn {
-    text:string;
-}
+        text: string;
+    }
+
     export interface ChatOut {
-    echo:boolean;
-    text:string;
-}
-    export type Count =number;
+        echo: boolean;
+        text: string;
+    }
+
+    export type Count = number;
+
     export interface Entity {
-    count:dto.Count;
-    filter:dto.AttrFilter;
-    id:dto.ID;
-    tags?:string[];
-}
+        count: dto.Count;
+        filter: dto.AttrFilter;
+        id: dto.ID;
+        tags?: string[];
+    }
+
+    export interface EnumPayload {
+        optional?: dto.Role;
+        priority: dto.Priority;
+        role: dto.Role;
+        roles?: dto.Role[];
+    }
+
     export interface Event {
-    id:string;
-    message:string;
-}
-    export type ID =string;
+        id: string;
+        message: string;
+    }
+
+    export type ID = string;
+
     export interface Item {
-    id:string;
-    name:string;
-}
+        id: string;
+        name: string;
+    }
+
+    export type Priority = 2 | 0 | 1;
+    export type Role = "admin" | "guest" | "user" | "hidden";
+
     export interface Sample {
-    name:string;
-    value:number;
-}
+        name: string;
+        value: number;
+    }
+
     export interface Tick {
-    meta:string;
-    price:number;
-    symbol:string;
+        meta: string;
+        price: number;
+        symbol: string;
+    }
 }
-}
-export type Annotated =dto.Annotated;
-export type AnnotatedInline =dto.AnnotatedInline;
-export type AttrFilter =dto.AttrFilter;
-export type ChatIn =dto.ChatIn;
-export type ChatOut =dto.ChatOut;
-export type Count =dto.Count;
-export type Entity =dto.Entity;
-export type Event =dto.Event;
-export type ID =dto.ID;
-export type Item =dto.Item;
-export type Sample =dto.Sample;
-export type Tick =dto.Tick;
+export type Annotated = dto.Annotated;
+export type AnnotatedInline = dto.AnnotatedInline;
+export type AttrFilter = dto.AttrFilter;
+export type ChatIn = dto.ChatIn;
+export type ChatOut = dto.ChatOut;
+export type Count = dto.Count;
+export type Entity = dto.Entity;
+export type EnumPayload = dto.EnumPayload;
+export type Event = dto.Event;
+export type ID = dto.ID;
+export type Item = dto.Item;
+export type Priority = dto.Priority;
+export type Role = dto.Role;
+export type Sample = dto.Sample;
+export type Tick = dto.Tick;
 export namespace filters {
     export interface AttrFilter {
-    objects?:string[];
-    scope:string;
-    subjects?:string[];
-}
+        objects?: string[];
+        scope: string;
+        subjects?: string[];
+    }
 }
 // Request type for Modes.BodyHeader
 // BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
 export interface RequestModesBodyHeader {
-    token:string;
-    body:dto.Item;
+    token: string;
+    body: dto.Item;
 }
+
 // Response type for Modes.BodyHeader
 // BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
 export interface ResponseModesBodyHeader {
-    ok:boolean;
+    ok: boolean;
 }
+
 // Request type for Modes.ImplicitHeader
 // ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
 // Formal exchange type, please do not delete.
-export type RequestModesImplicitHeader =Record<string, never>;
+export type RequestModesImplicitHeader = Record<string, never>;
 // Response type for Modes.ImplicitHeader
 // ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
 export interface ResponseModesImplicitHeader {
-    value:string;
+    value: string;
 }
+
 // Request type for Modes.ExplicitCookie
 // ExplicitCookie — cookie в режиме explicit.
 // Formal exchange type, please do not delete.
-export type RequestModesExplicitCookie =Record<string, never>;
+export type RequestModesExplicitCookie = Record<string, never>;
 // Response type for Modes.ExplicitCookie
 // ExplicitCookie — cookie в режиме explicit.
 export interface ResponseModesExplicitCookie {
-    ok:boolean;
+    ok: boolean;
 }
+
 // Request type for Modes.BodyCookie
 // BodyCookie — cookie в режиме body (overlay в JSON body).
 export interface RequestModesBodyCookie {
-    ref:string;
-    body:dto.Item;
+    ref: string;
+    body: dto.Item;
 }
+
 // Response type for Modes.BodyCookie
 // BodyCookie — cookie в режиме body (overlay в JSON body).
 export interface ResponseModesBodyCookie {
-    ok:boolean;
+    ok: boolean;
 }

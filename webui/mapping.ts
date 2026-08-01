@@ -5,10 +5,13 @@ import {collectTicks} from "./streams";
 
 async function oneTickMeta(
     endpoint: string,
-    run: (client: ReturnType<typeof makeClient>) => AsyncIterable<{ meta: string; symbol: string }>,
+    run: (
+        client: ReturnType<typeof makeClient>,
+        signal: AbortSignal,
+    ) => AsyncIterable<{ meta: string; symbol: string }>,
     headers: Record<string, string> = {},
 ): Promise<{ meta: string; symbol: string }> {
-    const ticks = await collectTicks(run(makeClient(endpoint, headers)), 1);
+    const ticks = await collectTicks((signal) => run(makeClient(endpoint, headers), signal), 1);
     expect(ticks.length === 1, "expected one tick");
     return ticks[0]!;
 }
@@ -28,9 +31,11 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/header\n" +
             "// @tg http-headers=token|X-Map-Token|explicit\n" +
             "HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().headerExplicitSSE(room, token, symbol)",
+        clientCall: "client.liveMapping().headerExplicitSSE(room, token, symbol, signal)",
         run: async ({endpoint}) => {
-            const tick = await oneTickMeta(endpoint, (c) => c.liveMapping().headerExplicitSSE("r1", "tok", "BTC"));
+            const tick = await oneTickMeta(endpoint, (c, signal) =>
+                c.liveMapping().headerExplicitSSE("r1", "tok", "BTC", signal),
+            );
             expect(tick.meta === "header-explicit:r1:tok", `meta=${tick.meta}`);
             return tick;
         },
@@ -49,9 +54,11 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/header-body\n" +
             "// @tg http-headers=token|X-Map-Token\n" +
             "HeaderBody(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().headerBodySSE(room, token, symbol)",
+        clientCall: "client.liveMapping().headerBodySSE(room, token, symbol, signal)",
         run: async ({endpoint}) => {
-            const tick = await oneTickMeta(endpoint, (c) => c.liveMapping().headerBodySSE("r1", "tok", "BTC"));
+            const tick = await oneTickMeta(endpoint, (c, signal) =>
+                c.liveMapping().headerBodySSE("r1", "tok", "BTC", signal),
+            );
             expect(tick.meta === "header-body:r1:tok", `meta=${tick.meta}`);
             return tick;
         },
@@ -70,11 +77,11 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/header-implicit\n" +
             "// @tg http-headers=locale|X-Map-Locale|implicit\n" +
             "HeaderImplicit(ctx context.Context, room string, locale string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().headerImplicitSSE(room, symbol) // + X-Map-Locale",
+        clientCall: "client.liveMapping().headerImplicitSSE(room, symbol, signal) // + X-Map-Locale",
         run: async ({endpoint}) => {
             const tick = await oneTickMeta(
                 endpoint,
-                (c) => c.liveMapping().headerImplicitSSE("r1", "BTC"),
+                (c, signal) => c.liveMapping().headerImplicitSSE("r1", "BTC", signal),
                 {"X-Map-Locale": "ru"},
             );
             expect(tick.meta === "header-implicit:r1:ru", `meta=${tick.meta}`);
@@ -95,10 +102,12 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/cookie\n" +
             "// @tg http-cookies=session|LiveSession|explicit\n" +
             "CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().cookieExplicitSSE(room, session, symbol)",
+        clientCall: "client.liveMapping().cookieExplicitSSE(room, session, symbol, signal)",
         run: async ({endpoint}) => {
             const tick = await withCookie("LiveSession", "sess-1", () =>
-                oneTickMeta(endpoint, (c) => c.liveMapping().cookieExplicitSSE("r1", "sess-1", "BTC")),
+                oneTickMeta(endpoint, (c, signal) =>
+                    c.liveMapping().cookieExplicitSSE("r1", "sess-1", "BTC", signal),
+                ),
             );
             expect(tick.meta === "cookie-explicit:r1:sess-1", `meta=${tick.meta}`);
             return tick;
@@ -118,10 +127,12 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/cookie-body\n" +
             "// @tg http-cookies=ref|LiveRef\n" +
             "CookieBody(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().cookieBodySSE(room, ref, symbol)",
+        clientCall: "client.liveMapping().cookieBodySSE(room, ref, symbol, signal)",
         run: async ({endpoint}) => {
             const tick = await withCookie("LiveRef", "ref-1", () =>
-                oneTickMeta(endpoint, (c) => c.liveMapping().cookieBodySSE("r1", "ref-1", "BTC")),
+                oneTickMeta(endpoint, (c, signal) =>
+                    c.liveMapping().cookieBodySSE("r1", "ref-1", "BTC", signal),
+                ),
             );
             expect(tick.meta === "cookie-body:r1:ref-1", `meta=${tick.meta}`);
             return tick;
@@ -141,10 +152,12 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/cookie-implicit\n" +
             "// @tg http-cookies=session|LiveSession|implicit\n" +
             "CookieImplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "document.cookie=LiveSession=...; client.liveMapping().cookieImplicitSSE(...)",
+        clientCall: "document.cookie=LiveSession=...; client.liveMapping().cookieImplicitSSE(..., signal)",
         run: async ({endpoint}) => {
             const tick = await withCookie("LiveSession", "sess-2", () =>
-                oneTickMeta(endpoint, (c) => c.liveMapping().cookieImplicitSSE("r1", "BTC")),
+                oneTickMeta(endpoint, (c, signal) =>
+                    c.liveMapping().cookieImplicitSSE("r1", "BTC", signal),
+                ),
             );
             expect(tick.meta === "cookie-implicit:r1:sess-2", `meta=${tick.meta}`);
             return tick;
@@ -164,9 +177,11 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/query\n" +
             "// @tg http-args=filter|filter|explicit\n" +
             "QueryExplicit(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().queryExplicitSSE(room, filter, symbol)",
+        clientCall: "client.liveMapping().queryExplicitSSE(room, filter, symbol, signal)",
         run: async ({endpoint}) => {
-            const tick = await oneTickMeta(endpoint, (c) => c.liveMapping().queryExplicitSSE("r1", "f1", "BTC"));
+            const tick = await oneTickMeta(endpoint, (c, signal) =>
+                c.liveMapping().queryExplicitSSE("r1", "f1", "BTC", signal),
+            );
             expect(tick.meta === "query-explicit:r1:f1", `meta=${tick.meta}`);
             return tick;
         },
@@ -185,9 +200,11 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/query-body\n" +
             "// @tg http-args=filter|filter\n" +
             "QueryBody(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().queryBodySSE(room, filter, symbol)",
+        clientCall: "client.liveMapping().queryBodySSE(room, filter, symbol, signal)",
         run: async ({endpoint}) => {
-            const tick = await oneTickMeta(endpoint, (c) => c.liveMapping().queryBodySSE("r1", "f2", "BTC"));
+            const tick = await oneTickMeta(endpoint, (c, signal) =>
+                c.liveMapping().queryBodySSE("r1", "f2", "BTC", signal),
+            );
             expect(tick.meta === "query-body:r1:f2", `meta=${tick.meta}`);
             return tick;
         },
@@ -206,9 +223,11 @@ export const mappingCases: Case[] = [
             "// @tg sse-path=/sse/live-mapping/:room/query-implicit\n" +
             "// @tg http-args=filter|filter|implicit\n" +
             "QueryImplicit(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().queryImplicitSSE(room, symbol)",
+        clientCall: "client.liveMapping().queryImplicitSSE(room, symbol, signal)",
         run: async ({endpoint}) => {
-            const tick = await oneTickMeta(endpoint, (c) => c.liveMapping().queryImplicitSSE("r1", "BTC"));
+            const tick = await oneTickMeta(endpoint, (c, signal) =>
+                c.liveMapping().queryImplicitSSE("r1", "BTC", signal),
+            );
             expect(tick.meta.startsWith("query-implicit:r1:"), `meta=${tick.meta}`);
             return tick;
         },

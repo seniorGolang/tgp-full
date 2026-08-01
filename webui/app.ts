@@ -1,5 +1,6 @@
 import {VersionASTg} from "../web/version";
 import {contracts} from "./catalog";
+import {enumCases} from "./enums";
 import {hybridCases} from "./hybrid";
 import {liveCases} from "./live";
 import {mappingCases} from "./mapping";
@@ -21,6 +22,7 @@ const cases = [
     ...hybridCases,
     ...shapeCases,
     ...rpcCases,
+    ...enumCases,
     ...liveCases,
     ...mappingCases,
 ];

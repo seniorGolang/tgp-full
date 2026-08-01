@@ -88,6 +88,10 @@ func New(endpoint string, opts ...Option) (cli *Client) {
 	return
 }
 
+func (cli *Client) Enums() *ClientEnums {
+	return &ClientEnums{Client: cli}
+}
+
 func (cli *Client) Hybrid() *ClientHybrid {
 	return &ClientHybrid{Client: cli}
 }

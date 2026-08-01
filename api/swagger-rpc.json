@@ -3,7 +3,7 @@
     "info": {
         "title": "test server service API",
         "description": "Integration test API demonstrating all plugin annotation formats",
-        "version": "v1.0.1"
+        "version": "v1.0.9"
     },
     "servers": [
         {
@@ -23,9 +23,99 @@
         {
             "name": "Shapes",
             "description": "Проверка алиасов DTO и внешних типов"
+        },
+        {
+            "name": "enums",
+            "description": "Проверка typed enum (ASTG Type.Enums) и @tg enums на голом string"
         }
     ],
     "paths": {
+        "/api/v1/enums/bare": {
+            "post": {
+                "tags": [
+                    "enums"
+                ],
+                "summary": "Echo bare string with enums annotation",
+                "description": "EchoBare — голый string + sub-annotation enums (без named type).",
+                "operationId": "EnumsEchoBare",
+                "requestBody": {
+                    "description": "EchoBare — голый string + sub-annotation enums (без named type).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EnumsEchoBareRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EnumsEchoBareResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/enums/payload": {
+            "post": {
+                "tags": [
+                    "enums"
+                ],
+                "summary": "Echo enum payload",
+                "description": "EchoPayload — DTO с Role/Priority, *Role и []Role.",
+                "operationId": "EnumsEchoPayload",
+                "requestBody": {
+                    "description": "EchoPayload — DTO с Role/Priority, *Role и []Role.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EnumsEchoPayloadRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EnumsEchoPayloadResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/enums/role": {
+            "post": {
+                "tags": [
+                    "enums"
+                ],
+                "summary": "Echo typed Role",
+                "description": "EchoRole — arg и result именованного string enum.",
+                "operationId": "EnumsEchoRole",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EnumsEchoRoleResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/hybrid/echo": {
             "get": {
                 "tags": [
@@ -501,6 +591,106 @@
     },
     "components": {
         "schemas": {
+            "EnumsEchoBareRequest": {
+                "type": "object",
+                "required": [
+                    "kind"
+                ],
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "alpha",
+                            "beta",
+                            "gamma"
+                        ],
+                        "description": "Bare string closed set"
+                    }
+                }
+            },
+            "EnumsEchoBareRequestBody": {
+                "type": "object",
+                "required": [
+                    "kind"
+                ],
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": [
+                            "alpha",
+                            "beta",
+                            "gamma"
+                        ],
+                        "description": "Bare string closed set"
+                    }
+                }
+            },
+            "EnumsEchoBareResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "EnumsEchoPayloadRequest": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.EnumPayload"
+                    }
+                }
+            },
+            "EnumsEchoPayloadRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.EnumPayload"
+                    }
+                }
+            },
+            "EnumsEchoPayloadResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "$ref": "#/components/schemas/dto.EnumPayload"
+                    }
+                }
+            },
+            "EnumsEchoRoleRequest": {
+                "type": "object",
+                "required": [
+                    "role"
+                ],
+                "properties": {
+                    "role": {
+                        "$ref": "#/components/schemas/dto.Role"
+                    }
+                }
+            },
+            "EnumsEchoRoleResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "$ref": "#/components/schemas/dto.Role"
+                    }
+                }
+            },
             "HybridHttpEchoRequest": {
                 "type": "object",
                 "required": [
@@ -664,9 +854,72 @@
                 },
                 "description": "Entity — struct с полями-алиасами и внешними типами."
             },
+            "dto.EnumPayload": {
+                "type": "object",
+                "required": [
+                    "role",
+                    "priority"
+                ],
+                "properties": {
+                    "optional": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Role"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "priority": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Priority"
+                            },
+                            {
+                                "description": "Task priority"
+                            }
+                        ]
+                    },
+                    "role": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Role"
+                            },
+                            {
+                                "description": "User role"
+                            }
+                        ]
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dto.Role"
+                        }
+                    }
+                },
+                "description": "EnumPayload — DTO с полями typed enum: scalar, pointer, slice."
+            },
             "dto.ID": {
                 "type": "string",
                 "format": "uuid"
+            },
+            "dto.Priority": {
+                "type": "integer",
+                "enum": [
+                    "2",
+                    "0",
+                    "1"
+                ]
+            },
+            "dto.Role": {
+                "type": "string",
+                "enum": [
+                    "admin",
+                    "guest",
+                    "user",
+                    "hidden"
+                ]
             },
             "filters.AttrFilter": {
                 "type": "object",

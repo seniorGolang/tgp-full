@@ -119,6 +119,9 @@ func initJsonRPCMethodMaps(srv *Server) {
 	srv.jsonRPCMethodMaps["/"] = make(map[string]methodJsonRPC)
 	srv.jsonRPCMethodMaps["/api"] = make(map[string]methodJsonRPC)
 	srv.jsonRPCMethodMaps["/api/v1"] = make(map[string]methodJsonRPC)
+	if srv.jsonRPCMethodMaps["/api/v1/enums"] == nil {
+		srv.jsonRPCMethodMaps["/api/v1/enums"] = make(map[string]methodJsonRPC)
+	}
 	if srv.jsonRPCMethodMaps["/api/v1/hybrid"] == nil {
 		srv.jsonRPCMethodMaps["/api/v1/hybrid"] = make(map[string]methodJsonRPC)
 	}
@@ -127,6 +130,8 @@ func initJsonRPCMethodMaps(srv *Server) {
 	}
 	if srv.jsonRPCMethodMaps["/api/v1/shapes"] == nil {
 		srv.jsonRPCMethodMaps["/api/v1/shapes"] = make(map[string]methodJsonRPC)
+	}
+	if srv.httpEnums != nil {
 	}
 	if srv.httpHybrid != nil {
 		{

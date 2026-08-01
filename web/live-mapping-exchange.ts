@@ -2,150 +2,183 @@
 
 export namespace dto {
     export interface Annotated {
-    id:string;
-    internal:string;
-    name:string;
-    note:string;
-    secret:string;
-    status:string;
-}
+        id: string;
+        internal: string;
+        name: string;
+        note: string;
+        secret: string;
+        status: string;
+    }
+
     export interface AnnotatedInline {
-    value:string;
-}
-    export type AttrFilter =filters.AttrFilter;
+        value: string;
+    }
+
+    export type AttrFilter = filters.AttrFilter;
+
     export interface ChatIn {
-    text:string;
-}
+        text: string;
+    }
+
     export interface ChatOut {
-    echo:boolean;
-    text:string;
-}
-    export type Count =number;
+        echo: boolean;
+        text: string;
+    }
+
+    export type Count = number;
+
     export interface Entity {
-    count:dto.Count;
-    filter:dto.AttrFilter;
-    id:dto.ID;
-    tags?:string[];
-}
+        count: dto.Count;
+        filter: dto.AttrFilter;
+        id: dto.ID;
+        tags?: string[];
+    }
+
+    export interface EnumPayload {
+        optional?: dto.Role;
+        priority: dto.Priority;
+        role: dto.Role;
+        roles?: dto.Role[];
+    }
+
     export interface Event {
-    id:string;
-    message:string;
-}
-    export type ID =string;
+        id: string;
+        message: string;
+    }
+
+    export type ID = string;
+
     export interface Item {
-    id:string;
-    name:string;
-}
+        id: string;
+        name: string;
+    }
+
+    export type Priority = 2 | 0 | 1;
+    export type Role = "admin" | "guest" | "user" | "hidden";
+
     export interface Sample {
-    name:string;
-    value:number;
-}
+        name: string;
+        value: number;
+    }
+
     export interface Tick {
-    meta:string;
-    price:number;
-    symbol:string;
+        meta: string;
+        price: number;
+        symbol: string;
+    }
 }
-}
-export type Annotated =dto.Annotated;
-export type AnnotatedInline =dto.AnnotatedInline;
-export type AttrFilter =dto.AttrFilter;
-export type ChatIn =dto.ChatIn;
-export type ChatOut =dto.ChatOut;
-export type Count =dto.Count;
-export type Entity =dto.Entity;
-export type Event =dto.Event;
-export type ID =dto.ID;
-export type Item =dto.Item;
-export type Sample =dto.Sample;
-export type Tick =dto.Tick;
+export type Annotated = dto.Annotated;
+export type AnnotatedInline = dto.AnnotatedInline;
+export type AttrFilter = dto.AttrFilter;
+export type ChatIn = dto.ChatIn;
+export type ChatOut = dto.ChatOut;
+export type Count = dto.Count;
+export type Entity = dto.Entity;
+export type EnumPayload = dto.EnumPayload;
+export type Event = dto.Event;
+export type ID = dto.ID;
+export type Item = dto.Item;
+export type Priority = dto.Priority;
+export type Role = dto.Role;
+export type Sample = dto.Sample;
+export type Tick = dto.Tick;
 export namespace filters {
     export interface AttrFilter {
-    objects?:string[];
-    scope:string;
-    subjects?:string[];
-}
+        objects?: string[];
+        scope: string;
+        subjects?: string[];
+    }
 }
 // Request type for LiveMapping.HeaderExplicit
 // HeaderExplicit — token только из header (json:"-").
 export interface RequestLiveMappingHeaderExplicit {
-    symbol:string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.HeaderExplicit
 // HeaderExplicit — token только из header (json:"-").
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingHeaderExplicit =void;
+export type ResponseLiveMappingHeaderExplicit = void;
 // Request type for LiveMapping.HeaderBody
 // HeaderBody — token в params и может быть переопределён header overlay.
 export interface RequestLiveMappingHeaderBody {
-    token:string;
-    symbol:string;
+    token: string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.HeaderBody
 // HeaderBody — token в params и может быть переопределён header overlay.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingHeaderBody =void;
+export type ResponseLiveMappingHeaderBody = void;
 // Request type for LiveMapping.HeaderImplicit
 // HeaderImplicit — locale скрыт от клиентского exchange.
 export interface RequestLiveMappingHeaderImplicit {
-    symbol:string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.HeaderImplicit
 // HeaderImplicit — locale скрыт от клиентского exchange.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingHeaderImplicit =void;
+export type ResponseLiveMappingHeaderImplicit = void;
 // Request type for LiveMapping.CookieExplicit
 // CookieExplicit — session только из cookie.
 export interface RequestLiveMappingCookieExplicit {
-    symbol:string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.CookieExplicit
 // CookieExplicit — session только из cookie.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingCookieExplicit =void;
+export type ResponseLiveMappingCookieExplicit = void;
 // Request type for LiveMapping.CookieBody
 // CookieBody — ref в params + cookie overlay.
 export interface RequestLiveMappingCookieBody {
-    ref:string;
-    symbol:string;
+    ref: string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.CookieBody
 // CookieBody — ref в params + cookie overlay.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingCookieBody =void;
+export type ResponseLiveMappingCookieBody = void;
 // Request type for LiveMapping.CookieImplicit
 // CookieImplicit — session скрыт от клиентского exchange.
 export interface RequestLiveMappingCookieImplicit {
-    symbol:string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.CookieImplicit
 // CookieImplicit — session скрыт от клиентского exchange.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingCookieImplicit =void;
+export type ResponseLiveMappingCookieImplicit = void;
 // Request type for LiveMapping.QueryExplicit
 // QueryExplicit — filter из query.
 export interface RequestLiveMappingQueryExplicit {
-    symbol:string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.QueryExplicit
 // QueryExplicit — filter из query.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingQueryExplicit =void;
+export type ResponseLiveMappingQueryExplicit = void;
 // Request type for LiveMapping.QueryBody
 // QueryBody — filter в params и может быть переопределён query overlay.
 export interface RequestLiveMappingQueryBody {
-    filter:string;
-    symbol:string;
+    filter: string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.QueryBody
 // QueryBody — filter в params и может быть переопределён query overlay.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingQueryBody =void;
+export type ResponseLiveMappingQueryBody = void;
 // Request type for LiveMapping.QueryImplicit
 // QueryImplicit — filter скрыт от клиентского exchange.
 export interface RequestLiveMappingQueryImplicit {
-    symbol:string;
+    symbol: string;
 }
+
 // Response type for LiveMapping.QueryImplicit
 // QueryImplicit — filter скрыт от клиентского exchange.
 // Formal exchange type, please do not delete.
-export type ResponseLiveMappingQueryImplicit =void;
+export type ResponseLiveMappingQueryImplicit = void;

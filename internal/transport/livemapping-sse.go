@@ -4,7 +4,7 @@ package transport
 import (
 	"bufio"
 	"encoding/json"
-	"fmt"
+	"time"
 
 	"demo/contracts/dto"
 	"demo/internal/transport/stream"
@@ -34,59 +34,29 @@ func (http *httpLiveMapping) serveSSEHeaderExplicit(ftx *fiber.Ctx) (err error) 
 		request.Token = _token_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.HeaderExplicit(ftx.UserContext(), request.Room, request.Token, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.HeaderExplicit(streamCtx, request.Room, request.Token, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -115,59 +85,29 @@ func (http *httpLiveMapping) serveSSEHeaderBody(ftx *fiber.Ctx) (err error) {
 		request.Room = _room_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.HeaderBody(ftx.UserContext(), request.Room, request.Token, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.HeaderBody(streamCtx, request.Room, request.Token, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -196,59 +136,29 @@ func (http *httpLiveMapping) serveSSEHeaderImplicit(ftx *fiber.Ctx) (err error) 
 		request.Locale = _locale_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.HeaderImplicit(ftx.UserContext(), request.Room, request.Locale, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.HeaderImplicit(streamCtx, request.Room, request.Locale, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -277,59 +187,29 @@ func (http *httpLiveMapping) serveSSECookieExplicit(ftx *fiber.Ctx) (err error) 
 		request.Session = _session_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.CookieExplicit(ftx.UserContext(), request.Room, request.Session, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.CookieExplicit(streamCtx, request.Room, request.Session, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -358,59 +238,29 @@ func (http *httpLiveMapping) serveSSECookieBody(ftx *fiber.Ctx) (err error) {
 		request.Room = _room_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.CookieBody(ftx.UserContext(), request.Room, request.Ref, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.CookieBody(streamCtx, request.Room, request.Ref, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -439,59 +289,29 @@ func (http *httpLiveMapping) serveSSECookieImplicit(ftx *fiber.Ctx) (err error) 
 		request.Session = _session_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.CookieImplicit(ftx.UserContext(), request.Room, request.Session, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.CookieImplicit(streamCtx, request.Room, request.Session, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -520,59 +340,29 @@ func (http *httpLiveMapping) serveSSEQueryExplicit(ftx *fiber.Ctx) (err error) {
 		request.Filter = _filter_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.QueryExplicit(ftx.UserContext(), request.Room, request.Filter, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.QueryExplicit(streamCtx, request.Room, request.Filter, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -601,59 +391,29 @@ func (http *httpLiveMapping) serveSSEQueryBody(ftx *fiber.Ctx) (err error) {
 		request.Filter = _filter_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.QueryBody(ftx.UserContext(), request.Room, request.Filter, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.QueryBody(streamCtx, request.Room, request.Filter, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return
@@ -682,59 +442,29 @@ func (http *httpLiveMapping) serveSSEQueryImplicit(ftx *fiber.Ctx) (err error) {
 		request.Filter = _filter_
 	}
 
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.QueryImplicit(ftx.UserContext(), request.Room, request.Filter, request.Symbol)
-	if err != nil {
-		return err
-	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
+	ftx.Set("X-Accel-Buffering", "no")
+	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
 	streamCtx := ftx.UserContext()
+	conn := ftx.Context().Conn()
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.sseHeartbeat
+	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		var seq int64
-		for {
-			select {
-			case item, open := <-ticks:
-				if !open {
-					final := stream.Message{
-						ID:      requestBase.ID,
-						Result:  stream.EmptyResult(),
-						Version: stream.Version,
-					}
-					payload, marshalErr := json.Marshal(final)
-					if marshalErr != nil {
-						return
-					}
-					_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-					_ = writer.Flush()
-					return
-				}
-				seq++
-				raw, marshalErr := json.Marshal(item)
-				if marshalErr != nil {
-					return
-				}
-				params, marshalErr := json.Marshal(stream.ChunkParams{
-					ID:   requestBase.ID,
-					Item: raw,
-					Seq:  seq,
-				})
-				if marshalErr != nil {
-					return
-				}
-				payload, marshalErr := json.Marshal(stream.Message{
-					Method:  stream.MethodStream,
-					Params:  params,
-					Version: stream.Version,
-				})
-				if marshalErr != nil {
-					return
-				}
-				_, _ = fmt.Fprintf(writer, "data: %s\n\n", payload)
-				_ = writer.Flush()
-			case <-streamCtx.Done():
-				return
-			}
+		_ = conn.SetWriteDeadline(time.Time{})
+		if err = stream.OpenSSE(writer); err != nil {
+			return
+		}
+		var ticks <-chan dto.Tick
+		ticks, err = http.svc.QueryImplicit(streamCtx, request.Room, request.Filter, request.Symbol)
+		if err != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+			return
+		}
+		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+			return
 		}
 	})
 	return

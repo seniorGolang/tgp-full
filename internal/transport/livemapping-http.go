@@ -11,6 +11,7 @@ type httpLiveMapping struct {
 	errorHandler ErrorHandler
 	svc          *serverLiveMapping
 	base         contracts.LiveMapping
+	srv          *Server
 }
 
 func newLiveMapping(svcLiveMapping contracts.LiveMapping) (srv *httpLiveMapping) {

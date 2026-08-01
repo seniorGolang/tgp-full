@@ -68,6 +68,12 @@ export const contracts: Contract[] = [
         plugins: ["astg", "server", "client-ts"],
     },
     {
+        id: "Enums",
+        title: "Enums",
+        summary: "Typed Role/Priority и bare string с @tg enums: HTTP echo payload/role/kind.",
+        plugins: ["astg", "server", "client-ts", "swagger"],
+    },
+    {
         id: "Live",
         title: "Live",
         summary: "Стримы WS/SSE с timeline-демо: server-stream, client-stream, bidi-chat.",

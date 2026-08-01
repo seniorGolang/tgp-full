@@ -25,6 +25,17 @@ func Service(svc ServiceRoute) Option {
 	}
 }
 
+func Enums(svc contracts.Enums) Option {
+	return func(srv *Server) {
+		if srv.srvHTTP != nil {
+			httpSvc := newEnums(svc)
+			srv.httpEnums = httpSvc
+			httpSvc.srv = srv
+			httpSvc.SetRoutes(srv.Fiber())
+		}
+	}
+}
+
 func Hybrid(svc contracts.Hybrid) Option {
 	return func(srv *Server) {
 		if srv.srvHTTP != nil {
@@ -41,6 +52,7 @@ func Live(svc contracts.Live) Option {
 		if srv.srvHTTP != nil {
 			httpSvc := newLive(svc)
 			srv.httpLive = httpSvc
+			httpSvc.srv = srv
 			httpSvc.SetRoutes(srv.Fiber())
 		}
 	}
@@ -51,6 +63,7 @@ func LiveMapping(svc contracts.LiveMapping) Option {
 		if srv.srvHTTP != nil {
 			httpSvc := newLiveMapping(svc)
 			srv.httpLiveMapping = httpSvc
+			httpSvc.srv = srv
 			httpSvc.SetRoutes(srv.Fiber())
 		}
 	}
@@ -166,6 +179,12 @@ func ReadTimeout(timeout time.Duration) Option {
 func WriteTimeout(timeout time.Duration) Option {
 	return func(srv *Server) {
 		srv.config.WriteTimeout = timeout
+	}
+}
+
+func SetSSEHeartbeat(interval time.Duration) Option {
+	return func(srv *Server) {
+		srv.sseHeartbeat = interval
 	}
 }
 

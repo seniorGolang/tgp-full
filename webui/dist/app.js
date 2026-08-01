@@ -2114,7 +2114,7 @@ var require_fxp = __commonJS({
 });
 
 // ../web/version.ts
-var VersionASTg = "1.0.7";
+var VersionASTg = "1.0.8";
 
 // catalog.ts
 var contracts = [
@@ -2161,6 +2161,12 @@ var contracts = [
     plugins: ["astg", "server", "client-ts"]
   },
   {
+    id: "Enums",
+    title: "Enums",
+    summary: "Typed Role/Priority \u0438 bare string \u0441 @tg enums: HTTP echo payload/role/kind.",
+    plugins: ["astg", "server", "client-ts", "swagger"]
+  },
+  {
     id: "Live",
     title: "Live",
     summary: "\u0421\u0442\u0440\u0438\u043C\u044B WS/SSE \u0441 timeline-\u0434\u0435\u043C\u043E: server-stream, client-stream, bidi-chat.",
@@ -2173,6 +2179,113 @@ var contracts = [
     plugins: ["astg", "server", "client-ts"]
   }
 ];
+
+// ../web/enums.ts
+var EnumsClient = class {
+  constructor(_baseClient) {
+    this.baseClient = _baseClient;
+  }
+};
+
+// ../web/enums-http.ts
+var EnumsHTTPClient = class {
+  constructor(_baseClient) {
+    this.baseClient = _baseClient;
+  }
+  // EchoPayload — DTO с Role/Priority, *Role и []Role.
+  async echoPayload(body) {
+    const _params_ = {
+      body
+    };
+    const _baseURL_ = this.baseClient.getEndpoint();
+    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/enums/payload";
+    const _bodyObj_ = {
+      body: _params_.body
+    };
+    const _body_ = JSON.stringify(_bodyObj_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Content-Type", "application/json");
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    const _response_ = await fetch(_url_, {
+      method: "POST",
+      headers: _headers_,
+      body: _body_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.out;
+  }
+  // EchoRole — arg и result именованного string enum.
+  async echoRole(role) {
+    const _params_ = {
+      role
+    };
+    const _baseURL_ = this.baseClient.getEndpoint();
+    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/enums/role";
+    const _bodyObj_ = {
+      role: _params_.role
+    };
+    const _body_ = JSON.stringify(_bodyObj_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Content-Type", "application/json");
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    const _response_ = await fetch(_url_, {
+      method: "POST",
+      headers: _headers_,
+      body: _body_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.out;
+  }
+  // EchoBare — голый string + sub-annotation enums (без named type).
+  async echoBare(kind) {
+    const _params_ = {
+      kind
+    };
+    const _baseURL_ = this.baseClient.getEndpoint();
+    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/enums/bare";
+    const _bodyObj_ = {
+      kind: _params_.kind
+    };
+    const _body_ = JSON.stringify(_bodyObj_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Content-Type", "application/json");
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    const _response_ = await fetch(_url_, {
+      method: "POST",
+      headers: _headers_,
+      body: _body_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.out;
+  }
+};
 
 // ../web/error.ts
 function defaultErrorDecoder(errData) {
@@ -2283,7 +2396,6 @@ var HybridHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -2442,12 +2554,20 @@ var LiveClient = class {
       socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), { once: true });
     });
   }
-  async *streamWebSocket(streamPath, method, params, input, query) {
+  async *streamWebSocket(streamPath, method, params, input, query, signal) {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
+    }
     const socket = await this.openWebSocket(streamPath, query);
     const id = crypto.randomUUID();
     const messages = [];
     let done = false;
     let wake;
+    const onAbort = () => {
+      socket.close();
+      wake?.();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     socket.addEventListener("message", (event) => {
       messages.push(JSON.parse(String(event.data)));
       wake?.();
@@ -2456,18 +2576,28 @@ var LiveClient = class {
     if (input) {
       void (async () => {
         for await (const item of input) {
+          if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
+            return;
+          }
           socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream", params: { id, item } }));
+        }
+        if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
+          return;
         }
         socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream.end", params: { id } }));
       })();
     }
     try {
       while (!done) {
+        if (signal?.aborted) {
+          throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
+        }
         if (messages.length === 0) {
           await new Promise((resolve) => {
             wake = resolve;
           });
           wake = void 0;
+          continue;
         }
         for (const message of messages.splice(0)) {
           const rpc = message;
@@ -2484,18 +2614,28 @@ var LiveClient = class {
         }
       }
     } finally {
+      signal?.removeEventListener("abort", onAbort);
       socket.close();
     }
   }
-  async streamWebSocketResult(streamPath, method, params, input, query) {
+  async streamWebSocketResult(streamPath, method, params, input, query, signal) {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
+    }
     const socket = await this.openWebSocket(streamPath, query);
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        socket.close();
+        reject(signal?.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
       socket.addEventListener("message", (event) => {
         const rpc = JSON.parse(String(event.data));
         if (rpc.id !== id) {
           return;
         }
+        signal?.removeEventListener("abort", onAbort);
         socket.close();
         if (rpc.error) {
           reject(this.baseClient.decodeRPCError(rpc.error));
@@ -2507,17 +2647,24 @@ var LiveClient = class {
       void (async () => {
         try {
           for await (const item of input) {
+            if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
+              return;
+            }
             socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream", params: { id, item } }));
+          }
+          if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
+            return;
           }
           socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream.end", params: { id } }));
         } catch (error) {
+          signal?.removeEventListener("abort", onAbort);
           socket.close();
           reject(error);
         }
       })();
     });
   }
-  async *streamSSE(streamPath, method, params, query, extraHeaders) {
+  async *streamSSE(streamPath, method, params, query, extraHeaders, signal) {
     let path = streamPath;
     if (query && Object.keys(query).length > 0) {
       const search = new URLSearchParams(query);
@@ -2525,8 +2672,14 @@ var LiveClient = class {
     }
     const response = await fetch(this.baseClient.getEndpoint().replace(/\/$/, "") + path, {
       method: "POST",
-      headers: { ...await this.baseClient.getHeaders(), Accept: "text/event-stream", "Content-Type": "application/json", ...extraHeaders ?? {} },
-      body: JSON.stringify({ id: crypto.randomUUID(), jsonrpc: "2.0", method, params })
+      headers: {
+        ...await this.baseClient.getHeaders(),
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        ...extraHeaders ?? {}
+      },
+      body: JSON.stringify({ id: crypto.randomUUID(), jsonrpc: "2.0", method, params }),
+      signal
     });
     if (!response.ok || !response.body) {
       throw new Error("SSE request failed: " + String(response.status));
@@ -2534,56 +2687,63 @@ var LiveClient = class {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    for (; ; ) {
-      const next = await reader.read();
-      if (next.done) {
-        return;
+    try {
+      for (; ; ) {
+        const next = await reader.read();
+        if (next.done) {
+          return;
+        }
+        buffer += decoder.decode(next.value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) {
+            continue;
+          }
+          const rpc = JSON.parse(line.slice(5).trim());
+          if (rpc.error) {
+            throw this.baseClient.decodeRPCError(rpc.error);
+          }
+          if (rpc.method === "$/stream") {
+            yield rpc.params?.item;
+          }
+        }
       }
-      buffer += decoder.decode(next.value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.startsWith("data:")) {
-          continue;
-        }
-        const rpc = JSON.parse(line.slice(5).trim());
-        if (rpc.error) {
-          throw this.baseClient.decodeRPCError(rpc.error);
-        }
-        if (rpc.method === "$/stream") {
-          yield rpc.params?.item;
-        }
+    } finally {
+      try {
+        await reader.cancel();
+      } catch {
       }
     }
   }
-  async *subscribe(symbol, token) {
+  async *subscribe(symbol, token, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/ws/live";
     const query = { "X-Live-Token": String(token) };
-    for await (const item of this.streamWebSocket(streamPath, "live.subscribe", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "live.subscribe", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *subscribeSSE(symbol, token) {
+  async *subscribeSSE(symbol, token, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/sse/live/subscribe";
     const query = void 0;
     const extraHeaders = { "X-Live-Token": String(token) };
-    for await (const item of this.streamSSE(streamPath, "live.subscribe", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "live.subscribe", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async ingest(batchID, samples) {
+  async ingest(batchID, samples, signal) {
     const params = { batchID };
     const streamPath = "/api/v1/ws/live";
     const query = void 0;
-    return this.streamWebSocketResult(streamPath, "live.ingest", params, samples, query);
+    return this.streamWebSocketResult(streamPath, "live.ingest", params, samples, query, signal);
   }
-  async *chat(room, input) {
+  async *chat(room, input, signal) {
     const params = { room };
     const streamPath = "/api/v1/ws/live";
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "live.chat", params, input, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "live.chat", params, input, query, signal)) {
       yield item;
     }
   }
@@ -2613,12 +2773,20 @@ var LiveMappingClient = class {
       socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), { once: true });
     });
   }
-  async *streamWebSocket(streamPath, method, params, input, query) {
+  async *streamWebSocket(streamPath, method, params, input, query, signal) {
+    if (signal?.aborted) {
+      throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
+    }
     const socket = await this.openWebSocket(streamPath, query);
     const id = crypto.randomUUID();
     const messages = [];
     let done = false;
     let wake;
+    const onAbort = () => {
+      socket.close();
+      wake?.();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     socket.addEventListener("message", (event) => {
       messages.push(JSON.parse(String(event.data)));
       wake?.();
@@ -2627,18 +2795,28 @@ var LiveMappingClient = class {
     if (input) {
       void (async () => {
         for await (const item of input) {
+          if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
+            return;
+          }
           socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream", params: { id, item } }));
+        }
+        if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
+          return;
         }
         socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream.end", params: { id } }));
       })();
     }
     try {
       while (!done) {
+        if (signal?.aborted) {
+          throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
+        }
         if (messages.length === 0) {
           await new Promise((resolve) => {
             wake = resolve;
           });
           wake = void 0;
+          continue;
         }
         for (const message of messages.splice(0)) {
           const rpc = message;
@@ -2655,10 +2833,11 @@ var LiveMappingClient = class {
         }
       }
     } finally {
+      signal?.removeEventListener("abort", onAbort);
       socket.close();
     }
   }
-  async *streamSSE(streamPath, method, params, query, extraHeaders) {
+  async *streamSSE(streamPath, method, params, query, extraHeaders, signal) {
     let path = streamPath;
     if (query && Object.keys(query).length > 0) {
       const search = new URLSearchParams(query);
@@ -2666,8 +2845,14 @@ var LiveMappingClient = class {
     }
     const response = await fetch(this.baseClient.getEndpoint().replace(/\/$/, "") + path, {
       method: "POST",
-      headers: { ...await this.baseClient.getHeaders(), Accept: "text/event-stream", "Content-Type": "application/json", ...extraHeaders ?? {} },
-      body: JSON.stringify({ id: crypto.randomUUID(), jsonrpc: "2.0", method, params })
+      headers: {
+        ...await this.baseClient.getHeaders(),
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        ...extraHeaders ?? {}
+      },
+      body: JSON.stringify({ id: crypto.randomUUID(), jsonrpc: "2.0", method, params }),
+      signal
     });
     if (!response.ok || !response.body) {
       throw new Error("SSE request failed: " + String(response.status));
@@ -2675,178 +2860,185 @@ var LiveMappingClient = class {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
-    for (; ; ) {
-      const next = await reader.read();
-      if (next.done) {
-        return;
+    try {
+      for (; ; ) {
+        const next = await reader.read();
+        if (next.done) {
+          return;
+        }
+        buffer += decoder.decode(next.value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) {
+            continue;
+          }
+          const rpc = JSON.parse(line.slice(5).trim());
+          if (rpc.error) {
+            throw this.baseClient.decodeRPCError(rpc.error);
+          }
+          if (rpc.method === "$/stream") {
+            yield rpc.params?.item;
+          }
+        }
       }
-      buffer += decoder.decode(next.value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.startsWith("data:")) {
-          continue;
-        }
-        const rpc = JSON.parse(line.slice(5).trim());
-        if (rpc.error) {
-          throw this.baseClient.decodeRPCError(rpc.error);
-        }
-        if (rpc.method === "$/stream") {
-          yield rpc.params?.item;
-        }
+    } finally {
+      try {
+        await reader.cancel();
+      } catch {
       }
     }
   }
-  async *headerExplicit(room, token, symbol) {
+  async *headerExplicit(room, token, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = { "X-Map-Token": String(token) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerExplicit", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerExplicit", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *headerExplicitSSE(room, token, symbol) {
+  async *headerExplicitSSE(room, token, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/header".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = { "X-Map-Token": String(token) };
-    for await (const item of this.streamSSE(streamPath, "liveMapping.headerExplicit", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.headerExplicit", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *headerBody(room, token, symbol) {
+  async *headerBody(room, token, symbol, signal) {
     const params = { token, symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerBody", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerBody", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *headerBodySSE(room, token, symbol) {
+  async *headerBodySSE(room, token, symbol, signal) {
     const params = { token, symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/header-body".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.headerBody", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.headerBody", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *headerImplicit(room, symbol) {
+  async *headerImplicit(room, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerImplicit", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerImplicit", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *headerImplicitSSE(room, symbol) {
+  async *headerImplicitSSE(room, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/header-implicit".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.headerImplicit", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.headerImplicit", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *cookieExplicit(room, session, symbol) {
+  async *cookieExplicit(room, session, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = { "LiveSession": String(session) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieExplicit", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieExplicit", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *cookieExplicitSSE(room, session, symbol) {
+  async *cookieExplicitSSE(room, session, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/cookie".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = { "Cookie": ["LiveSession=" + encodeURIComponent(String(session))].join("; ") };
-    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieExplicit", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieExplicit", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *cookieBody(room, ref, symbol) {
+  async *cookieBody(room, ref, symbol, signal) {
     const params = { ref, symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieBody", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieBody", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *cookieBodySSE(room, ref, symbol) {
+  async *cookieBodySSE(room, ref, symbol, signal) {
     const params = { ref, symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/cookie-body".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieBody", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieBody", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *cookieImplicit(room, symbol) {
+  async *cookieImplicit(room, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieImplicit", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieImplicit", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *cookieImplicitSSE(room, symbol) {
+  async *cookieImplicitSSE(room, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/cookie-implicit".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieImplicit", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieImplicit", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *queryExplicit(room, filter, symbol) {
+  async *queryExplicit(room, filter, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = { "filter": String(filter) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryExplicit", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryExplicit", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *queryExplicitSSE(room, filter, symbol) {
+  async *queryExplicitSSE(room, filter, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/query".split(":room").join(encodeURIComponent(String(room)));
     const query = { "filter": String(filter) };
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.queryExplicit", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.queryExplicit", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *queryBody(room, filter, symbol) {
+  async *queryBody(room, filter, symbol, signal) {
     const params = { filter, symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = { "filter": String(filter) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryBody", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryBody", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *queryBodySSE(room, filter, symbol) {
+  async *queryBodySSE(room, filter, symbol, signal) {
     const params = { filter, symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/query-body".split(":room").join(encodeURIComponent(String(room)));
     const query = { "filter": String(filter) };
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.queryBody", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.queryBody", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
-  async *queryImplicit(room, symbol) {
+  async *queryImplicit(room, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryImplicit", params, void 0, query)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryImplicit", params, void 0, query, signal)) {
       yield item;
     }
   }
-  async *queryImplicitSSE(room, symbol) {
+  async *queryImplicitSSE(room, symbol, signal) {
     const params = { symbol };
     const streamPath = "/api/v1/sse/live-mapping/:room/query-implicit".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.queryImplicit", params, query, extraHeaders)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.queryImplicit", params, query, extraHeaders, signal)) {
       yield item;
     }
   }
@@ -2893,7 +3085,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     _headers_.set("X-Auth-Token", _params_.token);
     const _response_ = await fetch(_url_, {
       method: "GET",
@@ -2920,7 +3111,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _cookieParts_ = [];
     _cookieParts_.push("SessionId=" + encodeURIComponent(_params_.session));
     _headers_.set("Cookie", _cookieParts_.join("; "));
@@ -2952,7 +3142,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -2979,7 +3168,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3015,7 +3203,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3047,7 +3234,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3071,7 +3257,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3094,7 +3279,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3119,7 +3303,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     _headers_.set("X-Token", _params_.token);
     const _response_ = await fetch(_url_, {
       method: "GET",
@@ -3143,7 +3326,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3166,7 +3348,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3189,7 +3370,6 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3233,7 +3413,6 @@ var ModesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3257,7 +3436,6 @@ var ModesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3283,7 +3461,6 @@ var ModesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _cookieParts_ = [];
     _cookieParts_.push("SessionRef=" + encodeURIComponent(_params_.session));
     _headers_.set("Cookie", _cookieParts_.join("; "));
@@ -3319,7 +3496,6 @@ var ModesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3350,7 +3526,6 @@ var OverridesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3377,7 +3552,6 @@ var OverridesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3412,7 +3586,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3439,7 +3612,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3470,7 +3642,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3504,7 +3675,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "PUT",
       headers: _headers_,
@@ -3538,7 +3708,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "PATCH",
       headers: _headers_,
@@ -3566,7 +3735,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "DELETE",
       headers: _headers_
@@ -3591,7 +3759,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     _headers_.set("X-Custom", _params_.xCustom);
     const _response_ = await fetch(_url_, {
       method: "GET",
@@ -3618,7 +3785,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _cookieParts_ = [];
     _cookieParts_.push("SessionId=" + encodeURIComponent(_params_.session));
     _headers_.set("Cookie", _cookieParts_.join("; "));
@@ -3649,7 +3815,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3673,7 +3838,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3701,7 +3865,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3730,7 +3893,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _multipartReq_ = new Request(_url_, {
       method: "POST",
       body: _body_
@@ -3767,7 +3929,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _multipartReq_ = new Request(_url_, {
       method: "POST",
       body: _body_
@@ -3797,7 +3958,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3831,7 +3991,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3857,7 +4016,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3879,7 +4037,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "OPTIONS",
       headers: _headers_
@@ -3911,7 +4068,6 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -4417,7 +4573,6 @@ var ShapesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
-    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -4496,6 +4651,12 @@ var Client = class {
         }
       }
     }
+  }
+  enums() {
+    return new EnumsClient(this);
+  }
+  enumsHTTP() {
+    return new EnumsHTTPClient(this);
   }
   hybrid() {
     return new HybridClient(this);
@@ -4583,6 +4744,63 @@ function expect(condition, message) {
   }
 }
 
+// enums.ts
+var enumCases = [
+  {
+    id: "enums.echoPayload",
+    contractId: "Enums",
+    title: "Echo EnumPayload DTO",
+    method: "POST",
+    path: "/api/v1/enums/payload",
+    detail: "DTO \u0441 typed Role/Priority, optional *Role \u0438 []Role. \u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C, \u0447\u0442\u043E client-ts \u0438 HTTP \u043E\u0434\u0438\u043D\u0430\u043A\u043E\u0432\u043E \u043A\u043E\u0434\u0438\u0440\u0443\u044E\u0442 closed-set enum \u043F\u043E\u043B\u044F.",
+    contract: "EchoPayload(ctx context.Context, body dto.EnumPayload) (out dto.EnumPayload, err error)",
+    clientCall: "await client.enumsHTTP().echoPayload(body)",
+    run: async ({ endpoint: endpoint2 }) => {
+      const body = {
+        role: "admin",
+        priority: 2,
+        optional: "user",
+        roles: ["admin", "guest"]
+      };
+      const out = await makeClient(endpoint2).enumsHTTP().echoPayload(body);
+      expect(out.role === "admin" && out.priority === 2, `unexpected ${JSON.stringify(out)}`);
+      expect(out.optional === "user", `optional=${String(out.optional)}`);
+      expect(Array.isArray(out.roles) && out.roles.length === 2, `roles=${JSON.stringify(out.roles)}`);
+      return out;
+    }
+  },
+  {
+    id: "enums.echoRole",
+    contractId: "Enums",
+    title: "Echo typed Role",
+    method: "POST",
+    path: "/api/v1/enums/role",
+    detail: "\u0418\u043C\u0435\u043D\u043E\u0432\u0430\u043D\u043D\u044B\u0439 string enum \u043A\u0430\u043A arg \u0438 result. \u0412 TS \u044D\u0442\u043E union \u043B\u0438\u0442\u0435\u0440\u0430\u043B\u043E\u0432; \u043D\u0430 wire \u2014 \u043E\u0431\u044B\u0447\u043D\u0430\u044F JSON-\u0441\u0442\u0440\u043E\u043A\u0430.",
+    contract: "EchoRole(ctx context.Context, role dto.Role) (out dto.Role, err error)",
+    clientCall: 'await client.enumsHTTP().echoRole("guest")',
+    run: async ({ endpoint: endpoint2 }) => {
+      const out = await makeClient(endpoint2).enumsHTTP().echoRole("guest");
+      expect(out === "guest", `unexpected ${out}`);
+      return out;
+    }
+  },
+  {
+    id: "enums.echoBare",
+    contractId: "Enums",
+    title: "Echo bare enums annotation",
+    method: "POST",
+    path: "/api/v1/enums/bare",
+    detail: "\u0413\u043E\u043B\u044B\u0439 string \u0431\u0435\u0437 named type + @tg kind.enums=alpha,beta,gamma. \u0412 \u043A\u043B\u0438\u0435\u043D\u0442\u0435 \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F string; closed set \u0432\u0438\u0434\u0435\u043D \u0432 OpenAPI/swagger.",
+    contract: "// @tg kind.enums=alpha,beta,gamma\nEchoBare(ctx context.Context, kind string) (out string, err error)",
+    clientCall: 'await client.enumsHTTP().echoBare("beta")',
+    run: async ({ endpoint: endpoint2 }) => {
+      const out = await makeClient(endpoint2).enumsHTTP().echoBare("beta");
+      expect(out === "beta", `unexpected ${out}`);
+      return out;
+    }
+  }
+];
+
 // hybrid.ts
 var hybridCases = [
   {
@@ -4642,26 +4860,36 @@ Accept: text/event-stream`;
   return `WebSocket ${demo.path}
 (JSON-RPC stream over WS \u2014 fetch capture \u043D\u0435 \u0432\u0438\u0434\u0438\u0442 \u043A\u0430\u0434\u0440\u044B)`;
 }
-async function collectTicks(source, limit) {
+async function collectTicks(open, limit) {
+  const ac = new AbortController();
   const items = [];
-  for await (const item of source) {
-    items.push(item);
-    if (items.length >= limit) {
-      break;
+  try {
+    for await (const item of open(ac.signal)) {
+      items.push(item);
+      if (items.length >= limit) {
+        break;
+      }
     }
+  } finally {
+    ac.abort();
   }
   return items;
 }
-async function collectTimed(source, limit) {
+async function collectTimed(open, limit) {
+  const ac = new AbortController();
   const items = [];
   const elapsed = [];
   const started = performance.now();
-  for await (const item of source) {
-    items.push(item);
-    elapsed.push(Math.round(performance.now() - started));
-    if (items.length >= limit) {
-      break;
+  try {
+    for await (const item of open(ac.signal)) {
+      items.push(item);
+      elapsed.push(Math.round(performance.now() - started));
+      if (items.length >= limit) {
+        break;
+      }
     }
+  } finally {
+    ac.abort();
   }
   return { items, elapsed };
 }
@@ -4705,11 +4933,14 @@ var liveCases = [
     method: "WS",
     path: liveWSPath,
     demo: "stream",
-    detail: "\u041A\u043E\u0442\u0438\u0440\u043E\u0432\u043A\u0438 \u0441\u0442\u0440\u0438\u043C\u044F\u0442\u0441\u044F \u043A\u043B\u0438\u0435\u043D\u0442\u0443 \u043F\u043E WebSocket: \u0442\u0440\u0438 \u0442\u0438\u043A\u0430 \u0441 \u0440\u0430\u0441\u0442\u0443\u0449\u0435\u0439 \u0446\u0435\u043D\u043E\u0439, \u0437\u0430\u0442\u0435\u043C count. stream=server \u2192 AsyncGenerator; X-Live-Token explicit \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 JSON params.",
+    detail: "\u041A\u043E\u0442\u0438\u0440\u043E\u0432\u043A\u0438 \u0441\u0442\u0440\u0438\u043C\u044F\u0442\u0441\u044F \u043A\u043B\u0438\u0435\u043D\u0442\u0443 \u043F\u043E WebSocket: \u0442\u0440\u0438 \u0442\u0438\u043A\u0430 \u0441 \u0440\u0430\u0441\u0442\u0443\u0449\u0435\u0439 \u0446\u0435\u043D\u043E\u0439, \u0437\u0430\u0442\u0435\u043C count. stream=server \u2192 AsyncGenerator; X-Live-Token explicit \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 JSON params. \u041E\u0442\u043C\u0435\u043D\u0430 \u2014 AbortSignal (\u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 \u0441\u043E\u043A\u0435\u0442).",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live/subscribe\n// @tg http-headers=token|X-Live-Token|explicit\nSubscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-    clientCall: 'for await (const tick of client.live().subscribe("BTC", "tok"))',
+    clientCall: 'for await (const tick of client.live().subscribe("BTC", "tok", signal))',
     run: async ({ endpoint: endpoint2 }) => {
-      const { items, elapsed } = await collectTimed(makeClient(endpoint2).live().subscribe("BTC", "tok"), 3);
+      const { items, elapsed } = await collectTimed(
+        (signal) => makeClient(endpoint2).live().subscribe("BTC", "tok", signal),
+        3
+      );
       expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
       expect(items[0].symbol === "BTC" && items[0].meta === "tok", "tick mismatch");
       expect(items[0].price < items[1].price && items[1].price < items[2].price, "prices should rise");
@@ -4723,11 +4954,14 @@ var liveCases = [
     method: "SSE",
     path: liveSSEPath,
     demo: "stream",
-    detail: "\u0422\u043E\u0442 \u0436\u0435 server-stream \u043F\u043E SSE: \u0432 \u043F\u0430\u043D\u0435\u043B\u0438 \xAB\u041F\u043E\u0442\u043E\u043A\xBB \u0432\u0438\u0434\u043D\u044B event-\u043A\u0430\u0434\u0440\u044B \u0441 \u0394t, \u0432 \xAB\u0422\u0440\u0430\u043D\u0441\u043F\u043E\u0440\u0442\xBB \u2014 HTTP GET. sse-path \u0437\u0430\u0434\u0430\u0451\u0442 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u0439 \u043C\u0430\u0440\u0448\u0440\u0443\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 WS.",
+    detail: "\u0422\u043E\u0442 \u0436\u0435 server-stream \u043F\u043E SSE: \u0432 \u043F\u0430\u043D\u0435\u043B\u0438 \xAB\u041F\u043E\u0442\u043E\u043A\xBB \u0432\u0438\u0434\u043D\u044B event-\u043A\u0430\u0434\u0440\u044B \u0441 \u0394t, \u0432 \xAB\u0422\u0440\u0430\u043D\u0441\u043F\u043E\u0440\u0442\xBB \u2014 HTTP. sse-path \u0437\u0430\u0434\u0430\u0451\u0442 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u0439 \u043C\u0430\u0440\u0448\u0440\u0443\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 WS. AbortSignal \u043E\u0442\u043C\u0435\u043D\u044F\u0435\u0442 fetch \u0438 reader.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live/subscribe\n// @tg http-headers=token|X-Live-Token|explicit\nSubscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-    clientCall: 'for await (const tick of client.live().subscribeSSE("ETH", "tok"))',
+    clientCall: 'for await (const tick of client.live().subscribeSSE("ETH", "tok", signal))',
     run: async ({ endpoint: endpoint2 }) => {
-      const { items, elapsed } = await collectTimed(makeClient(endpoint2).live().subscribeSSE("ETH", "tok"), 3);
+      const { items, elapsed } = await collectTimed(
+        (signal) => makeClient(endpoint2).live().subscribeSSE("ETH", "tok", signal),
+        3
+      );
       expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
       expect(items[0].symbol === "ETH", "symbol mismatch");
       expect(items[0].price < items[2].price, "prices should rise");
@@ -4741,9 +4975,9 @@ var liveCases = [
     method: "WS",
     path: liveWSPath,
     demo: "stream",
-    detail: "\u041A\u043B\u0438\u0435\u043D\u0442 \u0448\u043B\u0451\u0442 \u043F\u043E\u0442\u043E\u043A samples; \u0441\u0435\u0440\u0432\u0435\u0440 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442 accepted/rejected. \u0412 timeline: \u0438\u0441\u0445\u043E\u0434\u044F\u0449\u0438\u0435 \u2192 sample \u0438 \u0444\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0439 \u2190 result.",
+    detail: "\u041A\u043B\u0438\u0435\u043D\u0442 \u0448\u043B\u0451\u0442 \u043F\u043E\u0442\u043E\u043A samples; \u0441\u0435\u0440\u0432\u0435\u0440 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442 accepted/rejected. \u0412 timeline: \u0438\u0441\u0445\u043E\u0434\u044F\u0449\u0438\u0435 \u2192 sample \u0438 \u0444\u0438\u043D\u0430\u043B\u044C\u043D\u044B\u0439 \u2190 result. AbortSignal \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 WS.",
     contract: "// @tg stream=client\nIngest(ctx context.Context, batchID string, samples <-chan dto.Sample) (accepted int, rejected int, err error)",
-    clientCall: "await client.live().ingest(batchID, samples)",
+    clientCall: "await client.live().ingest(batchID, samples, signal)",
     run: async ({ endpoint: endpoint2 }) => {
       const samples = [
         { name: "a", value: 1 },
@@ -4754,8 +4988,14 @@ var liveCases = [
           yield sample;
         }
       }
+      const ac = new AbortController();
       const started = performance.now();
-      const result = await makeClient(endpoint2).live().ingest("batch-1", source());
+      let result;
+      try {
+        result = await makeClient(endpoint2).live().ingest("batch-1", source(), ac.signal);
+      } finally {
+        ac.abort();
+      }
       const durationMs = Math.round(performance.now() - started);
       expect(result.accepted === 1 && result.rejected === 1, `unexpected ${JSON.stringify(result)}`);
       const timeline = [
@@ -4781,9 +5021,9 @@ var liveCases = [
     method: "WS",
     path: liveWSPath,
     demo: "stream",
-    detail: "\u0414\u0432\u0443\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0439 \u0447\u0430\u0442 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C WS: \u2192 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043A\u043B\u0438\u0435\u043D\u0442\u0430, \u2190 echo \u0441 \u043F\u0440\u0435\u0444\u0438\u043A\u0441\u043E\u043C room. stream=bidi \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442 in/out \u043A\u0430\u043D\u0430\u043B\u044B.",
+    detail: "\u0414\u0432\u0443\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0439 \u0447\u0430\u0442 \u043D\u0430 \u043E\u0434\u043D\u043E\u043C WS: \u2192 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043A\u043B\u0438\u0435\u043D\u0442\u0430, \u2190 echo \u0441 \u043F\u0440\u0435\u0444\u0438\u043A\u0441\u043E\u043C room. stream=bidi \u0441\u0432\u044F\u0437\u044B\u0432\u0430\u0435\u0442 in/out \u043A\u0430\u043D\u0430\u043B\u044B. AbortSignal \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442 producer \u0438 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 \u0441\u043E\u043A\u0435\u0442.",
     contract: "// @tg stream=bidi\nChat(ctx context.Context, room string, in <-chan dto.ChatIn) (out <-chan dto.ChatOut, err error)",
-    clientCall: "for await (const out of client.live().chat(room, input))",
+    clientCall: "for await (const out of client.live().chat(room, input, signal))",
     run: async ({ endpoint: endpoint2 }) => {
       const inputs = [{ text: "hi" }, { text: "ping" }];
       async function* source() {
@@ -4791,7 +5031,10 @@ var liveCases = [
           yield msg;
         }
       }
-      const { items, elapsed } = await collectTimed(makeClient(endpoint2).live().chat("room1", source()), 2);
+      const { items, elapsed } = await collectTimed(
+        (signal) => makeClient(endpoint2).live().chat("room1", source(), signal),
+        2
+      );
       expect(items.length === 2, `expected 2 chat outs, got ${items.length}`);
       expect(items[0].text === "room1:hi" && items[0].echo === true, `unexpected ${JSON.stringify(items[0])}`);
       expect(items[1].text === "room1:ping", `unexpected ${JSON.stringify(items[1])}`);
@@ -4826,7 +5069,7 @@ async function withCookie(name, value, run) {
 
 // mapping.ts
 async function oneTickMeta(endpoint2, run, headers = {}) {
-  const ticks = await collectTicks(run(makeClient(endpoint2, headers)), 1);
+  const ticks = await collectTicks((signal) => run(makeClient(endpoint2, headers), signal), 1);
   expect(ticks.length === 1, "expected one tick");
   return ticks[0];
 }
@@ -4839,9 +5082,12 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/header",
     detail: "\u0422\u043E\u043A\u0435\u043D \u0441\u0442\u0440\u0438\u043C\u0430 \u043D\u0435\u043B\u044C\u0437\u044F \u043A\u043B\u0430\u0441\u0442\u044C \u0432 params. explicit header X-Map-Token \u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0430; client \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442 token \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u043E\u043C SSE-\u043C\u0435\u0442\u043E\u0434\u0430.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/header\n// @tg http-headers=token|X-Map-Token|explicit\nHeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().headerExplicitSSE(room, token, symbol)",
+    clientCall: "client.liveMapping().headerExplicitSSE(room, token, symbol, signal)",
     run: async ({ endpoint: endpoint2 }) => {
-      const tick = await oneTickMeta(endpoint2, (c) => c.liveMapping().headerExplicitSSE("r1", "tok", "BTC"));
+      const tick = await oneTickMeta(
+        endpoint2,
+        (c, signal) => c.liveMapping().headerExplicitSSE("r1", "tok", "BTC", signal)
+      );
       expect(tick.meta === "header-explicit:r1:tok", `meta=${tick.meta}`);
       return tick;
     }
@@ -4854,9 +5100,12 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/header-body",
     detail: "\u0422\u043E\u043A\u0435\u043D \u043C\u043E\u0436\u0435\u0442 \u0431\u044B\u0442\u044C \u0432 params \u0438 \u043F\u0440\u0438 \u043D\u0435\u043E\u0431\u0445\u043E\u0434\u0438\u043C\u043E\u0441\u0442\u0438 \u043F\u0435\u0440\u0435\u043A\u0440\u044B\u0432\u0430\u0442\u044C\u0441\u044F \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u043E\u043C. \u0420\u0435\u0436\u0438\u043C body (\u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E) \u0434\u043B\u044F http-headers \u043D\u0430 stream=server.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/header-body\n// @tg http-headers=token|X-Map-Token\nHeaderBody(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().headerBodySSE(room, token, symbol)",
+    clientCall: "client.liveMapping().headerBodySSE(room, token, symbol, signal)",
     run: async ({ endpoint: endpoint2 }) => {
-      const tick = await oneTickMeta(endpoint2, (c) => c.liveMapping().headerBodySSE("r1", "tok", "BTC"));
+      const tick = await oneTickMeta(
+        endpoint2,
+        (c, signal) => c.liveMapping().headerBodySSE("r1", "tok", "BTC", signal)
+      );
       expect(tick.meta === "header-body:r1:tok", `meta=${tick.meta}`);
       return tick;
     }
@@ -4869,11 +5118,11 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/header-implicit",
     detail: "Locale \u0437\u0430\u0434\u0430\u0451\u0442\u0441\u044F \u043D\u0430 \u0443\u0440\u043E\u0432\u043D\u0435 ClientOptions, \u0430 \u043D\u0435 \u043A\u0430\u0436\u0434\u043E\u0433\u043E stream-\u0432\u044B\u0437\u043E\u0432\u0430. implicit \u0443\u0431\u0438\u0440\u0430\u0435\u0442 locale \u0438\u0437 \u0441\u0438\u0433\u043D\u0430\u0442\u0443\u0440\u044B \u043A\u043B\u0438\u0435\u043D\u0442\u0430; playground \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442 X-Map-Locale \u0432 headers.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/header-implicit\n// @tg http-headers=locale|X-Map-Locale|implicit\nHeaderImplicit(ctx context.Context, room string, locale string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().headerImplicitSSE(room, symbol) // + X-Map-Locale",
+    clientCall: "client.liveMapping().headerImplicitSSE(room, symbol, signal) // + X-Map-Locale",
     run: async ({ endpoint: endpoint2 }) => {
       const tick = await oneTickMeta(
         endpoint2,
-        (c) => c.liveMapping().headerImplicitSSE("r1", "BTC"),
+        (c, signal) => c.liveMapping().headerImplicitSSE("r1", "BTC", signal),
         { "X-Map-Locale": "ru" }
       );
       expect(tick.meta === "header-implicit:r1:ru", `meta=${tick.meta}`);
@@ -4888,12 +5137,15 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/cookie",
     detail: "\u0421\u0435\u0441\u0441\u0438\u044F \u0441\u0442\u0440\u0438\u043C\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 cookie LiveSession. explicit + document.cookie \u0432 playground; \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 session \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0432 typed API.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/cookie\n// @tg http-cookies=session|LiveSession|explicit\nCookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().cookieExplicitSSE(room, session, symbol)",
+    clientCall: "client.liveMapping().cookieExplicitSSE(room, session, symbol, signal)",
     run: async ({ endpoint: endpoint2 }) => {
       const tick = await withCookie(
         "LiveSession",
         "sess-1",
-        () => oneTickMeta(endpoint2, (c) => c.liveMapping().cookieExplicitSSE("r1", "sess-1", "BTC"))
+        () => oneTickMeta(
+          endpoint2,
+          (c, signal) => c.liveMapping().cookieExplicitSSE("r1", "sess-1", "BTC", signal)
+        )
       );
       expect(tick.meta === "cookie-explicit:r1:sess-1", `meta=${tick.meta}`);
       return tick;
@@ -4907,12 +5159,15 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/cookie-body",
     detail: "\u0421\u0441\u044B\u043B\u043A\u0430 ref \u043C\u043E\u0436\u0435\u0442 \u0438\u0434\u0442\u0438 \u0432 params \u0438 \u0434\u0443\u0431\u043B\u0438\u0440\u043E\u0432\u0430\u0442\u044C\u0441\u044F cookie LiveRef. \u0420\u0435\u0436\u0438\u043C body \u0434\u043B\u044F cookies \u043D\u0430 stream.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/cookie-body\n// @tg http-cookies=ref|LiveRef\nCookieBody(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().cookieBodySSE(room, ref, symbol)",
+    clientCall: "client.liveMapping().cookieBodySSE(room, ref, symbol, signal)",
     run: async ({ endpoint: endpoint2 }) => {
       const tick = await withCookie(
         "LiveRef",
         "ref-1",
-        () => oneTickMeta(endpoint2, (c) => c.liveMapping().cookieBodySSE("r1", "ref-1", "BTC"))
+        () => oneTickMeta(
+          endpoint2,
+          (c, signal) => c.liveMapping().cookieBodySSE("r1", "ref-1", "BTC", signal)
+        )
       );
       expect(tick.meta === "cookie-body:r1:ref-1", `meta=${tick.meta}`);
       return tick;
@@ -4926,12 +5181,15 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/cookie-implicit",
     detail: "\u0421\u0435\u0441\u0441\u0438\u044F \u0443\u0436\u0435 \u0432 cookie jar \u2014 \u043D\u0435 \u0442\u0430\u0449\u0438\u0442\u044C \u0435\u0451 \u0432 \u043A\u0430\u0436\u0434\u044B\u0439 \u0432\u044B\u0437\u043E\u0432 \u043A\u043B\u0438\u0435\u043D\u0442\u0430. implicit: session \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 LiveSession, \u0432 \u0441\u0438\u0433\u043D\u0430\u0442\u0443\u0440\u0435 client-ts \u0435\u0451 \u043D\u0435\u0442.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/cookie-implicit\n// @tg http-cookies=session|LiveSession|implicit\nCookieImplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "document.cookie=LiveSession=...; client.liveMapping().cookieImplicitSSE(...)",
+    clientCall: "document.cookie=LiveSession=...; client.liveMapping().cookieImplicitSSE(..., signal)",
     run: async ({ endpoint: endpoint2 }) => {
       const tick = await withCookie(
         "LiveSession",
         "sess-2",
-        () => oneTickMeta(endpoint2, (c) => c.liveMapping().cookieImplicitSSE("r1", "BTC"))
+        () => oneTickMeta(
+          endpoint2,
+          (c, signal) => c.liveMapping().cookieImplicitSSE("r1", "BTC", signal)
+        )
       );
       expect(tick.meta === "cookie-implicit:r1:sess-2", `meta=${tick.meta}`);
       return tick;
@@ -4945,9 +5203,12 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/query",
     detail: "\u0424\u0438\u043B\u044C\u0442\u0440 \u0434\u043E\u043B\u0436\u0435\u043D \u0431\u044B\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0432 query string, \u043D\u0435 \u0432 JSON params. http-args \u0441 explicit \u043C\u0430\u043F\u0438\u0442 filter\u2192query \u043D\u0430 SSE/WS upgrade.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/query\n// @tg http-args=filter|filter|explicit\nQueryExplicit(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().queryExplicitSSE(room, filter, symbol)",
+    clientCall: "client.liveMapping().queryExplicitSSE(room, filter, symbol, signal)",
     run: async ({ endpoint: endpoint2 }) => {
-      const tick = await oneTickMeta(endpoint2, (c) => c.liveMapping().queryExplicitSSE("r1", "f1", "BTC"));
+      const tick = await oneTickMeta(
+        endpoint2,
+        (c, signal) => c.liveMapping().queryExplicitSSE("r1", "f1", "BTC", signal)
+      );
       expect(tick.meta === "query-explicit:r1:f1", `meta=${tick.meta}`);
       return tick;
     }
@@ -4960,9 +5221,12 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/query-body",
     detail: "\u0424\u0438\u043B\u044C\u0442\u0440 \u0432 params \u0441 \u0432\u043E\u0437\u043C\u043E\u0436\u043D\u044B\u043C query overlay. \u0420\u0435\u0436\u0438\u043C body \u0434\u043B\u044F http-args \u043D\u0430 stream=server.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/query-body\n// @tg http-args=filter|filter\nQueryBody(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().queryBodySSE(room, filter, symbol)",
+    clientCall: "client.liveMapping().queryBodySSE(room, filter, symbol, signal)",
     run: async ({ endpoint: endpoint2 }) => {
-      const tick = await oneTickMeta(endpoint2, (c) => c.liveMapping().queryBodySSE("r1", "f2", "BTC"));
+      const tick = await oneTickMeta(
+        endpoint2,
+        (c, signal) => c.liveMapping().queryBodySSE("r1", "f2", "BTC", signal)
+      );
       expect(tick.meta === "query-body:r1:f2", `meta=${tick.meta}`);
       return tick;
     }
@@ -4975,9 +5239,12 @@ var mappingCases = [
     path: "/api/v1/sse/live-mapping/:room/query-implicit",
     detail: "\u0424\u0438\u043B\u044C\u0442\u0440 \u0437\u0430\u0434\u0430\u0451\u0442 \u043E\u043A\u0440\u0443\u0436\u0435\u043D\u0438\u0435 \u0437\u0430\u043F\u0440\u043E\u0441\u0430, \u0430 \u043D\u0435 \u043A\u0430\u0436\u0434\u044B\u0439 \u0432\u044B\u0437\u043E\u0432 SDK. implicit \u0441\u043A\u0440\u044B\u0432\u0430\u0435\u0442 filter \u0438\u0437 client exchange; \u0432 \u0434\u0435\u043C\u043E \u0431\u0435\u0437 \u0432\u043D\u0435\u0448\u043D\u0435\u0433\u043E query \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u043F\u0443\u0441\u0442\u043E\u0435 \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u043C \u043F\u0440\u0435\u0444\u0438\u043A\u0441 meta.",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/query-implicit\n// @tg http-args=filter|filter|implicit\nQueryImplicit(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().queryImplicitSSE(room, symbol)",
+    clientCall: "client.liveMapping().queryImplicitSSE(room, symbol, signal)",
     run: async ({ endpoint: endpoint2 }) => {
-      const tick = await oneTickMeta(endpoint2, (c) => c.liveMapping().queryImplicitSSE("r1", "BTC"));
+      const tick = await oneTickMeta(
+        endpoint2,
+        (c, signal) => c.liveMapping().queryImplicitSSE("r1", "BTC", signal)
+      );
       expect(tick.meta.startsWith("query-implicit:r1:"), `meta=${tick.meta}`);
       return tick;
     }
@@ -6257,6 +6524,7 @@ var cases = [
   ...hybridCases,
   ...shapeCases,
   ...rpcCases,
+  ...enumCases,
   ...liveCases,
   ...mappingCases
 ];

@@ -3,7 +3,7 @@
     "info": {
         "title": "test server service API",
         "description": "Integration test API demonstrating all plugin annotation formats",
-        "version": "v1.0.1"
+        "version": "v1.0.9"
     },
     "servers": [
         {

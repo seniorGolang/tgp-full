@@ -2,106 +2,137 @@
 
 export namespace dto {
     export interface Annotated {
-    id:string;
-    internal:string;
-    name:string;
-    note:string;
-    secret:string;
-    status:string;
-}
+        id: string;
+        internal: string;
+        name: string;
+        note: string;
+        secret: string;
+        status: string;
+    }
+
     export interface AnnotatedInline {
-    value:string;
-}
-    export type AttrFilter =filters.AttrFilter;
+        value: string;
+    }
+
+    export type AttrFilter = filters.AttrFilter;
+
     export interface ChatIn {
-    text:string;
-}
+        text: string;
+    }
+
     export interface ChatOut {
-    echo:boolean;
-    text:string;
-}
-    export type Count =number;
+        echo: boolean;
+        text: string;
+    }
+
+    export type Count = number;
+
     export interface Entity {
-    count:dto.Count;
-    filter:dto.AttrFilter;
-    id:dto.ID;
-    tags?:string[];
-}
+        count: dto.Count;
+        filter: dto.AttrFilter;
+        id: dto.ID;
+        tags?: string[];
+    }
+
+    export interface EnumPayload {
+        optional?: dto.Role;
+        priority: dto.Priority;
+        role: dto.Role;
+        roles?: dto.Role[];
+    }
+
     export interface Event {
-    id:string;
-    message:string;
-}
-    export type ID =string;
+        id: string;
+        message: string;
+    }
+
+    export type ID = string;
+
     export interface Item {
-    id:string;
-    name:string;
-}
+        id: string;
+        name: string;
+    }
+
+    export type Priority = 2 | 0 | 1;
+    export type Role = "admin" | "guest" | "user" | "hidden";
+
     export interface Sample {
-    name:string;
-    value:number;
-}
+        name: string;
+        value: number;
+    }
+
     export interface Tick {
-    meta:string;
-    price:number;
-    symbol:string;
+        meta: string;
+        price: number;
+        symbol: string;
+    }
 }
-}
-export type Annotated =dto.Annotated;
-export type AnnotatedInline =dto.AnnotatedInline;
-export type AttrFilter =dto.AttrFilter;
-export type ChatIn =dto.ChatIn;
-export type ChatOut =dto.ChatOut;
-export type Count =dto.Count;
-export type Entity =dto.Entity;
-export type Event =dto.Event;
-export type ID =dto.ID;
-export type Item =dto.Item;
-export type Sample =dto.Sample;
-export type Tick =dto.Tick;
+export type Annotated = dto.Annotated;
+export type AnnotatedInline = dto.AnnotatedInline;
+export type AttrFilter = dto.AttrFilter;
+export type ChatIn = dto.ChatIn;
+export type ChatOut = dto.ChatOut;
+export type Count = dto.Count;
+export type Entity = dto.Entity;
+export type EnumPayload = dto.EnumPayload;
+export type Event = dto.Event;
+export type ID = dto.ID;
+export type Item = dto.Item;
+export type Priority = dto.Priority;
+export type Role = dto.Role;
+export type Sample = dto.Sample;
+export type Tick = dto.Tick;
 export namespace filters {
     export interface AttrFilter {
-    objects?:string[];
-    scope:string;
-    subjects?:string[];
-}
+        objects?: string[];
+        scope: string;
+        subjects?: string[];
+    }
 }
 // Request type for Shapes.EchoEntity
 // EchoEntity — JSON-RPC round-trip struct с алиасами.
 export interface RequestShapesEchoEntity {
-    entity:dto.Entity;
+    entity: dto.Entity;
 }
+
 // Response type for Shapes.EchoEntity
 // EchoEntity — JSON-RPC round-trip struct с алиасами.
 export interface ResponseShapesEchoEntity {
-    out:dto.Entity;
+    out: dto.Entity;
 }
+
 // Request type for Shapes.ParseFilter
 // ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.
 export interface RequestShapesParseFilter {
-    filter:dto.AttrFilter;
+    filter: dto.AttrFilter;
 }
+
 // Response type for Shapes.ParseFilter
 // ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.
 export interface ResponseShapesParseFilter {
-    ok:boolean;
+    ok: boolean;
 }
+
 // Request type for Shapes.ParseFilterDirect
 // ParseFilterDirect — прямой внешний тип в аргументе.
 export interface RequestShapesParseFilterDirect {
-    filter:dto.AttrFilter;
+    filter: dto.AttrFilter;
 }
+
 // Response type for Shapes.ParseFilterDirect
 // ParseFilterDirect — прямой внешний тип в аргументе.
 export interface ResponseShapesParseFilterDirect {
-    ok:boolean;
+    ok: boolean;
 }
+
 // Request type for Shapes.PostEntity
 // PostEntity — HTTP body с dto.Entity (swagger + HTTP client).
 export interface RequestShapesPostEntity {
-    body:dto.Entity;
+    body: dto.Entity;
 }
+
 // Response type for Shapes.PostEntity
 // PostEntity — HTTP body с dto.Entity (swagger + HTTP client).
 export interface ResponseShapesPostEntity {
-    result:dto.Entity;
+    result: dto.Entity;
 }

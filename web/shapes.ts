@@ -4,156 +4,175 @@ import {Client} from './client';
 import {JsonRpcClient} from './jsonrpc/client';
 import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC} from './jsonrpc/utils/jsonrpc';
 import {type MapBatchResult} from './jsonrpc/utils/ts';
-import {type RequestShapesEchoEntity, type ResponseShapesEchoEntity, type RequestShapesParseFilter, type ResponseShapesParseFilter, type RequestShapesParseFilterDirect, type ResponseShapesParseFilterDirect} from './shapes-exchange';
 import * as dto from './shapes-exchange';
+import {
+    type RequestShapesEchoEntity,
+    type RequestShapesParseFilter,
+    type RequestShapesParseFilterDirect,
+    type ResponseShapesEchoEntity,
+    type ResponseShapesParseFilter,
+    type ResponseShapesParseFilterDirect
+} from './shapes-exchange';
 
-export type retShapesEchoEntity = (out:dto.Entity | null, error:Error | null) => void;
-export type retShapesParseFilter = (ok:boolean | null, error:Error | null) => void;
-export type retShapesParseFilterDirect = (ok:boolean | null, error:Error | null) => void;
+export type retShapesEchoEntity = (out: dto.Entity | null, error: Error | null) => void;
+export type retShapesParseFilter = (ok: boolean | null, error: Error | null) => void;
+export type retShapesParseFilterDirect = (ok: boolean | null, error: Error | null) => void;
 // JSON-RPC client for Shapes service
 // Shapes — матрица DTO: алиасы, цепочки, внешние импорты.
 export class ShapesClient {
-    private baseClient:Client;
-    private client:JsonRpcClient;
+    private baseClient: Client;
+    private client: JsonRpcClient;
 
-    constructor(_baseClient:Client) {
-    this.baseClient = _baseClient;
-    this.client = _baseClient.getRpcClient();
-}
-
-    // EchoEntity — JSON-RPC round-trip struct с алиасами.
-    public async echoEntity(entity:dto.Entity): Promise<dto.Entity> {
-    const params:RequestShapesEchoEntity =  {entity:entity
- };
-    const execResult = await this.client.exec("shapes.echoEntity", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+    constructor(_baseClient: Client) {
+        this.baseClient = _baseClient;
+        this.client = _baseClient.getRpcClient();
     }
-    const result:ResponseShapesEchoEntity = execResult.result as ResponseShapesEchoEntity;
-    return result.out;
-}
 
     // EchoEntity — JSON-RPC round-trip struct с алиасами.
-    reqEchoEntity(callback:retShapesEchoEntity, entity:dto.Entity):BatchRequest {
-    const params:RequestShapesEchoEntity =  {entity:entity
- };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "shapes.echoEntity"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    public async echoEntity(entity: dto.Entity): Promise<dto.Entity> {
+        const params: RequestShapesEchoEntity = {
+            entity: entity
+        };
+        const execResult = await this.client.exec("shapes.echoEntity", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseShapesEchoEntity = rpcResponse.result as ResponseShapesEchoEntity;
-            callback(result.out, null);
+        const result: ResponseShapesEchoEntity = execResult.result as ResponseShapesEchoEntity;
+        return result.out;
+    }
+
+    // EchoEntity — JSON-RPC round-trip struct с алиасами.
+    reqEchoEntity(callback: retShapesEchoEntity, entity: dto.Entity): BatchRequest {
+        const params: RequestShapesEchoEntity = {
+            entity: entity
+        };
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "shapes.echoEntity"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseShapesEchoEntity = rpcResponse.result as ResponseShapesEchoEntity;
+                        callback(result.out, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.
-    public async parseFilter(filter:dto.AttrFilter): Promise<boolean> {
-    const params:RequestShapesParseFilter =  {filter:filter
- };
-    const execResult = await this.client.exec("shapes.parseFilter", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+    public async parseFilter(filter: dto.AttrFilter): Promise<boolean> {
+        const params: RequestShapesParseFilter = {
+            filter: filter
+        };
+        const execResult = await this.client.exec("shapes.parseFilter", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        const result: ResponseShapesParseFilter = execResult.result as ResponseShapesParseFilter;
+        return result.ok;
     }
-    const result:ResponseShapesParseFilter = execResult.result as ResponseShapesParseFilter;
-    return result.ok;
-}
 
     // ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.
-    reqParseFilter(callback:retShapesParseFilter, filter:dto.AttrFilter):BatchRequest {
-    const params:RequestShapesParseFilter =  {filter:filter
- };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "shapes.parseFilter"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    reqParseFilter(callback: retShapesParseFilter, filter: dto.AttrFilter): BatchRequest {
+        const params: RequestShapesParseFilter = {
+            filter: filter
+        };
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "shapes.parseFilter"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseShapesParseFilter = rpcResponse.result as ResponseShapesParseFilter;
+                        callback(result.ok, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseShapesParseFilter = rpcResponse.result as ResponseShapesParseFilter;
-            callback(result.ok, null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // ParseFilterDirect — прямой внешний тип в аргументе.
-    public async parseFilterDirect(filter:dto.AttrFilter): Promise<boolean> {
-    const params:RequestShapesParseFilterDirect =  {filter:filter
- };
-    const execResult = await this.client.exec("shapes.parseFilterDirect", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+    public async parseFilterDirect(filter: dto.AttrFilter): Promise<boolean> {
+        const params: RequestShapesParseFilterDirect = {
+            filter: filter
+        };
+        const execResult = await this.client.exec("shapes.parseFilterDirect", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        const result: ResponseShapesParseFilterDirect = execResult.result as ResponseShapesParseFilterDirect;
+        return result.ok;
     }
-    const result:ResponseShapesParseFilterDirect = execResult.result as ResponseShapesParseFilterDirect;
-    return result.ok;
-}
 
     // ParseFilterDirect — прямой внешний тип в аргументе.
-    reqParseFilterDirect(callback:retShapesParseFilterDirect, filter:dto.AttrFilter):BatchRequest {
-    const params:RequestShapesParseFilterDirect =  {filter:filter
- };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "shapes.parseFilterDirect"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    reqParseFilterDirect(callback: retShapesParseFilterDirect, filter: dto.AttrFilter): BatchRequest {
+        const params: RequestShapesParseFilterDirect = {
+            filter: filter
+        };
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "shapes.parseFilterDirect"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseShapesParseFilterDirect = rpcResponse.result as ResponseShapesParseFilterDirect;
+                        callback(result.ok, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseShapesParseFilterDirect = rpcResponse.result as ResponseShapesParseFilterDirect;
-            callback(result.ok, null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // Executes a batch of JSON-RPC requests
     // @param calls - Array of JSON-RPC calls to execute
-    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls:Calls): Promise<MapBatchResult<Calls>> {
-    return this.client.callBatch(calls) as MapBatchResult<Calls>;
-}
+    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls: Calls): Promise<MapBatchResult<Calls>> {
+        return this.client.callBatch(calls) as MapBatchResult<Calls>;
+    }
 
 }

@@ -7,6 +7,14 @@
   
 - [BytesEvents](#contract-bytesevents)
   
+- [Enums](#contract-enums)
+  
+  - [POST /api/v1/enums/payload](#contract-enums-post-api-v1-enums-payload)
+  
+  - [POST /api/v1/enums/role](#contract-enums-post-api-v1-enums-role)
+  
+  - [POST /api/v1/enums/bare](#contract-enums-post-api-v1-enums-bare)
+  
 - [FormBatch](#contract-formbatch)
   
 - [FormMeta](#contract-formmeta)
@@ -152,6 +160,8 @@
   
   - [Entity](#type-entity)
   
+  - [EnumPayload](#type-enumpayload)
+  
   - [Event](#type-event)
   
   - [Item](#type-item)
@@ -199,8 +209,8 @@ func main() {
     
     // Использование клиента
     ctx := context.Background()
-    hybrid := client.Hybrid()
-    result, err := hybrid.RpcPing(ctx)
+    enums := client.Enums()
+    result, err := enums.EchoPayload(ctx, dto.EnumPayload{})
     if err != nil {
         slog.Error("Request failed",
             slog.String("error", err.Error()),
@@ -266,8 +276,8 @@ func main() {
     )
     
     // Использование клиента
-    hybrid := client.Hybrid()
-    result, err := hybrid.RpcPing(context.Background())
+    enums := client.Enums()
+    result, err := enums.EchoPayload(context.Background(), dto.EnumPayload{})
     if err != nil {
         slog.Error("Request failed",
             slog.String("error", err.Error()),
@@ -321,8 +331,8 @@ func main() {
     ctx = context.WithValue(ctx, requestSignKey, "abc123def456")
     
     // Заголовки будут автоматически добавляться ко всем запросам
-    hybrid := client.Hybrid()
-    result, err := hybrid.RpcPing(ctx)
+    enums := client.Enums()
+    result, err := enums.EchoPayload(ctx, dto.EnumPayload{})
     if err != nil {
         slog.Error("Request failed",
             slog.String("error", err.Error()),
@@ -488,6 +498,99 @@ client := client.New("http://localhost:9000",
   
 ## BytesEvents
 BytesEvents — встроенный kafka-codec=bytes (сырое тело, без JSON).
+  
+---
+<a id="contract-enums"></a>
+  
+## Enums
+Enums — матрица типизированных enum и annotation-path для голых скаляров.
+  
+<a id="contract-enums-post-api-v1-enums-payload"></a>
+  
+### POST /api/v1/enums/payload
+**Описание:** Echo enum payload
+  
+EchoPayload — DTO с Role/Priority, *Role и []Role.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientEnumsHTTP) EchoPayload(ctx context.Context, body dto.EnumPayload) (out dto.EnumPayload, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `body` | `dto.EnumPayload` |  | [dto.EnumPayload](#type-enumpayload) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `dto.EnumPayload` |  | [dto.EnumPayload](#type-enumpayload) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-enums-post-api-v1-enums-role"></a>
+  
+### POST /api/v1/enums/role
+**Описание:** Echo typed Role
+  
+EchoRole — arg и result именованного string enum.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientEnumsHTTP) EchoRole(ctx context.Context, role dto.Role) (out dto.Role, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `role` | `dto.Role` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `dto.Role` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-enums-post-api-v1-enums-bare"></a>
+  
+### POST /api/v1/enums/bare
+**Описание:** Echo bare string with enums annotation
+  
+EchoBare — голый string + sub-annotation enums (без named type).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientEnumsHTTP) EchoBare(ctx context.Context, kind string) (out string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `kind` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
   
 ---
 <a id="contract-formbatch"></a>
@@ -1881,6 +1984,17 @@ func (s *ClientShapesHTTP) PostEntity(ctx context.Context, body dto.Entity) (res
 | `count` | `dto.Count` | Нет | Нет | Нет | - |
 | `filter` | `dto.AttrFilter` | Нет | Нет | Нет | - |
 | `tags` | `[]uid.ID` | Нет | Нет | Нет | - |
+
+  
+<a id="type-enumpayload"></a>
+  
+#### EnumPayload
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `role` | `dto.Role` | Нет | Нет | Нет | - |
+| `priority` | `dto.Priority` | Нет | Нет | Нет | - |
+| `optional` | `dto.Role` | Нет | Да | Да | - |
+| `roles` | `[]dto.Role` | Нет | Нет | Да | - |
 
   
 <a id="type-event"></a>

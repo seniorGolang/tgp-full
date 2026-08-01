@@ -4,336 +4,369 @@ import {Client} from './client';
 import {JsonRpcClient} from './jsonrpc/client';
 import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC} from './jsonrpc/utils/jsonrpc';
 import {type MapBatchResult} from './jsonrpc/utils/ts';
-import {type RequestRPCEcho, type ResponseRPCEcho, type RequestRPCAdd, type ResponseRPCAdd, type ResponseRPCInlineSingle, type RequestRPCEchoAnnotated, type ResponseRPCEchoAnnotated, type RequestRPCSecretGreeting, type ResponseRPCSecretGreeting} from './rpc-exchange';
 import * as dto from './rpc-exchange';
+import {
+    type RequestRPCAdd,
+    type RequestRPCEcho,
+    type RequestRPCEchoAnnotated,
+    type RequestRPCSecretGreeting,
+    type ResponseRPCAdd,
+    type ResponseRPCEcho,
+    type ResponseRPCEchoAnnotated,
+    type ResponseRPCInlineSingle,
+    type ResponseRPCSecretGreeting
+} from './rpc-exchange';
 
 // Error type: errs.NotFound
 export interface errsNotFound {
-    message:string;
-    code:number;
-    trKey:string;
-    data?:any;
-    cause?:any;
+    message: string;
+    code: number;
+    trKey: string;
+    data?: any;
+    cause?: any;
 }
+
 // Union type for possible errors of ReturnsError method
-export type ReturnsErrorError =errsNotFound;
-export type retRPCDo = (error:Error | null) => void;
-export type retRPCEcho = (out:string | null, error:Error | null) => void;
-export type retRPCAdd = (sum:number | null, error:Error | null) => void;
-export type retRPCInlineSingle = (value:string | null, error:Error | null) => void;
-export type retRPCReturnsError = (error:Error | null) => void;
-export type retRPCEchoAnnotated = (out:dto.Annotated | null, error:Error | null) => void;
-export type retRPCSecretGreeting = (greeting:string | null, error:Error | null) => void;
+export type ReturnsErrorError = errsNotFound;
+export type retRPCDo = (error: Error | null) => void;
+export type retRPCEcho = (out: string | null, error: Error | null) => void;
+export type retRPCAdd = (sum: number | null, error: Error | null) => void;
+export type retRPCInlineSingle = (value: string | null, error: Error | null) => void;
+export type retRPCReturnsError = (error: Error | null) => void;
+export type retRPCEchoAnnotated = (out: dto.Annotated | null, error: Error | null) => void;
+export type retRPCSecretGreeting = (greeting: string | null, error: Error | null) => void;
 // JSON-RPC client for RPC service
 // RPC — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки).
 export class RPCClient {
-    private baseClient:Client;
-    private client:JsonRpcClient;
+    private baseClient: Client;
+    private client: JsonRpcClient;
 
-    constructor(_baseClient:Client) {
-    this.baseClient = _baseClient;
-    this.client = _baseClient.getRpcClient();
-}
+    constructor(_baseClient: Client) {
+        this.baseClient = _baseClient;
+        this.client = _baseClient.getRpcClient();
+    }
 
     // Do — метод без параметров.
     public async do(): Promise<void> {
-    const params:Record<string, never> =  { };
-    const execResult = await this.client.exec("RPC.do", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+        const params: Record<string, never> = {};
+        const execResult = await this.client.exec("RPC.do", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        return;
     }
-    return;
-}
 
     // Do — метод без параметров.
-    reqDo(callback:retRPCDo):BatchRequest {
-    const params:Record<string, never> =  { };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "RPC.do"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(rpcErr);
+    reqDo(callback: retRPCDo): BatchRequest {
+        const params: Record<string, never> = {};
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "RPC.do"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        callback(null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            callback(null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // Echo — один параметр.
-    public async echo(msg:string): Promise<string> {
-    const params:RequestRPCEcho =  {msg:msg
- };
-    const execResult = await this.client.exec("RPC.echo", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+    public async echo(msg: string): Promise<string> {
+        const params: RequestRPCEcho = {
+            msg: msg
+        };
+        const execResult = await this.client.exec("RPC.echo", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        const result: ResponseRPCEcho = execResult.result as ResponseRPCEcho;
+        return result.out;
     }
-    const result:ResponseRPCEcho = execResult.result as ResponseRPCEcho;
-    return result.out;
-}
 
     // Echo — один параметр.
-    reqEcho(callback:retRPCEcho, msg:string):BatchRequest {
-    const params:RequestRPCEcho =  {msg:msg
- };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "RPC.echo"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    reqEcho(callback: retRPCEcho, msg: string): BatchRequest {
+        const params: RequestRPCEcho = {
+            msg: msg
+        };
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "RPC.echo"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseRPCEcho = rpcResponse.result as ResponseRPCEcho;
+                        callback(result.out, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseRPCEcho = rpcResponse.result as ResponseRPCEcho;
-            callback(result.out, null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // Add — несколько параметров.
-    public async add(a:number, b:number): Promise<number> {
-    const params:RequestRPCAdd =  {a:a
-,b:b
- };
-    const execResult = await this.client.exec("RPC.add", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+    public async add(a: number, b: number): Promise<number> {
+        const params: RequestRPCAdd = {
+            a: a
+            , b: b
+        };
+        const execResult = await this.client.exec("RPC.add", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        const result: ResponseRPCAdd = execResult.result as ResponseRPCAdd;
+        return result.sum;
     }
-    const result:ResponseRPCAdd = execResult.result as ResponseRPCAdd;
-    return result.sum;
-}
 
     // Add — несколько параметров.
-    reqAdd(callback:retRPCAdd, a:number, b:number):BatchRequest {
-    const params:RequestRPCAdd =  {a:a
-,b:b
- };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "RPC.add"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    reqAdd(callback: retRPCAdd, a: number, b: number): BatchRequest {
+        const params: RequestRPCAdd = {
+            a: a
+            , b: b
+        };
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "RPC.add"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseRPCAdd = rpcResponse.result as ResponseRPCAdd;
+                        callback(result.sum, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseRPCAdd = rpcResponse.result as ResponseRPCAdd;
-            callback(result.sum, null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // InlineSingle — один результат, enableInlineSingle (result без обёртки).
     public async inlineSingle(): Promise<string> {
-    const params:Record<string, never> =  { };
-    const execResult = await this.client.exec("RPC.inlineSingle", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+        const params: Record<string, never> = {};
+        const execResult = await this.client.exec("RPC.inlineSingle", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        const result: ResponseRPCInlineSingle = execResult.result as ResponseRPCInlineSingle;
+        return result;
     }
-    const result:ResponseRPCInlineSingle = execResult.result as ResponseRPCInlineSingle;
-    return result;
-}
 
     // InlineSingle — один результат, enableInlineSingle (result без обёртки).
-    reqInlineSingle(callback:retRPCInlineSingle):BatchRequest {
-    const params:Record<string, never> =  { };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "RPC.inlineSingle"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    reqInlineSingle(callback: retRPCInlineSingle): BatchRequest {
+        const params: Record<string, never> = {};
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "RPC.inlineSingle"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseRPCInlineSingle = rpcResponse.result as ResponseRPCInlineSingle;
+                        callback(result, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseRPCInlineSingle = rpcResponse.result as ResponseRPCInlineSingle;
-            callback(result, null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
     public async returnsError(): Promise<void> {
-    const params:Record<string, never> =  { };
-    const execResult = await this.client.exec("RPC.returnsError", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+        const params: Record<string, never> = {};
+        const execResult = await this.client.exec("RPC.returnsError", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        return;
     }
-    return;
-}
 
     // ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
-    reqReturnsError(callback:retRPCReturnsError):BatchRequest {
-    const params:Record<string, never> =  { };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "RPC.returnsError"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(rpcErr);
+    reqReturnsError(callback: retRPCReturnsError): BatchRequest {
+        const params: Record<string, never> = {};
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "RPC.returnsError"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        callback(null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            callback(null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // EchoAnnotated — JSON-RPC с аннотированным DTO.
-    public async echoAnnotated(payload:dto.Annotated): Promise<dto.Annotated> {
-    const params:RequestRPCEchoAnnotated =  {payload:payload
- };
-    const execResult = await this.client.exec("RPC.echoAnnotated", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+    public async echoAnnotated(payload: dto.Annotated): Promise<dto.Annotated> {
+        const params: RequestRPCEchoAnnotated = {
+            payload: payload
+        };
+        const execResult = await this.client.exec("RPC.echoAnnotated", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        const result: ResponseRPCEchoAnnotated = execResult.result as ResponseRPCEchoAnnotated;
+        return result.out;
     }
-    const result:ResponseRPCEchoAnnotated = execResult.result as ResponseRPCEchoAnnotated;
-    return result.out;
-}
 
     // EchoAnnotated — JSON-RPC с аннотированным DTO.
-    reqEchoAnnotated(callback:retRPCEchoAnnotated, payload:dto.Annotated):BatchRequest {
-    const params:RequestRPCEchoAnnotated =  {payload:payload
- };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "RPC.echoAnnotated"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    reqEchoAnnotated(callback: retRPCEchoAnnotated, payload: dto.Annotated): BatchRequest {
+        const params: RequestRPCEchoAnnotated = {
+            payload: payload
+        };
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "RPC.echoAnnotated"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseRPCEchoAnnotated = rpcResponse.result as ResponseRPCEchoAnnotated;
+                        callback(result.out, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseRPCEchoAnnotated = rpcResponse.result as ResponseRPCEchoAnnotated;
-            callback(result.out, null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // SecretGreeting — log-skip на аргументе метода.
-    public async secretGreeting(secret:string, name:string): Promise<string> {
-    const params:RequestRPCSecretGreeting =  {secret:secret
-,name:name
- };
-    const execResult = await this.client.exec("RPC.secretGreeting", params);
-    if (execResult.type !== "success") {
-        throw this.baseClient.decodeRPCError(execResult.error);
+    public async secretGreeting(secret: string, name: string): Promise<string> {
+        const params: RequestRPCSecretGreeting = {
+            secret: secret
+            , name: name
+        };
+        const execResult = await this.client.exec("RPC.secretGreeting", params);
+        if (execResult.type !== "success") {
+            throw this.baseClient.decodeRPCError(execResult.error);
+        }
+        const result: ResponseRPCSecretGreeting = execResult.result as ResponseRPCSecretGreeting;
+        return result.greeting;
     }
-    const result:ResponseRPCSecretGreeting = execResult.result as ResponseRPCSecretGreeting;
-    return result.greeting;
-}
 
     // SecretGreeting — log-skip на аргументе метода.
-    reqSecretGreeting(callback:retRPCSecretGreeting, secret:string, name:string):BatchRequest {
-    const params:RequestRPCSecretGreeting =  {secret:secret
-,name:name
- };
-    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
-,method: "RPC.secretGreeting"
-,params: params
-,id:this.baseClient.getRpcClient().generateId()
- }
-,retHandler: undefined
- };
-    if (callback) {
-        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
-    if (error === null && rpcResponse) {
-        if (rpcResponse.error) {
-            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-            callback(null, rpcErr);
+    reqSecretGreeting(callback: retRPCSecretGreeting, secret: string, name: string): BatchRequest {
+        const params: RequestRPCSecretGreeting = {
+            secret: secret
+            , name: name
+        };
+        const _request: BatchRequest = {
+            rpcRequest: {
+                jsonrpc: "2.0"
+                , method: "RPC.secretGreeting"
+                , params: params
+                , id: this.baseClient.getRpcClient().generateId()
+            }
+            , retHandler: undefined
+        };
+        if (callback) {
+            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
+                if (error === null && rpcResponse) {
+                    if (rpcResponse.error) {
+                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+                        callback(null, rpcErr);
+                    }
+                    if (rpcResponse && !rpcResponse.error) {
+                        const result: ResponseRPCSecretGreeting = rpcResponse.result as ResponseRPCSecretGreeting;
+                        callback(result.greeting, null);
+                    }
+                }
+                if (error || !rpcResponse) {
+                    callback(null, error || new Error("unknown error"));
+                }
+            };
         }
-        if (rpcResponse &&  ! rpcResponse.error) {
-            const result:ResponseRPCSecretGreeting = rpcResponse.result as ResponseRPCSecretGreeting;
-            callback(result.greeting, null);
-        }
+        return _request;
     }
-    if (error ||  ! rpcResponse) {
-        callback(null, error || new Error("unknown error"));
-    }
-};
-    }
-    return _request;
-}
 
     // Executes a batch of JSON-RPC requests
     // @param calls - Array of JSON-RPC calls to execute
-    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls:Calls): Promise<MapBatchResult<Calls>> {
-    return this.client.callBatch(calls) as MapBatchResult<Calls>;
-}
+    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls: Calls): Promise<MapBatchResult<Calls>> {
+        return this.client.callBatch(calls) as MapBatchResult<Calls>;
+    }
 
 }

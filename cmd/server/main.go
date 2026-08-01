@@ -53,6 +53,7 @@ func main() {
 		transport.Live(svcLive),
 		transport.REST(svcREST),
 		transport.Shapes(svcRPC),
+		transport.Enums(svcRPC),
 		transport.Hybrid(svcRPC),
 		transport.Modes(svcREST),
 		transport.Matrix(svcREST),
