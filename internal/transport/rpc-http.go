@@ -31,6 +31,11 @@ func (http *httpRPC) WithLog() *httpRPC {
 	return http
 }
 
+func (http *httpRPC) WithTrace() *httpRPC {
+	http.svc.WithTrace()
+	return http
+}
+
 func (http *httpRPC) WithMetrics(metrics *Metrics) *httpRPC {
 	http.svc.WithMetrics(metrics)
 	return http

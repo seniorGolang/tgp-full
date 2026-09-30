@@ -6,6 +6,7 @@ import (
 
 	"demo/contracts"
 	"demo/contracts/dto"
+	"demo/pkg/token"
 )
 
 type MatrixHeaderRequired func(ctx context.Context, token string) (ok bool, err error)
@@ -13,6 +14,7 @@ type MatrixCookieRequired func(ctx context.Context, session string) (ok bool, er
 type MatrixQueryOptional func(ctx context.Context, filter *string) (value string, err error)
 type MatrixQueryRequired func(ctx context.Context, q string) (value string, err error)
 type MatrixFormBody func(ctx context.Context, name string, optionalNote *string) (displayName string, err error)
+type MatrixFormRoundTrip func(ctx context.Context, name string, note *string) (displayName string, err error)
 type MatrixPostAnnotated func(ctx context.Context, body dto.Annotated) (result dto.Annotated, err error)
 type MatrixInlineStructResult func(ctx context.Context) (result dto.AnnotatedInline, err error)
 type MatrixDeprecatedOp func(ctx context.Context) (err error)
@@ -20,6 +22,8 @@ type MatrixArgDesc func(ctx context.Context, token string) (message string, err 
 type MatrixMethodSwaggerTags func(ctx context.Context) (tag string, err error)
 type MatrixInlineStatus func(ctx context.Context) (status string, err error)
 type MatrixResultHeader func(ctx context.Context) (correlationId string, err error)
+type MatrixResultIDsHeader func(ctx context.Context) (ids []int64, err error)
+type MatrixParseHeader func(ctx context.Context, code token.Code) (value string, err error)
 
 type MiddlewareMatrix func(next contracts.Matrix) contracts.Matrix
 
@@ -28,6 +32,7 @@ type MiddlewareMatrixCookieRequired func(next MatrixCookieRequired) MatrixCookie
 type MiddlewareMatrixQueryOptional func(next MatrixQueryOptional) MatrixQueryOptional
 type MiddlewareMatrixQueryRequired func(next MatrixQueryRequired) MatrixQueryRequired
 type MiddlewareMatrixFormBody func(next MatrixFormBody) MatrixFormBody
+type MiddlewareMatrixFormRoundTrip func(next MatrixFormRoundTrip) MatrixFormRoundTrip
 type MiddlewareMatrixPostAnnotated func(next MatrixPostAnnotated) MatrixPostAnnotated
 type MiddlewareMatrixInlineStructResult func(next MatrixInlineStructResult) MatrixInlineStructResult
 type MiddlewareMatrixDeprecatedOp func(next MatrixDeprecatedOp) MatrixDeprecatedOp
@@ -35,3 +40,5 @@ type MiddlewareMatrixArgDesc func(next MatrixArgDesc) MatrixArgDesc
 type MiddlewareMatrixMethodSwaggerTags func(next MatrixMethodSwaggerTags) MatrixMethodSwaggerTags
 type MiddlewareMatrixInlineStatus func(next MatrixInlineStatus) MatrixInlineStatus
 type MiddlewareMatrixResultHeader func(next MatrixResultHeader) MatrixResultHeader
+type MiddlewareMatrixResultIDsHeader func(next MatrixResultIDsHeader) MatrixResultIDsHeader
+type MiddlewareMatrixParseHeader func(next MatrixParseHeader) MatrixParseHeader

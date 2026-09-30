@@ -9,13 +9,23 @@ import (
 )
 
 type ModesBodyHeader func(ctx context.Context, token string, body dto.Item) (ok bool, err error)
+type ModesExplicitHeader func(ctx context.Context, token string) (ok bool, err error)
 type ModesImplicitHeader func(ctx context.Context, locale string) (value string, err error)
 type ModesExplicitCookie func(ctx context.Context, session string) (ok bool, err error)
+type ModesImplicitCookie func(ctx context.Context, session string) (ok bool, err error)
 type ModesBodyCookie func(ctx context.Context, ref string, body dto.Item) (ok bool, err error)
+type ModesExplicitArgs func(ctx context.Context, q string) (value string, err error)
+type ModesImplicitArgs func(ctx context.Context, filter string) (value string, err error)
+type ModesBodyArgs func(ctx context.Context, q string, body dto.Item) (ok bool, err error)
 
 type MiddlewareModes func(next contracts.Modes) contracts.Modes
 
 type MiddlewareModesBodyHeader func(next ModesBodyHeader) ModesBodyHeader
+type MiddlewareModesExplicitHeader func(next ModesExplicitHeader) ModesExplicitHeader
 type MiddlewareModesImplicitHeader func(next ModesImplicitHeader) ModesImplicitHeader
 type MiddlewareModesExplicitCookie func(next ModesExplicitCookie) ModesExplicitCookie
+type MiddlewareModesImplicitCookie func(next ModesImplicitCookie) ModesImplicitCookie
 type MiddlewareModesBodyCookie func(next ModesBodyCookie) ModesBodyCookie
+type MiddlewareModesExplicitArgs func(next ModesExplicitArgs) ModesExplicitArgs
+type MiddlewareModesImplicitArgs func(next ModesImplicitArgs) ModesImplicitArgs
+type MiddlewareModesBodyArgs func(next ModesBodyArgs) ModesBodyArgs

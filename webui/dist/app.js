@@ -2114,14 +2114,14 @@ var require_fxp = __commonJS({
 });
 
 // ../web/version.ts
-var VersionASTg = "1.0.8";
+var VersionASTg = "1.0.9";
 
 // catalog.ts
 var contracts = [
   {
     id: "Matrix",
     title: "Matrix",
-    summary: "\u041C\u0430\u0442\u0440\u0438\u0446\u0430 \u0430\u043D\u043D\u043E\u0442\u0430\u0446\u0438\u0439 @tg \u0434\u043B\u044F server, client-ts \u0438 swagger: required, form, inline, deprecated, result\u2192header.",
+    summary: "\u041C\u0430\u0442\u0440\u0438\u0446\u0430 \u0430\u043D\u043D\u043E\u0442\u0430\u0446\u0438\u0439 @tg: required, form/form-roundtrip, CSV header, Parse, inline, deprecated, file: desc.",
     plugins: ["astg", "server", "client-ts", "swagger"]
   },
   {
@@ -2133,7 +2133,7 @@ var contracts = [
   {
     id: "Modes",
     title: "Modes",
-    summary: "\u0420\u0435\u0436\u0438\u043C\u044B \u043C\u0430\u043F\u043F\u0438\u043D\u0433\u0430 http-headers / http-cookies: body, explicit, implicit.",
+    summary: "\u0420\u0435\u0436\u0438\u043C\u044B \u043C\u0430\u043F\u043F\u0438\u043D\u0433\u0430 http-headers / http-cookies / http-args: body, explicit, implicit.",
     plugins: ["astg", "server", "client-ts", "swagger"]
   },
   {
@@ -2197,8 +2197,8 @@ var EnumsHTTPClient = class {
     const _params_ = {
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/enums/payload";
+    let _path_ = "/api/v1/enums/payload";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       body: _params_.body
     };
@@ -2210,6 +2210,7 @@ var EnumsHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -2228,8 +2229,8 @@ var EnumsHTTPClient = class {
     const _params_ = {
       role
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/enums/role";
+    let _path_ = "/api/v1/enums/role";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       role: _params_.role
     };
@@ -2241,6 +2242,7 @@ var EnumsHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -2259,8 +2261,8 @@ var EnumsHTTPClient = class {
     const _params_ = {
       kind
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/enums/bare";
+    let _path_ = "/api/v1/enums/bare";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       kind: _params_.kind
     };
@@ -2272,6 +2274,7 @@ var EnumsHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -2316,7 +2319,9 @@ async function buildClientHeaders(options) {
   } else if (options.headers) {
     userHeaders = options.headers;
   }
-  const result = { ...userHeaders };
+  const result = {
+    ...userHeaders
+  };
   if (!(headerClientId in result)) {
     result[headerClientId] = options.clientName;
   }
@@ -2387,8 +2392,8 @@ var HybridHTTPClient = class {
     const _params_ = {
       msg
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/hybrid/echo";
+    let _path_ = "/api/v1/hybrid/echo";
+    let _url_ = this.baseClient.resolveURL(_path_);
     _url_ = _url_ + "?msg=" + encodeURIComponent(_params_.msg);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
@@ -2396,6 +2401,7 @@ var HybridHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -2417,8 +2423,16 @@ function isNodeRuntime() {
   return typeof proc?.versions?.node === "string";
 }
 function readNodeHostname() {
+  const proc = globalThis.process;
+  const builtin = proc?.getBuiltinModule?.("node:os");
+  if (builtin && typeof builtin.hostname === "function") {
+    return builtin.hostname();
+  }
   const req = globalThis.require;
-  return req("node:os").hostname();
+  if (typeof req === "function") {
+    return req("node:os").hostname();
+  }
+  return "";
 }
 function fnv1a32(input) {
   let hash = 2166136261;
@@ -2536,29 +2550,27 @@ var LiveClient = class {
     this.baseClient = _baseClient;
   }
   websocketURL(streamPath, query) {
-    const url = new URL(this.baseClient.getEndpoint());
+    const url = new URL(this.baseClient.resolveURL(streamPath, query));
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.pathname = streamPath;
-    url.search = "";
-    if (query) {
-      for (const [key, value] of Object.entries(query)) {
-        url.searchParams.set(key, value);
-      }
-    }
     return url.toString();
   }
   openWebSocket(streamPath, query) {
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(this.websocketURL(streamPath, query));
-      socket.addEventListener("open", () => resolve(socket), { once: true });
-      socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), { once: true });
+      socket.addEventListener("open", () => resolve(socket), {
+        once: true
+      });
+      socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), {
+        once: true
+      });
     });
   }
-  async *streamWebSocket(streamPath, method, params, input, query, signal) {
+  async *streamWebSocket(streamPath, method, params, input, query, signal, onReady) {
     if (signal?.aborted) {
       throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
     }
     const socket = await this.openWebSocket(streamPath, query);
+    onReady?.();
     const id = crypto.randomUUID();
     const messages = [];
     let done = false;
@@ -2567,24 +2579,44 @@ var LiveClient = class {
       socket.close();
       wake?.();
     };
-    signal?.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener("abort", onAbort, {
+      once: true
+    });
     socket.addEventListener("message", (event) => {
       messages.push(JSON.parse(String(event.data)));
       wake?.();
     });
-    socket.send(JSON.stringify({ id, jsonrpc: "2.0", method, params }));
+    socket.send(JSON.stringify({
+      id,
+      jsonrpc: "2.0",
+      method,
+      params
+    }));
     if (input) {
       void (async () => {
         for await (const item of input) {
           if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
             return;
           }
-          socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream", params: { id, item } }));
+          socket.send(JSON.stringify({
+            jsonrpc: "2.0",
+            method: "$/stream",
+            params: {
+              id,
+              item
+            }
+          }));
         }
         if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
           return;
         }
-        socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream.end", params: { id } }));
+        socket.send(JSON.stringify({
+          jsonrpc: "2.0",
+          method: "$/stream.end",
+          params: {
+            id
+          }
+        }));
       })();
     }
     try {
@@ -2618,18 +2650,21 @@ var LiveClient = class {
       socket.close();
     }
   }
-  async streamWebSocketResult(streamPath, method, params, input, query, signal) {
+  async streamWebSocketResult(streamPath, method, params, input, query, signal, onReady) {
     if (signal?.aborted) {
       throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
     }
     const socket = await this.openWebSocket(streamPath, query);
+    onReady?.();
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
       const onAbort = () => {
         socket.close();
         reject(signal?.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
       };
-      signal?.addEventListener("abort", onAbort, { once: true });
+      signal?.addEventListener("abort", onAbort, {
+        once: true
+      });
       socket.addEventListener("message", (event) => {
         const rpc = JSON.parse(String(event.data));
         if (rpc.id !== id) {
@@ -2643,19 +2678,37 @@ var LiveClient = class {
         }
         resolve(rpc.result);
       });
-      socket.send(JSON.stringify({ id, jsonrpc: "2.0", method, params }));
+      socket.send(JSON.stringify({
+        id,
+        jsonrpc: "2.0",
+        method,
+        params
+      }));
       void (async () => {
         try {
           for await (const item of input) {
             if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
               return;
             }
-            socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream", params: { id, item } }));
+            socket.send(JSON.stringify({
+              jsonrpc: "2.0",
+              method: "$/stream",
+              params: {
+                id,
+                item
+              }
+            }));
           }
           if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
             return;
           }
-          socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream.end", params: { id } }));
+          socket.send(JSON.stringify({
+            jsonrpc: "2.0",
+            method: "$/stream.end",
+            params: {
+              id
+            }
+          }));
         } catch (error) {
           signal?.removeEventListener("abort", onAbort);
           socket.close();
@@ -2664,13 +2717,8 @@ var LiveClient = class {
       })();
     });
   }
-  async *streamSSE(streamPath, method, params, query, extraHeaders, signal) {
-    let path = streamPath;
-    if (query && Object.keys(query).length > 0) {
-      const search = new URLSearchParams(query);
-      path = streamPath + "?" + search.toString();
-    }
-    const response = await fetch(this.baseClient.getEndpoint().replace(/\/$/, "") + path, {
+  async *streamSSE(streamPath, method, params, query, extraHeaders, signal, onReady) {
+    const response = await fetch(this.baseClient.resolveURL(streamPath, query), {
       method: "POST",
       headers: {
         ...await this.baseClient.getHeaders(),
@@ -2678,22 +2726,30 @@ var LiveClient = class {
         "Content-Type": "application/json",
         ...extraHeaders ?? {}
       },
-      body: JSON.stringify({ id: crypto.randomUUID(), jsonrpc: "2.0", method, params }),
+      body: JSON.stringify({
+        id: crypto.randomUUID(),
+        jsonrpc: "2.0",
+        method,
+        params
+      }),
       signal
     });
     if (!response.ok || !response.body) {
       throw new Error("SSE request failed: " + String(response.status));
     }
+    onReady?.();
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     try {
-      for (; ; ) {
+      while (true) {
         const next = await reader.read();
         if (next.done) {
           return;
         }
-        buffer += decoder.decode(next.value, { stream: true });
+        buffer += decoder.decode(next.value, {
+          stream: true
+        });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) {
@@ -2716,34 +2772,46 @@ var LiveClient = class {
       }
     }
   }
-  async *subscribe(symbol, token, signal) {
-    const params = { symbol };
+  async *subscribe(symbol, token, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/ws/live";
-    const query = { "X-Live-Token": String(token) };
-    for await (const item of this.streamWebSocket(streamPath, "live.subscribe", params, void 0, query, signal)) {
+    const query = {
+      "X-Live-Token": String(token)
+    };
+    for await (const item of this.streamWebSocket(streamPath, "live.subscribe", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *subscribeSSE(symbol, token, signal) {
-    const params = { symbol };
+  async *subscribeSSE(symbol, token, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/sse/live/subscribe";
     const query = void 0;
-    const extraHeaders = { "X-Live-Token": String(token) };
-    for await (const item of this.streamSSE(streamPath, "live.subscribe", params, query, extraHeaders, signal)) {
+    const extraHeaders = {
+      "X-Live-Token": String(token)
+    };
+    for await (const item of this.streamSSE(streamPath, "live.subscribe", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async ingest(batchID, samples, signal) {
-    const params = { batchID };
+  async ingest(batchID, samples, signal, onReady) {
+    const params = {
+      batchID
+    };
     const streamPath = "/api/v1/ws/live";
     const query = void 0;
-    return this.streamWebSocketResult(streamPath, "live.ingest", params, samples, query, signal);
+    return this.streamWebSocketResult(streamPath, "live.ingest", params, samples, query, signal, onReady);
   }
-  async *chat(room, input, signal) {
-    const params = { room };
+  async *chat(room, input, signal, onReady) {
+    const params = {
+      room
+    };
     const streamPath = "/api/v1/ws/live";
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "live.chat", params, input, query, signal)) {
+    for await (const item of this.streamWebSocket(streamPath, "live.chat", params, input, query, signal, onReady)) {
       yield item;
     }
   }
@@ -2755,29 +2823,27 @@ var LiveMappingClient = class {
     this.baseClient = _baseClient;
   }
   websocketURL(streamPath, query) {
-    const url = new URL(this.baseClient.getEndpoint());
+    const url = new URL(this.baseClient.resolveURL(streamPath, query));
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    url.pathname = streamPath;
-    url.search = "";
-    if (query) {
-      for (const [key, value] of Object.entries(query)) {
-        url.searchParams.set(key, value);
-      }
-    }
     return url.toString();
   }
   openWebSocket(streamPath, query) {
     return new Promise((resolve, reject) => {
       const socket = new WebSocket(this.websocketURL(streamPath, query));
-      socket.addEventListener("open", () => resolve(socket), { once: true });
-      socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), { once: true });
+      socket.addEventListener("open", () => resolve(socket), {
+        once: true
+      });
+      socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), {
+        once: true
+      });
     });
   }
-  async *streamWebSocket(streamPath, method, params, input, query, signal) {
+  async *streamWebSocket(streamPath, method, params, input, query, signal, onReady) {
     if (signal?.aborted) {
       throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
     }
     const socket = await this.openWebSocket(streamPath, query);
+    onReady?.();
     const id = crypto.randomUUID();
     const messages = [];
     let done = false;
@@ -2786,24 +2852,44 @@ var LiveMappingClient = class {
       socket.close();
       wake?.();
     };
-    signal?.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener("abort", onAbort, {
+      once: true
+    });
     socket.addEventListener("message", (event) => {
       messages.push(JSON.parse(String(event.data)));
       wake?.();
     });
-    socket.send(JSON.stringify({ id, jsonrpc: "2.0", method, params }));
+    socket.send(JSON.stringify({
+      id,
+      jsonrpc: "2.0",
+      method,
+      params
+    }));
     if (input) {
       void (async () => {
         for await (const item of input) {
           if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
             return;
           }
-          socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream", params: { id, item } }));
+          socket.send(JSON.stringify({
+            jsonrpc: "2.0",
+            method: "$/stream",
+            params: {
+              id,
+              item
+            }
+          }));
         }
         if (signal?.aborted || socket.readyState !== WebSocket.OPEN) {
           return;
         }
-        socket.send(JSON.stringify({ jsonrpc: "2.0", method: "$/stream.end", params: { id } }));
+        socket.send(JSON.stringify({
+          jsonrpc: "2.0",
+          method: "$/stream.end",
+          params: {
+            id
+          }
+        }));
       })();
     }
     try {
@@ -2837,13 +2923,8 @@ var LiveMappingClient = class {
       socket.close();
     }
   }
-  async *streamSSE(streamPath, method, params, query, extraHeaders, signal) {
-    let path = streamPath;
-    if (query && Object.keys(query).length > 0) {
-      const search = new URLSearchParams(query);
-      path = streamPath + "?" + search.toString();
-    }
-    const response = await fetch(this.baseClient.getEndpoint().replace(/\/$/, "") + path, {
+  async *streamSSE(streamPath, method, params, query, extraHeaders, signal, onReady) {
+    const response = await fetch(this.baseClient.resolveURL(streamPath, query), {
       method: "POST",
       headers: {
         ...await this.baseClient.getHeaders(),
@@ -2851,22 +2932,30 @@ var LiveMappingClient = class {
         "Content-Type": "application/json",
         ...extraHeaders ?? {}
       },
-      body: JSON.stringify({ id: crypto.randomUUID(), jsonrpc: "2.0", method, params }),
+      body: JSON.stringify({
+        id: crypto.randomUUID(),
+        jsonrpc: "2.0",
+        method,
+        params
+      }),
       signal
     });
     if (!response.ok || !response.body) {
       throw new Error("SSE request failed: " + String(response.status));
     }
+    onReady?.();
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     try {
-      for (; ; ) {
+      while (true) {
         const next = await reader.read();
         if (next.done) {
           return;
         }
-        buffer += decoder.decode(next.value, { stream: true });
+        buffer += decoder.decode(next.value, {
+          stream: true
+        });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) {
@@ -2889,162 +2978,220 @@ var LiveMappingClient = class {
       }
     }
   }
-  async *headerExplicit(room, token, symbol, signal) {
-    const params = { symbol };
+  async *headerExplicit(room, token, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
-    const query = { "X-Map-Token": String(token) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerExplicit", params, void 0, query, signal)) {
+    const query = {
+      "X-Map-Token": String(token)
+    };
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerExplicit", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *headerExplicitSSE(room, token, symbol, signal) {
-    const params = { symbol };
+  async *headerExplicitSSE(room, token, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/header".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    const extraHeaders = { "X-Map-Token": String(token) };
-    for await (const item of this.streamSSE(streamPath, "liveMapping.headerExplicit", params, query, extraHeaders, signal)) {
+    const extraHeaders = {
+      "X-Map-Token": String(token)
+    };
+    for await (const item of this.streamSSE(streamPath, "liveMapping.headerExplicit", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *headerBody(room, token, symbol, signal) {
-    const params = { token, symbol };
+  async *headerBody(room, token, symbol, signal, onReady) {
+    const params = {
+      token,
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerBody", params, void 0, query, signal)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerBody", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *headerBodySSE(room, token, symbol, signal) {
-    const params = { token, symbol };
+  async *headerBodySSE(room, token, symbol, signal, onReady) {
+    const params = {
+      token,
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/header-body".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.headerBody", params, query, extraHeaders, signal)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.headerBody", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *headerImplicit(room, symbol, signal) {
-    const params = { symbol };
+  async *headerImplicit(room, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerImplicit", params, void 0, query, signal)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerImplicit", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *headerImplicitSSE(room, symbol, signal) {
-    const params = { symbol };
+  async *headerImplicitSSE(room, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/header-implicit".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.headerImplicit", params, query, extraHeaders, signal)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.headerImplicit", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *cookieExplicit(room, session, symbol, signal) {
-    const params = { symbol };
+  async *cookieExplicit(room, session, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
-    const query = { "LiveSession": String(session) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieExplicit", params, void 0, query, signal)) {
+    const query = {
+      LiveSession: String(session)
+    };
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieExplicit", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *cookieExplicitSSE(room, session, symbol, signal) {
-    const params = { symbol };
+  async *cookieExplicitSSE(room, session, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/cookie".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    const extraHeaders = { "Cookie": ["LiveSession=" + encodeURIComponent(String(session))].join("; ") };
-    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieExplicit", params, query, extraHeaders, signal)) {
+    const extraHeaders = {
+      Cookie: ["LiveSession=" + encodeURIComponent(String(session))].join("; ")
+    };
+    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieExplicit", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *cookieBody(room, ref, symbol, signal) {
-    const params = { ref, symbol };
+  async *cookieBody(room, ref, symbol, signal, onReady) {
+    const params = {
+      ref,
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieBody", params, void 0, query, signal)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieBody", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *cookieBodySSE(room, ref, symbol, signal) {
-    const params = { ref, symbol };
+  async *cookieBodySSE(room, ref, symbol, signal, onReady) {
+    const params = {
+      ref,
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/cookie-body".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieBody", params, query, extraHeaders, signal)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieBody", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *cookieImplicit(room, symbol, signal) {
-    const params = { symbol };
+  async *cookieImplicit(room, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieImplicit", params, void 0, query, signal)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieImplicit", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *cookieImplicitSSE(room, symbol, signal) {
-    const params = { symbol };
+  async *cookieImplicitSSE(room, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/cookie-implicit".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieImplicit", params, query, extraHeaders, signal)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieImplicit", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *queryExplicit(room, filter, symbol, signal) {
-    const params = { symbol };
+  async *queryExplicit(room, filter, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
-    const query = { "filter": String(filter) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryExplicit", params, void 0, query, signal)) {
+    const query = {
+      filter: String(filter)
+    };
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryExplicit", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *queryExplicitSSE(room, filter, symbol, signal) {
-    const params = { symbol };
+  async *queryExplicitSSE(room, filter, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/query".split(":room").join(encodeURIComponent(String(room)));
-    const query = { "filter": String(filter) };
+    const query = {
+      filter: String(filter)
+    };
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.queryExplicit", params, query, extraHeaders, signal)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.queryExplicit", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *queryBody(room, filter, symbol, signal) {
-    const params = { filter, symbol };
+  async *queryBody(room, filter, symbol, signal, onReady) {
+    const params = {
+      filter,
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
-    const query = { "filter": String(filter) };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryBody", params, void 0, query, signal)) {
+    const query = {
+      filter: String(filter)
+    };
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryBody", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *queryBodySSE(room, filter, symbol, signal) {
-    const params = { filter, symbol };
+  async *queryBodySSE(room, filter, symbol, signal, onReady) {
+    const params = {
+      filter,
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/query-body".split(":room").join(encodeURIComponent(String(room)));
-    const query = { "filter": String(filter) };
+    const query = {
+      filter: String(filter)
+    };
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.queryBody", params, query, extraHeaders, signal)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.queryBody", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
-  async *queryImplicit(room, symbol, signal) {
-    const params = { symbol };
+  async *queryImplicit(room, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryImplicit", params, void 0, query, signal)) {
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.queryImplicit", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
-  async *queryImplicitSSE(room, symbol, signal) {
-    const params = { symbol };
+  async *queryImplicitSSE(room, symbol, signal, onReady) {
+    const params = {
+      symbol
+    };
     const streamPath = "/api/v1/sse/live-mapping/:room/query-implicit".split(":room").join(encodeURIComponent(String(room)));
     const query = void 0;
     const extraHeaders = void 0;
-    for await (const item of this.streamSSE(streamPath, "liveMapping.queryImplicit", params, query, extraHeaders, signal)) {
+    for await (const item of this.streamSSE(streamPath, "liveMapping.queryImplicit", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
 };
 
-// ../web/matrix-http.ts
+// ../web/form.ts
 function parseFormValue(val, kind) {
   if (val == null) {
     return void 0;
@@ -3068,6 +3215,34 @@ function parseFormValue(val, kind) {
   }
   return val;
 }
+function parseCSVFormValue(val, kind) {
+  if (val == null) {
+    return void 0;
+  }
+  const out = [];
+  for (const part of val.split(",")) {
+    const elemStr = part.trim();
+    if (elemStr === "") {
+      continue;
+    }
+    const elem = parseFormValue(elemStr, kind);
+    if (kind === "number") {
+      out.push(typeof elem === "number" ? elem : 0);
+      continue;
+    }
+    if (kind === "boolean") {
+      out.push(elem === true);
+      continue;
+    }
+    if (elem !== void 0) {
+      out.push(elem);
+    }
+  }
+  ;
+  return out;
+}
+
+// ../web/matrix-http.ts
 var MatrixHTTPClient = class {
   constructor(_baseClient) {
     this.baseClient = _baseClient;
@@ -3077,14 +3252,15 @@ var MatrixHTTPClient = class {
     const _params_ = {
       token
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/header-required";
+    let _path_ = "/api/v1/annotations/header-required";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     _headers_.set("X-Auth-Token", _params_.token);
     const _response_ = await fetch(_url_, {
       method: "GET",
@@ -3103,14 +3279,15 @@ var MatrixHTTPClient = class {
     const _params_ = {
       session
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/cookie-required";
+    let _path_ = "/api/v1/annotations/cookie-required";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _cookieParts_ = [];
     _cookieParts_.push("SessionId=" + encodeURIComponent(_params_.session));
     _headers_.set("Cookie", _cookieParts_.join("; "));
@@ -3131,8 +3308,8 @@ var MatrixHTTPClient = class {
     const _params_ = {
       filter
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/query-optional";
+    let _path_ = "/api/v1/annotations/query-optional";
+    let _url_ = this.baseClient.resolveURL(_path_);
     if (_params_.filter !== void 0) {
       _url_ = _url_ + "?filter=" + encodeURIComponent(_params_.filter);
     }
@@ -3142,6 +3319,7 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3159,8 +3337,8 @@ var MatrixHTTPClient = class {
     const _params_ = {
       q
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/query-required";
+    let _path_ = "/api/v1/annotations/query-required";
+    let _url_ = this.baseClient.resolveURL(_path_);
     _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
@@ -3168,6 +3346,7 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3186,14 +3365,14 @@ var MatrixHTTPClient = class {
       name,
       optionalNote
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/form";
+    let _path_ = "/api/v1/annotations/form";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyParams_ = new URLSearchParams();
     if (_params_.name !== void 0) {
-      _bodyParams_.append("displayName", String(_params_.name));
+      _bodyParams_.append("displayName", _params_.name);
     }
     if (_params_.optionalNote !== void 0) {
-      _bodyParams_.append("note", String(_params_.optionalNote));
+      _bodyParams_.append("note", _params_.optionalNote);
     }
     const _body_ = _bodyParams_.toString();
     const _clientHeaders_ = await this.baseClient.getHeaders();
@@ -3203,6 +3382,7 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3216,13 +3396,54 @@ var MatrixHTTPClient = class {
     let _responseData_ = await _response_.json();
     return _responseData_.displayName;
   }
+  // FormRoundTrip — form request и form response.
+  async formRoundTrip(name, note) {
+    const _params_ = {
+      name,
+      note
+    };
+    let _path_ = "/api/v1/annotations/form-roundtrip";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _bodyParams_ = new URLSearchParams();
+    if (_params_.name !== void 0) {
+      _bodyParams_.append("displayName", _params_.name);
+    }
+    if (_params_.note !== void 0) {
+      _bodyParams_.append("note", _params_.note);
+    }
+    const _body_ = _bodyParams_.toString();
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Content-Type", "application/x-www-form-urlencoded");
+    _headers_.set("Accept", "application/x-www-form-urlencoded");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "POST",
+      headers: _headers_,
+      body: _body_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    const _text_ = await _response_.text();
+    const _formParams_ = new URLSearchParams(_text_);
+    let _responseData_ = {
+      displayName: parseFormValue(_formParams_.get("displayName"), "string")
+    };
+    return _responseData_.displayName;
+  }
   // PostAnnotated — JSON body с аннотированным DTO.
   async postAnnotated(body) {
     const _params_ = {
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/dto";
+    let _path_ = "/api/v1/annotations/dto";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       body: _params_.body
     };
@@ -3234,6 +3455,7 @@ var MatrixHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3249,14 +3471,15 @@ var MatrixHTTPClient = class {
   }
   // InlineStructResult — json:inline для результата-структуры.
   async inlineStructResult() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/inline-struct";
+    let _path_ = "/api/v1/annotations/inline-struct";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3271,14 +3494,15 @@ var MatrixHTTPClient = class {
   }
   // DeprecatedOp — устаревшая операция.
   async deprecatedOp() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/deprecated";
+    let _path_ = "/api/v1/annotations/deprecated";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3295,14 +3519,15 @@ var MatrixHTTPClient = class {
     const _params_ = {
       token
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/arg-desc";
+    let _path_ = "/api/v1/annotations/arg-desc";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     _headers_.set("X-Token", _params_.token);
     const _response_ = await fetch(_url_, {
       method: "GET",
@@ -3318,14 +3543,15 @@ var MatrixHTTPClient = class {
   }
   // MethodSwaggerTags — переопределение swaggerTags на уровне метода.
   async methodSwaggerTags() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/method-tags";
+    let _path_ = "/api/v1/annotations/method-tags";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3340,14 +3566,15 @@ var MatrixHTTPClient = class {
   }
   // InlineStatus — enableInlineSingle для HTTP-ответа.
   async inlineStatus() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/inline-status";
+    let _path_ = "/api/v1/annotations/inline-status";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3362,14 +3589,15 @@ var MatrixHTTPClient = class {
   }
   // ResultHeader — результат метода маппится в response header.
   async resultHeader() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/annotations/result-header";
+    let _path_ = "/api/v1/annotations/result-header";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3386,6 +3614,60 @@ var MatrixHTTPClient = class {
     _responseData_ = mergedResult;
     return _responseData_.correlationId;
   }
+  // ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).
+  async resultIDsHeader() {
+    let _path_ = "/api/v1/annotations/result-ids-header";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    const mergedResult = {};
+    mergedResult.ids = _responseData_?.ids;
+    mergedResult.ids = parseCSVFormValue(_response_.headers.get("X-Item-Ids"), "number");
+    _responseData_ = mergedResult;
+    return _responseData_.ids;
+  }
+  // ParseHeader — header со строгим token.Parse.
+  async parseHeader(code) {
+    const _params_ = {
+      code
+    };
+    let _path_ = "/api/v1/annotations/parse-header";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    _headers_.set("X-Parse-Code", _params_.code);
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.value;
+  }
 };
 
 // ../web/modes-http.ts
@@ -3399,8 +3681,8 @@ var ModesHTTPClient = class {
       token,
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/modes/body-header";
+    let _path_ = "/api/v1/modes/body-header";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       token: _params_.token,
       body: _params_.body
@@ -3413,6 +3695,7 @@ var ModesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3426,16 +3709,44 @@ var ModesHTTPClient = class {
     let _responseData_ = await _response_.json();
     return _responseData_.ok;
   }
-  // ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
-  async implicitHeader() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/modes/implicit-header";
+  // ExplicitHeader — header в режиме explicit.
+  async explicitHeader(token) {
+    const _params_ = {
+      token
+    };
+    let _path_ = "/api/v1/modes/explicit-header";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
+    _headers_.set("X-Token", _params_.token);
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.ok;
+  }
+  // ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
+  async implicitHeader() {
+    let _path_ = "/api/v1/modes/implicit-header";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3453,17 +3764,41 @@ var ModesHTTPClient = class {
     const _params_ = {
       session
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/modes/explicit-cookie";
+    let _path_ = "/api/v1/modes/explicit-cookie";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _cookieParts_ = [];
     _cookieParts_.push("SessionRef=" + encodeURIComponent(_params_.session));
     _headers_.set("Cookie", _cookieParts_.join("; "));
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.ok;
+  }
+  // ImplicitCookie — cookie в режиме implicit.
+  async implicitCookie() {
+    let _path_ = "/api/v1/modes/implicit-cookie";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3482,8 +3817,8 @@ var ModesHTTPClient = class {
       ref,
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/modes/body-cookie";
+    let _path_ = "/api/v1/modes/body-cookie";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       ref: _params_.ref,
       body: _params_.body
@@ -3496,6 +3831,91 @@ var ModesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "POST",
+      headers: _headers_,
+      body: _body_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.ok;
+  }
+  // ExplicitArgs — query в режиме explicit.
+  async explicitArgs(q) {
+    const _params_ = {
+      q
+    };
+    let _path_ = "/api/v1/modes/explicit-query";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.value;
+  }
+  // ImplicitArgs — query в режиме implicit.
+  async implicitArgs() {
+    let _path_ = "/api/v1/modes/implicit-query";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.value;
+  }
+  // BodyArgs — query/arg в режиме body (overlay).
+  async bodyArgs(q, body) {
+    const _params_ = {
+      q,
+      body
+    };
+    let _path_ = "/api/v1/modes/body-query";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
+    const _bodyObj_ = {
+      body: _params_.body
+    };
+    const _body_ = JSON.stringify(_bodyObj_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Content-Type", "application/json");
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3518,14 +3938,15 @@ var OverridesHTTPClient = class {
   }
   // CustomPing — полностью свой обработчик маршрута.
   async customPing() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/overrides/ping";
+    let _path_ = "/api/v1/overrides/ping";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3543,8 +3964,8 @@ var OverridesHTTPClient = class {
     const _params_ = {
       text
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/overrides/echo";
+    let _path_ = "/api/v1/overrides/echo";
+    let _url_ = this.baseClient.resolveURL(_path_);
     _url_ = _url_ + "?text=" + encodeURIComponent(_params_.text);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
@@ -3552,6 +3973,7 @@ var OverridesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3577,15 +3999,16 @@ var RESTHTTPClient = class {
     const _params_ = {
       id
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/item/:id";
-    _url_ = _url_.replace(":id", encodeURIComponent(_params_.id));
+    let _path_ = "/api/v1/item/:id";
+    _path_ = _path_.replace(":id", encodeURIComponent(_params_.id));
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3603,8 +4026,8 @@ var RESTHTTPClient = class {
     const _params_ = {
       q
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/REST/getByQuery";
+    let _path_ = "/api/v1/REST/getByQuery";
+    let _url_ = this.baseClient.resolveURL(_path_);
     _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
@@ -3612,6 +4035,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3629,8 +4053,8 @@ var RESTHTTPClient = class {
     const _params_ = {
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/item";
+    let _path_ = "/api/v1/item";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       body: _params_.body
     };
@@ -3642,6 +4066,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3661,9 +4086,9 @@ var RESTHTTPClient = class {
       id,
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/item/:id";
-    _url_ = _url_.replace(":id", encodeURIComponent(_params_.id));
+    let _path_ = "/api/v1/item/:id";
+    _path_ = _path_.replace(":id", encodeURIComponent(_params_.id));
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       body: _params_.body
     };
@@ -3675,6 +4100,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "PUT",
       headers: _headers_,
@@ -3694,8 +4120,8 @@ var RESTHTTPClient = class {
       id,
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/REST/patch";
+    let _path_ = "/api/v1/REST/patch";
+    let _url_ = this.baseClient.resolveURL(_path_);
     _url_ = _url_ + "?id=" + encodeURIComponent(_params_.id);
     const _bodyObj_ = {
       body: _params_.body
@@ -3708,6 +4134,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "PATCH",
       headers: _headers_,
@@ -3726,15 +4153,16 @@ var RESTHTTPClient = class {
     const _params_ = {
       id
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/item/:id";
-    _url_ = _url_.replace(":id", encodeURIComponent(_params_.id));
+    let _path_ = "/api/v1/item/:id";
+    _path_ = _path_.replace(":id", encodeURIComponent(_params_.id));
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "DELETE",
       headers: _headers_
@@ -3751,14 +4179,15 @@ var RESTHTTPClient = class {
     const _params_ = {
       xCustom
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/with-header";
+    let _path_ = "/api/v1/with-header";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     _headers_.set("X-Custom", _params_.xCustom);
     const _response_ = await fetch(_url_, {
       method: "GET",
@@ -3777,14 +4206,15 @@ var RESTHTTPClient = class {
     const _params_ = {
       session
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/with-cookie";
+    let _path_ = "/api/v1/with-cookie";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _cookieParts_ = [];
     _cookieParts_.push("SessionId=" + encodeURIComponent(_params_.session));
     _headers_.set("Cookie", _cookieParts_.join("; "));
@@ -3805,8 +4235,8 @@ var RESTHTTPClient = class {
     const _params_ = {
       file
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/stream/upload";
+    let _path_ = "/api/v1/stream/upload";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _body_ = _params_.file;
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
@@ -3815,6 +4245,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3830,14 +4261,15 @@ var RESTHTTPClient = class {
   }
   // Download — один io.ReadCloser: тело ответа одним потоком (не multipart).
   async download() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/stream/download";
+    let _path_ = "/api/v1/stream/download";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/octet-stream");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3855,8 +4287,8 @@ var RESTHTTPClient = class {
     const _params_ = {
       input
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/stream/pipe";
+    let _path_ = "/api/v1/stream/pipe";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _body_ = _params_.input;
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
@@ -3865,6 +4297,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -3883,8 +4316,8 @@ var RESTHTTPClient = class {
     const _params_ = {
       file
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/upload";
+    let _path_ = "/api/v1/upload";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _body_ = new FormData();
     _body_.append("file", _params_.file);
     const _clientHeaders_ = await this.baseClient.getHeaders();
@@ -3893,6 +4326,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _multipartReq_ = new Request(_url_, {
       method: "POST",
       body: _body_
@@ -3918,8 +4352,8 @@ var RESTHTTPClient = class {
       partA,
       partB
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/upload-multi";
+    let _path_ = "/api/v1/upload-multi";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _body_ = new FormData();
     _body_.append("partA", _params_.partA);
     _body_.append("partB", _params_.partB);
@@ -3929,6 +4363,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _multipartReq_ = new Request(_url_, {
       method: "POST",
       body: _body_
@@ -3950,14 +4385,15 @@ var RESTHTTPClient = class {
   }
   // DownloadMultipart — несколько io.ReadCloser → multipart ответ.
   async downloadMultipart() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/download-multi";
+    let _path_ = "/api/v1/download-multi";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "multipart/form-data");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -3978,8 +4414,8 @@ var RESTHTTPClient = class {
     const _params_ = {
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/created";
+    let _path_ = "/api/v1/created";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       body: _params_.body
     };
@@ -3991,6 +4427,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -4008,14 +4445,15 @@ var RESTHTTPClient = class {
   // @throws {Error} - Possible errors:
   //   - errsNotFound
   async returnsError() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/error";
+    let _path_ = "/api/v1/error";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "GET",
       headers: _headers_
@@ -4029,14 +4467,15 @@ var RESTHTTPClient = class {
   }
   // OptionsProbe — OPTIONS для проверки http-method.
   async optionsProbe() {
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/item/options";
+    let _path_ = "/api/v1/item/options";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "OPTIONS",
       headers: _headers_
@@ -4053,8 +4492,8 @@ var RESTHTTPClient = class {
     const _params_ = {
       payload
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/xml/echo";
+    let _path_ = "/api/v1/xml/echo";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       payload: _params_.payload
     };
@@ -4068,6 +4507,7 @@ var RESTHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -4560,8 +5000,8 @@ var ShapesHTTPClient = class {
     const _params_ = {
       body
     };
-    const _baseURL_ = this.baseClient.getEndpoint();
-    let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/shapes/entity";
+    let _path_ = "/api/v1/shapes/entity";
+    let _url_ = this.baseClient.resolveURL(_path_);
     const _bodyObj_ = {
       body: _params_.body
     };
@@ -4573,6 +5013,7 @@ var ShapesHTTPClient = class {
     for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
       _headers_.set(_key_, _value_);
     }
+    ;
     const _response_ = await fetch(_url_, {
       method: "POST",
       headers: _headers_,
@@ -4609,6 +5050,18 @@ var Client = class {
   }
   getEndpoint() {
     return this.endpoint;
+  }
+  // Resolves an absolute server path against the endpoint origin (pathname replace, no prefix doubling)
+  resolveURL(path, query) {
+    const url = new URL(this.endpoint);
+    url.pathname = path.startsWith("/") ? path : "/" + path;
+    url.search = "";
+    if (query) {
+      for (const [key, value] of Object.entries(query)) {
+        url.searchParams.set(key, value);
+      }
+    }
+    return url.toString();
   }
   // Decodes JSON-RPC error object from response
   decodeRPCError(errData) {
@@ -5434,6 +5887,51 @@ var matrixCases = [
       expect(typeof id === "string" && id.length > 0, `unexpected ${id}`);
       return id;
     }
+  },
+  {
+    id: "matrix.formRoundTrip",
+    contractId: "Matrix",
+    title: "Form-urlencoded request and response",
+    method: "POST",
+    path: "/api/v1/annotations/form-roundtrip",
+    detail: "\u0418 request, \u0438 response \u2014 application/x-www-form-urlencoded. client-ts \u043A\u043E\u0434\u0438\u0440\u0443\u0435\u0442 URLSearchParams \u0438 \u043F\u0430\u0440\u0441\u0438\u0442 \u043E\u0442\u0432\u0435\u0442 \u0447\u0435\u0440\u0435\u0437 parseFormValue.",
+    contract: "// @tg requestContentType=application/x-www-form-urlencoded\n// @tg responseContentType=application/x-www-form-urlencoded\nFormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error)",
+    clientCall: 'await client.matrixHTTP().formRoundTrip("Ada", "note")',
+    run: async ({ endpoint: endpoint2 }) => {
+      const value = await makeClient(endpoint2).matrixHTTP().formRoundTrip("Ada", "note");
+      expect(value.includes("Ada"), `unexpected ${value}`);
+      return value;
+    }
+  },
+  {
+    id: "matrix.resultIDsHeader",
+    contractId: "Matrix",
+    title: "CSV ids in response header",
+    method: "GET",
+    path: "/api/v1/annotations/result-ids-header",
+    detail: '\u0421\u043F\u0438\u0441\u043E\u043A id \u043E\u0442\u0434\u0430\u0451\u0442\u0441\u044F \u0432 X-Item-Ids \u043A\u0430\u043A CSV. client-ts \u0432\u044B\u0437\u044B\u0432\u0430\u0435\u0442 parseCSVFormValue(..., "number") \u0438 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442 number[].',
+    contract: "// @tg http-headers=ids|X-Item-Ids\nResultIDsHeader(ctx context.Context) (ids []int64, err error)",
+    clientCall: "await client.matrixHTTP().resultIDsHeader()",
+    run: async ({ endpoint: endpoint2 }) => {
+      const ids = await makeClient(endpoint2).matrixHTTP().resultIDsHeader();
+      expect(Array.isArray(ids) && ids?.length === 3 && ids[0] === 4 && ids[2] === 18, `ids=${JSON.stringify(ids)}`);
+      return ids;
+    }
+  },
+  {
+    id: "matrix.parseHeader",
+    contractId: "Matrix",
+    title: "Strict Parse typed header",
+    method: "GET",
+    path: "/api/v1/annotations/parse-header",
+    detail: "\u0414\u043E\u043C\u0435\u043D\u043D\u044B\u0439 token.Code \u0441 Parse(string): \u043D\u0435\u0432\u0430\u043B\u0438\u0434\u043D\u043E\u0435/\u043F\u0443\u0441\u0442\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u043D\u0430 server \u0434\u0430\u0451\u0442 \u043E\u0448\u0438\u0431\u043A\u0443, \u0430 \u043D\u0435 zero-value. \u0412 TS \u0442\u0438\u043F \u2014 branded string alias.",
+    contract: "// @tg http-headers=code|X-Parse-Code|explicit\nParseHeader(ctx context.Context, code token.Code) (value string, err error)",
+    clientCall: 'await client.matrixHTTP().parseHeader("c-1")',
+    run: async ({ endpoint: endpoint2 }) => {
+      const value = await makeClient(endpoint2).matrixHTTP().parseHeader("c-1");
+      expect(value === "c-1", `unexpected ${value}`);
+      return value;
+    }
   }
 ];
 
@@ -5497,6 +5995,83 @@ var modeCases = [
     clientCall: 'await client.modesHTTP().bodyCookie("ref-1", item)',
     run: async ({ endpoint: endpoint2 }) => {
       const ok = await makeClient(endpoint2).modesHTTP().bodyCookie("ref-1", sampleItem());
+      expect(ok === true, `expected true, got ${ok}`);
+      return ok;
+    }
+  },
+  {
+    id: "modes.explicitHeader",
+    contractId: "Modes",
+    title: "header mode=explicit",
+    method: "GET",
+    path: "/api/v1/modes/explicit-header",
+    detail: "\u0422\u043E\u043A\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 X-Token, \u0431\u0435\u0437 JSON body. explicit \u0443\u0431\u0438\u0440\u0430\u0435\u0442 \u043F\u043E\u043B\u0435 \u0438\u0437 exchange body \u0438 \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442 \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 \u0432 \u0441\u0438\u0433\u043D\u0430\u0442\u0443\u0440\u0443 client-ts.",
+    contract: "// @tg http-method=GET\n// @tg http-path=/modes/explicit-header\n// @tg http-headers=token|X-Token|explicit\nExplicitHeader(ctx context.Context, token string) (ok bool, err error)",
+    clientCall: 'await client.modesHTTP().explicitHeader("tok")',
+    run: async ({ endpoint: endpoint2 }) => {
+      const ok = await makeClient(endpoint2).modesHTTP().explicitHeader("tok");
+      expect(ok === true, `expected true, got ${ok}`);
+      return ok;
+    }
+  },
+  {
+    id: "modes.implicitCookie",
+    contractId: "Modes",
+    title: "cookie mode=implicit",
+    method: "GET",
+    path: "/api/v1/modes/implicit-cookie",
+    detail: "\u0421\u0435\u0441\u0441\u0438\u044F \u0443\u0436\u0435 \u0432 cookie jar \u2014 \u043D\u0435 \u0442\u0430\u0449\u0438\u0442\u044C \u0435\u0451 \u0432 \u043A\u0430\u0436\u0434\u044B\u0439 \u0432\u044B\u0437\u043E\u0432. implicit \u0441\u043A\u0440\u044B\u0432\u0430\u0435\u0442 session \u0438\u0437 \u0441\u0438\u0433\u043D\u0430\u0442\u0443\u0440\u044B client-ts.",
+    contract: "// @tg http-method=GET\n// @tg http-path=/modes/implicit-cookie\n// @tg http-cookies=session|SessionRef|implicit\nImplicitCookie(ctx context.Context, session string) (ok bool, err error)",
+    clientCall: "document.cookie=SessionRef=...; client.modesHTTP().implicitCookie()",
+    run: async ({ endpoint: endpoint2 }) => {
+      return withCookie("SessionRef", "s-imp", async () => {
+        const ok = await makeClient(endpoint2).modesHTTP().implicitCookie();
+        expect(ok === true, `expected true, got ${ok}`);
+        return ok;
+      });
+    }
+  },
+  {
+    id: "modes.explicitArgs",
+    contractId: "Modes",
+    title: "query mode=explicit",
+    method: "GET",
+    path: "/api/v1/modes/explicit-query",
+    detail: "Query-\u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440 q \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 URL, \u043D\u0435 \u0438\u0437 JSON. http-args|explicit \u2014 \u043F\u043E\u043B\u043D\u044B\u0439 \u0430\u043D\u0430\u043B\u043E\u0433 header/cookie modes \u0434\u043B\u044F query.",
+    contract: "// @tg http-method=GET\n// @tg http-path=/modes/explicit-query\n// @tg http-args=q|q|explicit\nExplicitArgs(ctx context.Context, q string) (value string, err error)",
+    clientCall: 'await client.modesHTTP().explicitArgs("q1")',
+    run: async ({ endpoint: endpoint2 }) => {
+      const value = await makeClient(endpoint2).modesHTTP().explicitArgs("q1");
+      expect(value === "q1", `unexpected ${value}`);
+      return value;
+    }
+  },
+  {
+    id: "modes.implicitArgs",
+    contractId: "Modes",
+    title: "query mode=implicit",
+    method: "GET",
+    path: "/api/v1/modes/implicit-query",
+    detail: "filter \u0441\u043A\u0440\u044B\u0442 \u0438\u0437 client exchange; \u0431\u0435\u0437 \u0438\u043D\u0444\u0440\u0430\u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u043D\u043E\u0433\u043E query server \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 \u043F\u0443\u0441\u0442\u043E\u0435 \u0438 \u043E\u0442\u0434\u0430\u0451\u0442 default-filter.",
+    contract: "// @tg http-method=GET\n// @tg http-path=/modes/implicit-query\n// @tg http-args=filter|filter|implicit\nImplicitArgs(ctx context.Context, filter string) (value string, err error)",
+    clientCall: "await client.modesHTTP().implicitArgs()",
+    run: async ({ endpoint: endpoint2 }) => {
+      const value = await makeClient(endpoint2).modesHTTP().implicitArgs();
+      expect(value === "default-filter", `unexpected ${value}`);
+      return value;
+    }
+  },
+  {
+    id: "modes.bodyArgs",
+    contractId: "Modes",
+    title: "query mode=body",
+    method: "POST",
+    path: "/api/v1/modes/body-query",
+    detail: "q \u043C\u043E\u0436\u0435\u0442 \u0438\u0434\u0442\u0438 \u0432 query \u0441 overlay; body mode \u2014 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435 \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E \u0434\u043B\u044F http-args.",
+    contract: "// @tg http-method=POST\n// @tg http-path=/modes/body-query\n// @tg http-args=q|q\nBodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error)",
+    clientCall: 'await client.modesHTTP().bodyArgs("q", item)',
+    run: async ({ endpoint: endpoint2 }) => {
+      const ok = await makeClient(endpoint2).modesHTTP().bodyArgs("q", sampleItem());
       expect(ok === true, `expected true, got ${ok}`);
       return ok;
     }
@@ -6420,6 +6995,37 @@ var rpcCases = [
       const greeting = await makeClient(endpoint2).rpc().secretGreeting("s3cret", "Ada");
       expect(greeting === "hello Ada", `unexpected ${greeting}`);
       return greeting;
+    }
+  },
+  {
+    id: "rpc.batch",
+    contractId: "RPC",
+    title: "JSON-RPC batch",
+    method: "RPC",
+    path: "POST /api/v1/rpc (batch)",
+    detail: "\u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E JSON-RPC \u0432\u044B\u0437\u043E\u0432\u043E\u0432 \u0432 \u043E\u0434\u043D\u043E\u043C HTTP POST. client.batch \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u0435\u0442 reqEcho/reqAdd; typed callbacks \u043F\u043E\u043B\u0443\u0447\u0430\u044E\u0442 decoded result.",
+    contract: "client.batch([rpc.reqEcho(...), rpc.reqAdd(...)])",
+    clientCall: "await client.batch([client.rpc().reqEcho(...), client.rpc().reqAdd(...)])",
+    run: async ({ endpoint: endpoint2 }) => {
+      const client = makeClient(endpoint2);
+      let echo = "";
+      let sum = 0;
+      await client.batch([
+        client.rpc().reqEcho((out, err) => {
+          if (err) {
+            throw err;
+          }
+          echo = out ?? "";
+        }, "batch-ping"),
+        client.rpc().reqAdd((out, err) => {
+          if (err) {
+            throw err;
+          }
+          sum = out ?? 0;
+        }, 2, 3)
+      ]);
+      expect(echo === "batch-ping" && sum === 5, `echo=${echo} sum=${sum}`);
+      return { echo, sum };
     }
   }
 ];

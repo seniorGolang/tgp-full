@@ -12,7 +12,7 @@ type withErrorCode interface {
 	Code() int
 }
 
-type errorJsonRPC struct {
+type errorJSONRPC struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Data    any    `json:"data,omitempty"`
@@ -28,7 +28,7 @@ type ResponseError struct {
 
 type HTTPErrorDecoder func(statusCode int, contentType string, body []byte) (err error)
 
-func (err errorJsonRPC) Error() string {
+func (err errorJSONRPC) Error() string {
 	return err.Message
 }
 
@@ -44,7 +44,7 @@ func (e *ResponseError) Code() (code int) {
 }
 
 func defaultErrorDecoder(errData json.RawMessage) (err error) {
-	var jsonrpcError errorJsonRPC
+	var jsonrpcError errorJSONRPC
 	if err = json.Unmarshal(errData, &jsonrpcError); err != nil {
 		return
 	}

@@ -6,6 +6,7 @@ import (
 
 	"demo/contracts"
 	"demo/contracts/dto"
+	"demo/pkg/token"
 )
 
 type serverMatrix struct {
@@ -15,6 +16,7 @@ type serverMatrix struct {
 	queryOptional      MatrixQueryOptional
 	queryRequired      MatrixQueryRequired
 	formBody           MatrixFormBody
+	formRoundTrip      MatrixFormRoundTrip
 	postAnnotated      MatrixPostAnnotated
 	inlineStructResult MatrixInlineStructResult
 	deprecatedOp       MatrixDeprecatedOp
@@ -22,6 +24,8 @@ type serverMatrix struct {
 	methodSwaggerTags  MatrixMethodSwaggerTags
 	inlineStatus       MatrixInlineStatus
 	resultHeader       MatrixResultHeader
+	resultIDsHeader    MatrixResultIDsHeader
+	parseHeader        MatrixParseHeader
 }
 
 type MiddlewareSetMatrix interface {
@@ -31,6 +35,7 @@ type MiddlewareSetMatrix interface {
 	WrapQueryOptional(m MiddlewareMatrixQueryOptional)
 	WrapQueryRequired(m MiddlewareMatrixQueryRequired)
 	WrapFormBody(m MiddlewareMatrixFormBody)
+	WrapFormRoundTrip(m MiddlewareMatrixFormRoundTrip)
 	WrapPostAnnotated(m MiddlewareMatrixPostAnnotated)
 	WrapInlineStructResult(m MiddlewareMatrixInlineStructResult)
 	WrapDeprecatedOp(m MiddlewareMatrixDeprecatedOp)
@@ -38,7 +43,10 @@ type MiddlewareSetMatrix interface {
 	WrapMethodSwaggerTags(m MiddlewareMatrixMethodSwaggerTags)
 	WrapInlineStatus(m MiddlewareMatrixInlineStatus)
 	WrapResultHeader(m MiddlewareMatrixResultHeader)
+	WrapResultIDsHeader(m MiddlewareMatrixResultIDsHeader)
+	WrapParseHeader(m MiddlewareMatrixParseHeader)
 
+	WithTrace()
 	WithMetrics(metrics *Metrics)
 	WithLog()
 }
@@ -49,14 +57,17 @@ func newServerMatrix(svc contracts.Matrix) *serverMatrix {
 		cookieRequired:     svc.CookieRequired,
 		deprecatedOp:       svc.DeprecatedOp,
 		formBody:           svc.FormBody,
+		formRoundTrip:      svc.FormRoundTrip,
 		headerRequired:     svc.HeaderRequired,
 		inlineStatus:       svc.InlineStatus,
 		inlineStructResult: svc.InlineStructResult,
 		methodSwaggerTags:  svc.MethodSwaggerTags,
+		parseHeader:        svc.ParseHeader,
 		postAnnotated:      svc.PostAnnotated,
 		queryOptional:      svc.QueryOptional,
 		queryRequired:      svc.QueryRequired,
 		resultHeader:       svc.ResultHeader,
+		resultIDsHeader:    svc.ResultIDsHeader,
 		svc:                svc,
 	}
 }
@@ -68,6 +79,7 @@ func (srv *serverMatrix) Wrap(m MiddlewareMatrix) {
 	srv.queryOptional = srv.svc.QueryOptional
 	srv.queryRequired = srv.svc.QueryRequired
 	srv.formBody = srv.svc.FormBody
+	srv.formRoundTrip = srv.svc.FormRoundTrip
 	srv.postAnnotated = srv.svc.PostAnnotated
 	srv.inlineStructResult = srv.svc.InlineStructResult
 	srv.deprecatedOp = srv.svc.DeprecatedOp
@@ -75,6 +87,8 @@ func (srv *serverMatrix) Wrap(m MiddlewareMatrix) {
 	srv.methodSwaggerTags = srv.svc.MethodSwaggerTags
 	srv.inlineStatus = srv.svc.InlineStatus
 	srv.resultHeader = srv.svc.ResultHeader
+	srv.resultIDsHeader = srv.svc.ResultIDsHeader
+	srv.parseHeader = srv.svc.ParseHeader
 }
 
 func (srv *serverMatrix) HeaderRequired(ctx context.Context, token string) (ok bool, err error) {
@@ -95,6 +109,10 @@ func (srv *serverMatrix) QueryRequired(ctx context.Context, q string) (value str
 
 func (srv *serverMatrix) FormBody(ctx context.Context, name string, optionalNote *string) (displayName string, err error) {
 	return srv.formBody(ctx, name, optionalNote)
+}
+
+func (srv *serverMatrix) FormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error) {
+	return srv.formRoundTrip(ctx, name, note)
 }
 
 func (srv *serverMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) (result dto.Annotated, err error) {
@@ -125,6 +143,14 @@ func (srv *serverMatrix) ResultHeader(ctx context.Context) (correlationId string
 	return srv.resultHeader(ctx)
 }
 
+func (srv *serverMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err error) {
+	return srv.resultIDsHeader(ctx)
+}
+
+func (srv *serverMatrix) ParseHeader(ctx context.Context, code token.Code) (value string, err error) {
+	return srv.parseHeader(ctx, code)
+}
+
 func (srv *serverMatrix) WrapHeaderRequired(m MiddlewareMatrixHeaderRequired) {
 	srv.headerRequired = m(srv.headerRequired)
 }
@@ -143,6 +169,10 @@ func (srv *serverMatrix) WrapQueryRequired(m MiddlewareMatrixQueryRequired) {
 
 func (srv *serverMatrix) WrapFormBody(m MiddlewareMatrixFormBody) {
 	srv.formBody = m(srv.formBody)
+}
+
+func (srv *serverMatrix) WrapFormRoundTrip(m MiddlewareMatrixFormRoundTrip) {
+	srv.formRoundTrip = m(srv.formRoundTrip)
 }
 
 func (srv *serverMatrix) WrapPostAnnotated(m MiddlewareMatrixPostAnnotated) {
@@ -171,6 +201,18 @@ func (srv *serverMatrix) WrapInlineStatus(m MiddlewareMatrixInlineStatus) {
 
 func (srv *serverMatrix) WrapResultHeader(m MiddlewareMatrixResultHeader) {
 	srv.resultHeader = m(srv.resultHeader)
+}
+
+func (srv *serverMatrix) WrapResultIDsHeader(m MiddlewareMatrixResultIDsHeader) {
+	srv.resultIDsHeader = m(srv.resultIDsHeader)
+}
+
+func (srv *serverMatrix) WrapParseHeader(m MiddlewareMatrixParseHeader) {
+	srv.parseHeader = m(srv.parseHeader)
+}
+
+func (srv *serverMatrix) WithTrace() {
+	srv.Wrap(traceMiddlewareMatrix)
 }
 
 func (srv *serverMatrix) WithMetrics(metrics *Metrics) {

@@ -4,6 +4,7 @@ package transport
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	"demo/internal/transport/srvctx"
@@ -32,8 +33,16 @@ func (http *httpEnums) serveEchoPayload(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestEnumsEchoPayload
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -43,7 +52,8 @@ func (http *httpEnums) serveEchoPayload(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseEnumsEchoPayload
-	if response, err = http.echoPayload(ftx.UserContext(), request); err == nil {
+	response, err = http.echoPayload(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -86,8 +96,16 @@ func (http *httpEnums) serveEchoRole(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestEnumsEchoRole
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -97,7 +115,8 @@ func (http *httpEnums) serveEchoRole(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseEnumsEchoRole
-	if response, err = http.echoRole(ftx.UserContext(), request); err == nil {
+	response, err = http.echoRole(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -140,8 +159,16 @@ func (http *httpEnums) serveEchoBare(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestEnumsEchoBare
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -151,7 +178,8 @@ func (http *httpEnums) serveEchoBare(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseEnumsEchoBare
-	if response, err = http.echoBare(ftx.UserContext(), request); err == nil {
+	response, err = http.echoBare(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())

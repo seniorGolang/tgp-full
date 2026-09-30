@@ -2,12 +2,11 @@
 package transport
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"io"
 
 	"demo/internal/transport/srvctx"
+	"demo/internal/transport/stream"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -20,33 +19,40 @@ func (http *httpEnums) _serveMethod(ftx *fiber.Ctx, methodName string, methodHan
 			return
 		}
 	}
-	var request baseJsonRPC
-	var response *baseJsonRPC
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	var request baseJSONRPC
+	var response *baseJSONRPC
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			return sendHTTPError(ftx, fiber.StatusRequestEntityTooLarge, "request body too large")
+		}
 		return sendHTTPError(ftx, fiber.StatusBadRequest, "request body could not be decoded: "+err.Error())
 	}
 	if err = validateJsonRPCRequest(request); err != nil {
+		if request.ID == nil {
+			ftx.Status(fiber.StatusNoContent)
+			return nil
+		}
 		return sendHTTPError(ftx, fiber.StatusBadRequest, "invalid JSON-RPC request: "+err.Error())
 	}
 	if ftx.UserContext().Err() != nil {
-		return sendResponse(ftx, makeErrorResponseJsonRPC(request.ID, invalidRequestError, "request context cancelled", nil))
+		return sendJSONRPCResponse(ftx, request.ID, makeErrorResponseJsonRPC(request.ID, invalidRequestError, "request context cancelled", nil))
 	}
 	methodNameOrigin := request.Method
 	method := toLowercaseMethod(request.Method)
 	if method != "" && method != methodName {
-		return sendResponse(ftx, makeErrorResponseJsonRPC(request.ID, methodNotFoundError, "invalid method "+methodNameOrigin, nil))
+		return sendJSONRPCResponse(ftx, request.ID, makeErrorResponseJsonRPC(request.ID, methodNotFoundError, "invalid method "+methodNameOrigin, nil))
 	}
 	response = methodHandler(ftx, request)
 	if response != nil {
-		return sendResponse(ftx, response)
+		return sendJSONRPCResponse(ftx, request.ID, response)
 	}
 	return
 }
 func (http *httpEnums) serveBatch(ftx *fiber.Ctx) (err error) {
 
 	var single bool
-	var requests []baseJsonRPC
+	var requests []baseJSONRPC
 	clientID := srvctx.GetClientID(ftx.UserContext())
 	methods := http.srv.jsonRPCMethodMaps["/api/v1/enums"]
 	methodHTTP := ftx.Method()
@@ -60,62 +66,50 @@ func (http *httpEnums) serveBatch(ftx *fiber.Ctx) (err error) {
 		}
 		return
 	}
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
-	firstByte, err := readUntilFirstNonWhitespace(bodyStream)
-	if err != nil && !errors.Is(err, io.EOF) {
-		if http.srv != nil && http.srv.metrics != nil {
-			http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
-		}
-		return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: "+err.Error(), nil))
-	}
-	if firstByte == 0 {
-		if http.srv != nil && http.srv.metrics != nil {
-			http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "empty_body", clientID).Inc()
-		}
-		return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: empty body", nil))
-	}
-	r := io.MultiReader(bytes.NewReader([]byte{firstByte}), bodyStream)
-	switch firstByte {
-	case 123:
-		var request baseJsonRPC
-		if err = json.NewDecoder(r).Decode(&request); err != nil {
+	bodyStream := decodeBodyReader(ftx)
+	if requests, single, err = stream.DecodeEnvelope[baseJSONRPC](bodyStream, http.srv.maxBatchSize); err != nil {
+		switch {
+		case errors.Is(err, errBodyTooLarge):
 			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
+				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "body_too_large", clientID).Inc()
 			}
-			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: "+err.Error(), nil))
-		}
-		single = true
-		requests = append(requests, request)
-	case 91:
-		if err = json.NewDecoder(r).Decode(&requests); err != nil {
+			return sendHTTPError(ftx, fiber.StatusRequestEntityTooLarge, "request body too large")
+		case errors.Is(err, stream.ErrBatchTooLarge):
 			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
+				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "batch_size_exceeded", clientID).Inc()
 			}
-			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: "+err.Error(), nil))
-		}
-		if len(requests) == 0 {
+			return sendHTTPError(ftx, fiber.StatusBadRequest, "batch size exceeded")
+		case errors.Is(err, stream.ErrEmptyBatch):
 			if http.srv != nil && http.srv.metrics != nil {
 				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
 			}
 			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, invalidRequestError, "empty batch request", nil))
+		case errors.Is(err, stream.ErrEmptyBody):
+			if http.srv != nil && http.srv.metrics != nil {
+				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "empty_body", clientID).Inc()
+			}
+			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: empty body", nil))
+		case errors.Is(err, stream.ErrBadEnvelope):
+			if http.srv != nil && http.srv.metrics != nil {
+				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
+			}
+			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: expected { or [", nil))
+		default:
+			if http.srv != nil && http.srv.metrics != nil {
+				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
+			}
+			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: "+err.Error(), nil))
 		}
-	default:
-		if http.srv != nil && http.srv.metrics != nil {
-			http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
-		}
-		return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: expected { or [", nil))
-	}
-	if len(requests) > http.srv.maxBatchSize {
-		if http.srv != nil && http.srv.metrics != nil {
-			http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "batch_size_exceeded", clientID).Inc()
-		}
-		return sendHTTPError(ftx, fiber.StatusBadRequest, "batch size exceeded")
 	}
 	if http.srv != nil && http.srv.metrics != nil {
 		http.srv.metrics.BatchSize.WithLabelValues("json-rpc", "/api/v1/enums", clientID).Observe(float64(len(requests)))
 	}
 	if single {
 		if err = validateJsonRPCRequest(requests[0]); err != nil {
+			if requests[0].ID == nil {
+				ftx.Status(fiber.StatusNoContent)
+				return nil
+			}
 			if http.srv != nil && http.srv.metrics != nil {
 				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
 			}
@@ -126,7 +120,7 @@ func (http *httpEnums) serveBatch(ftx *fiber.Ctx) (err error) {
 				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "ok", clientID).Inc()
 			}
 		}()
-		return sendResponse(ftx, http.srv.doSingleBatch(ftx.UserContext(), requests[0], methods))
+		return sendJSONRPCResponse(ftx, requests[0].ID, http.srv.doSingleBatch(ftx.UserContext(), requests[0], methods))
 	}
 	defer func() {
 		if http.srv != nil && http.srv.metrics != nil {

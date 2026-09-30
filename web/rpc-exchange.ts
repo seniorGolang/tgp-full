@@ -2,162 +2,142 @@
 
 export namespace dto {
     export interface Annotated {
-        id: string;
-        internal: string;
-        name: string;
-        note: string;
-        secret: string;
-        status: string;
-    }
-
-    export interface AnnotatedInline {
-        value: string;
-    }
-
-    export type AttrFilter = filters.AttrFilter;
-
-    export interface ChatIn {
-        text: string;
-    }
-
-    export interface ChatOut {
-        echo: boolean;
-        text: string;
-    }
-
-    export type Count = number;
-
-    export interface Entity {
-        count: dto.Count;
-        filter: dto.AttrFilter;
-        id: dto.ID;
-        tags?: string[];
-    }
-
-    export interface EnumPayload {
-        optional?: dto.Role;
-        priority: dto.Priority;
-        role: dto.Role;
-        roles?: dto.Role[];
-    }
-
-    export interface Event {
-        id: string;
-        message: string;
-    }
-
-    export type ID = string;
-
-    export interface Item {
-        id: string;
-        name: string;
-    }
-
-    export type Priority = 2 | 0 | 1;
-    export type Role = "admin" | "guest" | "user" | "hidden";
-
-    export interface Sample {
-        name: string;
-        value: number;
-    }
-
-    export interface Tick {
-        meta: string;
-        price: number;
-        symbol: string;
-    }
+    id:string;
+    internal:string;
+    name:string;
+    note:string;
+    secret:string;
+    status:string;
 }
-export type Annotated = dto.Annotated;
-export type AnnotatedInline = dto.AnnotatedInline;
-export type AttrFilter = dto.AttrFilter;
-export type ChatIn = dto.ChatIn;
-export type ChatOut = dto.ChatOut;
-export type Count = dto.Count;
-export type Entity = dto.Entity;
-export type EnumPayload = dto.EnumPayload;
-export type Event = dto.Event;
-export type ID = dto.ID;
-export type Item = dto.Item;
-export type Priority = dto.Priority;
-export type Role = dto.Role;
-export type Sample = dto.Sample;
-export type Tick = dto.Tick;
+    export interface AnnotatedInline {
+    value:string;
+}
+    export type AttrFilter =filters.AttrFilter;
+    export interface ChatIn {
+    text:string;
+}
+    export interface ChatOut {
+    echo:boolean;
+    text:string;
+}
+    export type Count =number;
+    export interface Entity {
+    count:dto.Count;
+    filter:dto.AttrFilter;
+    id:dto.ID;
+    tags?:string[];
+}
+    export interface EnumPayload {
+    optional?:dto.Role;
+    priority:dto.Priority;
+    role:dto.Role;
+    roles?:dto.Role[];
+}
+    export interface Event {
+    id:string;
+    message:string;
+}
+    export type ID =string;
+    export interface Item {
+    id:string;
+    name:string;
+}
+    export type Priority =2 | 0 | 1;
+    export type Role ="admin" | "guest" | "user" | "hidden";
+    export interface Sample {
+    name:string;
+    value:number;
+}
+    export interface Tick {
+    meta:string;
+    price:number;
+    symbol:string;
+}
+}
+export type Annotated =dto.Annotated;
+export type AnnotatedInline =dto.AnnotatedInline;
+export type AttrFilter =dto.AttrFilter;
+export type ChatIn =dto.ChatIn;
+export type ChatOut =dto.ChatOut;
+export type Count =dto.Count;
+export type Entity =dto.Entity;
+export type EnumPayload =dto.EnumPayload;
+export type Event =dto.Event;
+export type ID =dto.ID;
+export type Item =dto.Item;
+export type Priority =dto.Priority;
+export type Role =dto.Role;
+export type Sample =dto.Sample;
+export type Tick =dto.Tick;
 export namespace filters {
     export interface AttrFilter {
-        objects?: string[];
-        scope: string;
-        subjects?: string[];
-    }
+    objects?:string[];
+    scope:string;
+    subjects?:string[];
+}
 }
 // Request type for RPC.Do
 // Do — метод без параметров.
 // Formal exchange type, please do not delete.
-export type RequestRPCDo = Record<string, never>;
+export type RequestRPCDo =Record<string, never>;
 // Response type for RPC.Do
 // Do — метод без параметров.
 // Formal exchange type, please do not delete.
-export type ResponseRPCDo = void;
+export type ResponseRPCDo =void;
 // Request type for RPC.Echo
 // Echo — один параметр.
 export interface RequestRPCEcho {
-    msg: string;
+    msg:string;
 }
-
 // Response type for RPC.Echo
 // Echo — один параметр.
 export interface ResponseRPCEcho {
-    out: string;
+    out:string;
 }
-
 // Request type for RPC.Add
 // Add — несколько параметров.
 export interface RequestRPCAdd {
-    a: number;
-    b: number;
+    a:number;
+    b:number;
 }
-
 // Response type for RPC.Add
 // Add — несколько параметров.
 export interface ResponseRPCAdd {
-    sum: number;
+    sum:number;
 }
-
 // Request type for RPC.InlineSingle
 // InlineSingle — один результат, enableInlineSingle (result без обёртки).
 // Formal exchange type, please do not delete.
-export type RequestRPCInlineSingle = Record<string, never>;
+export type RequestRPCInlineSingle =Record<string, never>;
 // Response type for RPC.InlineSingle
 // InlineSingle — один результат, enableInlineSingle (result без обёртки).
-export type ResponseRPCInlineSingle = string;
+export type ResponseRPCInlineSingle =string;
 // Request type for RPC.ReturnsError
 // ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
 // Formal exchange type, please do not delete.
-export type RequestRPCReturnsError = Record<string, never>;
+export type RequestRPCReturnsError =Record<string, never>;
 // Response type for RPC.ReturnsError
 // ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
 // Formal exchange type, please do not delete.
-export type ResponseRPCReturnsError = void;
+export type ResponseRPCReturnsError =void;
 // Request type for RPC.EchoAnnotated
 // EchoAnnotated — JSON-RPC с аннотированным DTO.
 export interface RequestRPCEchoAnnotated {
-    payload: dto.Annotated;
+    payload:dto.Annotated;
 }
-
 // Response type for RPC.EchoAnnotated
 // EchoAnnotated — JSON-RPC с аннотированным DTO.
 export interface ResponseRPCEchoAnnotated {
-    out: dto.Annotated;
+    out:dto.Annotated;
 }
-
 // Request type for RPC.SecretGreeting
 // SecretGreeting — log-skip на аргументе метода.
 export interface RequestRPCSecretGreeting {
-    secret: string;
-    name: string;
+    secret:string;
+    name:string;
 }
-
 // Response type for RPC.SecretGreeting
 // SecretGreeting — log-skip на аргументе метода.
 export interface ResponseRPCSecretGreeting {
-    greeting: string;
+    greeting:string;
 }

@@ -5,8 +5,14 @@ import (
 	"context"
 	"crypto/tls"
 	"net/http"
+	"strings"
+	"time"
 
 	"demo/pkg/client/jsonrpc"
+	"demo/pkg/client/token"
+
+	"github.com/gorilla/websocket"
+	"golang.org/x/oauth2"
 )
 
 type Option func(cli *Client)
@@ -45,11 +51,32 @@ func Headers(headers ...any) Option {
 func ConfigTLS(tlsConfig *tls.Config) Option {
 	return func(cli *Client) {
 		if cli.httpClient != nil {
-			if transport, ok := cli.httpClient.Transport.(*http.Transport); ok {
+			if transport, ok := httpTransportOf(cli.httpClient.Transport); ok {
 				transport.TLSClientConfig = tlsConfig
 			}
 		}
 		cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ConfigTLS(tlsConfig))
+		if cli.webSocketDialer != nil {
+			cli.webSocketDialer.TLSClientConfig = tlsConfig
+		}
+	}
+}
+
+func WebSocketDialer(dialer *websocket.Dialer) Option {
+	return func(cli *Client) {
+		if dialer == nil {
+			return
+		}
+		cloned := *dialer
+		cli.webSocketDialer = &cloned
+	}
+}
+
+func MaxSSEEventSize(size int) Option {
+	return func(cli *Client) {
+		if size > 0 {
+			cli.maxSSEEventSize = size
+		}
 	}
 }
 
@@ -85,6 +112,76 @@ func Transport(transport http.RoundTripper) Option {
 	}
 }
 
+func TokenSource(src oauth2.TokenSource) Option {
+	return func(cli *Client) {
+		cli.authSkip = true
+		if cli.httpClient == nil || src == nil {
+			return
+		}
+		cli.httpClient.Transport = &oauth2.Transport{
+			Base:   cli.httpClient.Transport,
+			Source: src,
+		}
+		cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ClientHTTP(cli.httpClient))
+	}
+}
+
+type AuthOption func(cli *Client)
+
+func Auth(opts ...AuthOption) Option {
+	return func(cli *Client) {
+		for _, opt := range opts {
+			opt(cli)
+		}
+	}
+}
+
+func ResourceTokens(obtain token.ObtainFunc) (opt AuthOption) {
+	return func(cli *Client) {
+		cli.authSkip = true
+		if obtain == nil {
+			return
+		}
+		cli.resourceObtain = obtain
+	}
+}
+
+func TokenRetry(opts ...token.RetryOption) (opt AuthOption) {
+	return func(cli *Client) {
+		cli.tokenRetry = append(cli.tokenRetry, opts...)
+	}
+}
+
+func MaxAttempts(n int) (opt token.RetryOption) {
+	return token.MaxAttempts(n)
+}
+
+func Backoff(base, cap time.Duration) (opt token.RetryOption) {
+	return token.Backoff(base, cap)
+}
+
+func Disabled() (opt token.RetryOption) {
+	return token.Disabled()
+}
+
+func TokenFlightTimeout(timeout time.Duration) (opt token.RetryOption) {
+	return token.FlightTimeout(timeout)
+}
+
+func TokenURL(url string) (opt AuthOption) {
+	return func(cli *Client) {
+		cli.tokenURL = strings.TrimSpace(url)
+	}
+}
+
+func Assertion(subject, keyID, privateKey string) (opt AuthOption) {
+	return func(cli *Client) {
+		cli.assertion.Subject = strings.TrimSpace(subject)
+		cli.assertion.KeyID = strings.TrimSpace(keyID)
+		cli.assertion.PrivateKey = privateKey
+	}
+}
+
 func BeforeRequest(before func(context.Context, *http.Request) context.Context) Option {
 	return func(cli *Client) {
 		cli.beforeRequest = before
@@ -99,10 +196,35 @@ func AfterRequest(after func(context.Context, *http.Response) (err error)) Optio
 	}
 }
 
-func WithMetrics() Option {
+func LatencyBuckets(buckets ...float64) (opt Option) {
+	return func(cli *Client) {
+		if !validBuckets(buckets) {
+			return
+		}
+		cli.latencyBuckets = append([]float64{}, buckets...)
+	}
+}
+
+func WithMetrics() (opt Option) {
 	return func(cli *Client) {
 		if cli.metrics == nil {
 			cli.metrics, cli.metricsReg = cli.newMetrics()
 		}
 	}
+}
+
+func httpTransportOf(rt http.RoundTripper) (transport *http.Transport, ok bool) {
+	for rt != nil {
+		if transport, ok = rt.(*http.Transport); ok {
+			return
+		}
+		if unwrapper, hasUnwrap := rt.(interface {
+			Unwrap() http.RoundTripper
+		}); hasUnwrap {
+			rt = unwrapper.Unwrap()
+			continue
+		}
+		return nil, false
+	}
+	return nil, false
 }

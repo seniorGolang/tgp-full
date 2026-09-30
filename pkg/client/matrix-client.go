@@ -5,9 +5,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
+	"strconv"
+	"strings"
 	"time"
 
 	"demo/pkg/client/dto"
@@ -30,7 +34,9 @@ func (cli *ClientMatrix) HeaderRequired(ctx context.Context, token string) (ok b
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "header-required")
+	routePath := path.Join("/", "api", "v1", "annotations", "header-required")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -65,7 +71,9 @@ func (cli *ClientMatrix) CookieRequired(ctx context.Context, session string) (ok
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "cookie-required")
+	routePath := path.Join("/", "api", "v1", "annotations", "cookie-required")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -103,7 +111,9 @@ func (cli *ClientMatrix) QueryOptional(ctx context.Context, filter *string) (val
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "query-optional")
+	routePath := path.Join("/", "api", "v1", "annotations", "query-optional")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
 	if filter != nil {
@@ -143,7 +153,9 @@ func (cli *ClientMatrix) QueryRequired(ctx context.Context, q string) (value str
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "query-required")
+	routePath := path.Join("/", "api", "v1", "annotations", "query-required")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
 	queryValues.Set("q", q)
@@ -181,7 +193,9 @@ func (cli *ClientMatrix) FormBody(ctx context.Context, name string, optionalNote
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "form")
+	routePath := path.Join("/", "api", "v1", "annotations", "form")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestMatrixFormBody{
@@ -215,6 +229,65 @@ func (cli *ClientMatrix) FormBody(ctx context.Context, name string, optionalNote
 	return
 }
 
+// FormRoundTrip performs the FormRoundTrip operation.
+func (cli *ClientMatrix) FormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("matrix", "formRoundTrip", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "annotations", "form-roundtrip")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	var httpReq *http.Request
+	_request_ := requestMatrixFormRoundTrip{
+		Name: name,
+		Note: note,
+	}
+	formData := make(map[string][]string)
+	formEncoder := schema.NewEncoder()
+	formEncoder.SetAliasTag("form")
+	if err = formEncoder.Encode(_request_, formData); err != nil {
+		return
+	}
+	bodyStr := url.Values(formData).Encode()
+	if httpReq, err = http.NewRequestWithContext(ctx, "POST", baseURL.String(), bytes.NewBufferString(bodyStr)); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/x-www-form-urlencoded")
+	httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "formRoundTrip", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseMatrixFormRoundTrip
+	var bodyBytes []byte
+	var formValues url.Values
+	if bodyBytes, err = io.ReadAll(httpResp.Body); err != nil {
+		return
+	}
+	if formValues, err = url.ParseQuery(string(bodyBytes)); err != nil {
+		return
+	}
+	formDecoder := schema.NewDecoder()
+	formDecoder.SetAliasTag("form")
+	formDecoder.IgnoreUnknownKeys(true)
+	if err = formDecoder.Decode(&_response_, formValues); err != nil {
+		return
+	}
+	displayName = _response_.DisplayName
+	return
+}
+
 // PostAnnotated performs the PostAnnotated operation.
 func (cli *ClientMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) (result dto.Annotated, err error) {
 
@@ -227,7 +300,9 @@ func (cli *ClientMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) 
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "dto")
+	routePath := path.Join("/", "api", "v1", "annotations", "dto")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestMatrixPostAnnotated{Body: body}
@@ -267,7 +342,9 @@ func (cli *ClientMatrix) InlineStructResult(ctx context.Context) (result dto.Ann
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "inline-struct")
+	routePath := path.Join("/", "api", "v1", "annotations", "inline-struct")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -301,7 +378,9 @@ func (cli *ClientMatrix) DeprecatedOp(ctx context.Context) (err error) {
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "deprecated")
+	routePath := path.Join("/", "api", "v1", "annotations", "deprecated")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -330,7 +409,9 @@ func (cli *ClientMatrix) ArgDesc(ctx context.Context, token string) (message str
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "arg-desc")
+	routePath := path.Join("/", "api", "v1", "annotations", "arg-desc")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -365,7 +446,9 @@ func (cli *ClientMatrix) MethodSwaggerTags(ctx context.Context) (tag string, err
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "method-tags")
+	routePath := path.Join("/", "api", "v1", "annotations", "method-tags")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -399,7 +482,9 @@ func (cli *ClientMatrix) InlineStatus(ctx context.Context) (status string, err e
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "inline-status")
+	routePath := path.Join("/", "api", "v1", "annotations", "inline-status")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -431,7 +516,9 @@ func (cli *ClientMatrix) ResultHeader(ctx context.Context) (correlationId string
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "annotations", "result-header")
+	routePath := path.Join("/", "api", "v1", "annotations", "result-header")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -451,5 +538,98 @@ func (cli *ClientMatrix) ResultHeader(ctx context.Context) (correlationId string
 	}
 	_response_.CorrelationId = httpResp.Header.Get("X-Correlation-Id")
 	correlationId = _response_.CorrelationId
+	return
+}
+
+// ResultIDsHeader performs the ResultIDsHeader operation.
+func (cli *ClientMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("matrix", "resultIDsHeader", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "annotations", "result-ids-header")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	var httpReq *http.Request
+	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "resultIDsHeader", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseMatrixResultIDsHeader
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	{
+		parts := strings.Split(httpResp.Header.Get("X-Item-Ids"), ",")
+		result := make([]int64, 0, len(parts))
+		for _, elemStr := range parts {
+			elemStr = strings.TrimSpace(elemStr)
+			if elemStr == "" {
+				continue
+			}
+			var elem int64
+			{
+				var _v int64
+				var _e error
+				if _v, _e = strconv.ParseInt(elemStr, 10, 64); _e == nil {
+					elem = _v
+				}
+			}
+			result = append(result, elem)
+		}
+		_response_.Ids = result
+	}
+	ids = _response_.Ids
+	return
+}
+
+// ParseHeader performs the ParseHeader operation.
+func (cli *ClientMatrix) ParseHeader(ctx context.Context, code dto.Code) (value string, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("matrix", "parseHeader", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "annotations", "parse-header")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	var httpReq *http.Request
+	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("X-Parse-Code", fmt.Sprint(code))
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "parseHeader", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseMatrixParseHeader
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	value = _response_.Value
 	return
 }

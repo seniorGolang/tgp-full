@@ -30,6 +30,11 @@ func (http *httpMatrix) WithLog() *httpMatrix {
 	return http
 }
 
+func (http *httpMatrix) WithTrace() *httpMatrix {
+	http.svc.WithTrace()
+	return http
+}
+
 func (http *httpMatrix) WithMetrics(metrics *Metrics) *httpMatrix {
 	http.svc.WithMetrics(metrics)
 	return http
@@ -50,6 +55,7 @@ func (http *httpMatrix) SetRoutes(route *fiber.App) {
 	route.Get("/api/v1/annotations/query-optional", http.serveQueryOptional)
 	route.Get("/api/v1/annotations/query-required", http.serveQueryRequired)
 	route.Post("/api/v1/annotations/form", http.serveFormBody)
+	route.Post("/api/v1/annotations/form-roundtrip", http.serveFormRoundTrip)
 	route.Post("/api/v1/annotations/dto", http.servePostAnnotated)
 	route.Get("/api/v1/annotations/inline-struct", http.serveInlineStructResult)
 	route.Get("/api/v1/annotations/deprecated", http.serveDeprecatedOp)
@@ -57,4 +63,6 @@ func (http *httpMatrix) SetRoutes(route *fiber.App) {
 	route.Get("/api/v1/annotations/method-tags", http.serveMethodSwaggerTags)
 	route.Get("/api/v1/annotations/inline-status", http.serveInlineStatus)
 	route.Get("/api/v1/annotations/result-header", http.serveResultHeader)
+	route.Get("/api/v1/annotations/result-ids-header", http.serveResultIDsHeader)
+	route.Get("/api/v1/annotations/parse-header", http.serveParseHeader)
 }

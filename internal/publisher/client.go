@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/sasl"
@@ -14,15 +15,17 @@ import (
 )
 
 type Client struct {
-	log        *slog.Logger
-	codecs     map[string]codec
-	mu         sync.RWMutex
-	closed     bool
-	allISRAcks *kgo.Client
-	leaderAck  *kgo.Client
-	noAck      *kgo.Client
-	metrics    *metrics
-	tracer     trace.Tracer
+	log             *slog.Logger
+	codecs          map[string]codec
+	mu              sync.RWMutex
+	inflight        sync.WaitGroup
+	shutdownTimeout time.Duration
+	closed          bool
+	allISRAcks      *kgo.Client
+	leaderAck       *kgo.Client
+	noAck           *kgo.Client
+	metrics         *metrics
+	tracer          trace.Tracer
 }
 
 func New(log *slog.Logger, options ...Option) (client *Client, err error) {
@@ -60,8 +63,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 		}
 	}
 	client = &Client{
-		codecs: codecs,
-		log:    log,
+		codecs:          codecs,
+		log:             log,
+		shutdownTimeout: setup.shutdownTimeout,
 	}
 	if setup.metrics != nil {
 		if client.metrics, err = newMetrics(setup.metrics); err != nil {
@@ -71,14 +75,17 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 	client.tracer = setup.tracer
 	var kafkaClient *kgo.Client
 	if kafkaClient, err = newKafkaClient(setup, kgo.AllISRAcks(), false); err != nil {
+		client.Close()
 		return nil, err
 	}
 	client.allISRAcks = kafkaClient
 	if kafkaClient, err = newKafkaClient(setup, kgo.LeaderAck(), true); err != nil {
+		client.Close()
 		return nil, err
 	}
 	client.leaderAck = kafkaClient
 	if kafkaClient, err = newKafkaClient(setup, kgo.NoAck(), true); err != nil {
+		client.Close()
 		return nil, err
 	}
 	client.noAck = kafkaClient
@@ -96,31 +103,67 @@ func (client *Client) Close() {
 	}
 	client.closed = true
 	clients := []*kgo.Client{client.allISRAcks, client.leaderAck, client.noAck}
+	deadline := time.Now().Add(client.shutdownTimeout)
 	client.mu.Unlock()
+	inflightDone := make(chan struct{})
+	go func() {
+		client.inflight.Wait()
+		close(inflightDone)
+	}()
+	waitTimer := time.NewTimer(time.Until(deadline))
+	select {
+	case <-inflightDone:
+		waitTimer.Stop()
+	case <-waitTimer.C:
+		client.log.Error("kafka publisher Close: inflight operations did not finish before shutdown timeout")
+	}
 	for _, kafkaClient := range clients {
 		if kafkaClient == nil {
 			continue
 		}
-		_ = kafkaClient.Flush(context.Background())
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			client.log.Error("kafka publisher Close: no time left to flush buffered records")
+			abortCtx, abortCancel := context.WithDeadline(context.Background(), deadline)
+			if abortErr := kafkaClient.AbortBufferedRecords(abortCtx); abortErr != nil {
+				client.log.Error("kafka publisher Close: abort buffered records failed", slog.Any("error", abortErr))
+			}
+			abortCancel()
+			kafkaClient.Close()
+			continue
+		}
+		flushCtx, flushCancel := context.WithTimeout(context.Background(), remaining)
+		if flushErr := kafkaClient.Flush(flushCtx); flushErr != nil {
+			client.log.Error("kafka publisher Close: flush failed", slog.Any("error", flushErr))
+			if abortErr := kafkaClient.AbortBufferedRecords(flushCtx); abortErr != nil {
+				client.log.Error("kafka publisher Close: abort buffered records failed", slog.Any("error", abortErr))
+			}
+		}
+		flushCancel()
 		kafkaClient.Close()
 	}
 }
 
-func (client *Client) kafkaClient(acks string) (result *kgo.Client, err error) {
+func (client *Client) kafkaClient(acks string) (result *kgo.Client, release func(), err error) {
+	release = func() {}
 	client.mu.RLock()
 	defer client.mu.RUnlock()
 	if client.closed {
-		return nil, errors.New("kafka publisher is closed")
+		return nil, release, errors.New("kafka publisher is closed")
 	}
+	client.inflight.Add(1)
+	release = client.inflight.Done
 	switch acks {
 	case "allISRAcks":
-		return client.allISRAcks, nil
+		return client.allISRAcks, release, nil
 	case "leaderAck":
-		return client.leaderAck, nil
+		return client.leaderAck, release, nil
 	case "noAck":
-		return client.noAck, nil
+		return client.noAck, release, nil
 	default:
-		return nil, fmt.Errorf("unknown kafka acks %q", acks)
+		client.inflight.Done()
+		release = func() {}
+		return nil, release, fmt.Errorf("unknown kafka acks %q", acks)
 	}
 }
 
@@ -144,5 +187,5 @@ func newKafkaClient(setup setup, acks kgo.Acks, disableIdempotence bool) (client
 }
 
 func requiredCodecs() (names []string) {
-	return []string{"bytes", "json", "msgpack", "proto"}
+	return []string{"bytes", "cbor", "json", "msgpack", "proto", "xml", "yaml"}
 }

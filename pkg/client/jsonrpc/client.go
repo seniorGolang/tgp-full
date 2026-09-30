@@ -43,10 +43,7 @@ func NewClient(endpoint string, opts ...Option) (client *ClientRPC) {
 			ResponseHeaderTimeout: 10 * time.Second,
 			TLSHandshakeTimeout:   10 * time.Second,
 		}
-		defaultClient := &http.Client{
-			Timeout:   30 * time.Second,
-			Transport: defaultTransport,
-		}
+		defaultClient := &http.Client{Transport: defaultTransport}
 		client = &ClientRPC{
 			endpoint:   endpoint,
 			httpClient: defaultClient,
@@ -60,11 +57,10 @@ func NewClient(endpoint string, opts ...Option) (client *ClientRPC) {
 		}
 	}
 	if client.options.tlsConfig != nil {
-		if transport, ok := client.httpClient.Transport.(*http.Transport); ok {
+		if transport, ok := httpTransportOf(client.httpClient.Transport); ok {
 			transport.TLSClientConfig = client.options.tlsConfig
-		} else {
-			existingTransport := client.httpClient.Transport
-			newTransport := &http.Transport{
+		} else if client.httpClient.Transport == nil {
+			client.httpClient.Transport = &http.Transport{
 				DisableKeepAlives:     false,
 				ExpectContinueTimeout: 1 * time.Second,
 				ForceAttemptHTTP2:     true,
@@ -76,21 +72,23 @@ func NewClient(endpoint string, opts ...Option) (client *ClientRPC) {
 				TLSClientConfig:       client.options.tlsConfig,
 				TLSHandshakeTimeout:   10 * time.Second,
 			}
-			if existingTransport != nil {
-				if existingHTTPTransport, ok := existingTransport.(*http.Transport); ok {
-					newTransport.MaxIdleConns = existingHTTPTransport.MaxIdleConns
-					newTransport.MaxIdleConnsPerHost = existingHTTPTransport.MaxIdleConnsPerHost
-					newTransport.MaxConnsPerHost = existingHTTPTransport.MaxConnsPerHost
-					newTransport.IdleConnTimeout = existingHTTPTransport.IdleConnTimeout
-					newTransport.ResponseHeaderTimeout = existingHTTPTransport.ResponseHeaderTimeout
-					newTransport.ExpectContinueTimeout = existingHTTPTransport.ExpectContinueTimeout
-					newTransport.TLSHandshakeTimeout = existingHTTPTransport.TLSHandshakeTimeout
-					newTransport.DisableKeepAlives = existingHTTPTransport.DisableKeepAlives
-					newTransport.ForceAttemptHTTP2 = existingHTTPTransport.ForceAttemptHTTP2
-				}
-			}
-			client.httpClient.Transport = newTransport
 		}
 	}
 	return client
+}
+
+func httpTransportOf(rt http.RoundTripper) (transport *http.Transport, ok bool) {
+	for rt != nil {
+		if transport, ok = rt.(*http.Transport); ok {
+			return
+		}
+		if unwrapper, hasUnwrap := rt.(interface {
+			Unwrap() http.RoundTripper
+		}); hasUnwrap {
+			rt = unwrapper.Unwrap()
+			continue
+		}
+		return nil, false
+	}
+	return nil, false
 }

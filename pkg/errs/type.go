@@ -2,6 +2,7 @@ package errs
 
 import (
 	"fmt"
+	"maps"
 )
 
 var errorsMap = make(map[string]Error)
@@ -81,9 +82,7 @@ func (e Error) SetCode(code int) Error {
 
 func Map() (errors map[string]Error) {
 
-	errors = make(map[string]Error)
-	for k, v := range errorsMap {
-		errors[k] = v
-	}
+	errors = make(map[string]Error, len(errorsMap))
+	maps.Copy(errors, errorsMap)
 	return
 }

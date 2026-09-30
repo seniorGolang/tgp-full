@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"strings"
 
 	"demo/internal/transport/srvctx"
 	"github.com/gofiber/fiber/v2"
@@ -38,8 +37,7 @@ func (srv *Server) headersHandler(ftx *fiber.Ctx) error {
 	var logAttrs []slog.Attr
 	updatedCtx := ctx
 	for headerName, handler := range srv.headerHandlers {
-		value := req.Header.Peek(headerName)
-		header := handler(strings.Clone(string(value)))
+		header := handler(ftx.Get(headerName))
 		if header.RequestValue != nil {
 			req.Header.Set(header.RequestKey, headerValue(header.RequestValue))
 		}

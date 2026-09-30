@@ -30,17 +30,49 @@ type Metrics struct {
 	BatchSize           *prometheus.HistogramVec
 	RequestCount        *prometheus.CounterVec
 	RequestLatency      *prometheus.HistogramVec
+	AuthDenied          *prometheus.CounterVec
 }
 
 var registerGoCollectorOnce sync.Once
 
-func NewMetrics() *Metrics {
+var defaultSecondsBuckets = []float64{0.001, 0.0025, 0.005, 0.0075, 0.01, 0.015, 0.02, 0.025, 0.035, 0.05, 0.075, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0}
+
+func validBuckets(buckets []float64) (ok bool) {
+	if len(buckets) == 0 {
+		return
+	}
+	for i, bucket := range buckets {
+		if bucket <= 0 || (i > 0 && bucket <= buckets[i-1]) {
+			return
+		}
+	}
+	ok = true
+	return
+}
+
+func NewMetrics() (m *Metrics) {
+	m = newMetrics(nil, nil)
+	return
+}
+
+func newMetrics(durationBuckets []float64, latencyBuckets []float64) (m *Metrics) {
 
 	registerGoCollectorOnce.Do(func() {
 		_ = prometheus.Register(collectors.NewGoCollector())
 	})
 	hostname, _ := os.Hostname()
-	m := &Metrics{
+	if len(durationBuckets) == 0 {
+		durationBuckets = defaultSecondsBuckets
+	}
+	if len(latencyBuckets) == 0 {
+		latencyBuckets = defaultSecondsBuckets
+	}
+	m = &Metrics{
+		AuthDenied: promauto.NewCounterVec(prometheus.CounterOpts{
+			Help:      "Bearer authentication denials",
+			Name:      "auth_denied_total",
+			Namespace: "service",
+		}, []string{"reason"}),
 		BatchSize: promauto.NewHistogramVec(prometheus.HistogramOpts{
 			Buckets:   []float64{1, 5, 10, 25, 50, 100, 200, 400, 600, 800, 1000},
 			Help:      "Distribution of batch size",
@@ -68,13 +100,13 @@ func NewMetrics() *Metrics {
 			Namespace: "service",
 		}, []string{"service", "method", "success", "errCode", "client_id"}),
 		RequestDuration: promauto.NewHistogramVec(prometheus.HistogramOpts{
-			Buckets:   []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10},
+			Buckets:   durationBuckets,
 			Help:      "Full HTTP request duration in seconds",
 			Name:      "request_duration_seconds",
 			Namespace: "service",
 		}, []string{"client_id"}),
 		RequestLatency: promauto.NewHistogramVec(prometheus.HistogramOpts{
-			Buckets:   []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10},
+			Buckets:   latencyBuckets,
 			Help:      "Method execution latency in seconds",
 			Name:      "requests_latency_seconds",
 			Namespace: "service",
@@ -92,7 +124,7 @@ func NewMetrics() *Metrics {
 		}, []string{"part", "version", "hostname"}),
 	}
 	m.VersionGauge.WithLabelValues("astg", VersionASTg, hostname).Set(1)
-	return m
+	return
 }
 func (srv *Server) ServeMetrics(log *slog.Logger, path string, address string, regs ...*prometheus.Registry) {
 	srv.srvMetrics = fiber.New(fiber.Config{DisableStartupMessage: true})

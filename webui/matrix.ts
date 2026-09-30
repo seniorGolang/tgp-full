@@ -265,4 +265,62 @@ export const matrixCases: Case[] = [
             return id;
         },
     },
+    {
+        id: "matrix.formRoundTrip",
+        contractId: "Matrix",
+        title: "Form-urlencoded request and response",
+        method: "POST",
+        path: "/api/v1/annotations/form-roundtrip",
+        detail:
+            "И request, и response — application/x-www-form-urlencoded. " +
+            "client-ts кодирует URLSearchParams и парсит ответ через parseFormValue.",
+        contract:
+            "// @tg requestContentType=application/x-www-form-urlencoded\n" +
+            "// @tg responseContentType=application/x-www-form-urlencoded\n" +
+            "FormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error)",
+        clientCall: "await client.matrixHTTP().formRoundTrip(\"Ada\", \"note\")",
+        run: async ({endpoint}) => {
+            const value = await makeClient(endpoint).matrixHTTP().formRoundTrip("Ada", "note");
+            expect(value.includes("Ada"), `unexpected ${value}`);
+            return value;
+        },
+    },
+    {
+        id: "matrix.resultIDsHeader",
+        contractId: "Matrix",
+        title: "CSV ids in response header",
+        method: "GET",
+        path: "/api/v1/annotations/result-ids-header",
+        detail:
+            "Список id отдаётся в X-Item-Ids как CSV. " +
+            "client-ts вызывает parseCSVFormValue(..., \"number\") и возвращает number[].",
+        contract:
+            "// @tg http-headers=ids|X-Item-Ids\n" +
+            "ResultIDsHeader(ctx context.Context) (ids []int64, err error)",
+        clientCall: "await client.matrixHTTP().resultIDsHeader()",
+        run: async ({endpoint}) => {
+            const ids = await makeClient(endpoint).matrixHTTP().resultIDsHeader();
+            expect(Array.isArray(ids) && ids?.length === 3 && ids[0] === 4 && ids[2] === 18, `ids=${JSON.stringify(ids)}`);
+            return ids;
+        },
+    },
+    {
+        id: "matrix.parseHeader",
+        contractId: "Matrix",
+        title: "Strict Parse typed header",
+        method: "GET",
+        path: "/api/v1/annotations/parse-header",
+        detail:
+            "Доменный token.Code с Parse(string): невалидное/пустое значение на server даёт ошибку, а не zero-value. " +
+            "В TS тип — branded string alias.",
+        contract:
+            "// @tg http-headers=code|X-Parse-Code|explicit\n" +
+            "ParseHeader(ctx context.Context, code token.Code) (value string, err error)",
+        clientCall: "await client.matrixHTTP().parseHeader(\"c-1\")",
+        run: async ({endpoint}) => {
+            const value = await makeClient(endpoint).matrixHTTP().parseHeader("c-1");
+            expect(value === "c-1", `unexpected ${value}`);
+            return value;
+        },
+    },
 ];

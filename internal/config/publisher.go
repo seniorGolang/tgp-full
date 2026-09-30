@@ -50,6 +50,7 @@ func (cfg CfgPublisher) Options() (opts []publisher.Option) {
 		opts = append(opts, publisher.Brokers(cfg.Brokers...))
 	}
 	if cfg.TLS {
+		//nolint:gosec // G402: InsecureSkipVerify задаётся явно через конфиг TLSInsecure.
 		opts = append(opts, publisher.TLS(&tls.Config{InsecureSkipVerify: cfg.TLSInsecure}))
 	}
 	if cfg.SASL != "" && cfg.User != "" && cfg.Password != "" {

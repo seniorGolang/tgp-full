@@ -29,7 +29,9 @@ func (cli *ClientModes) BodyHeader(ctx context.Context, token string, body dto.I
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "modes", "body-header")
+	routePath := path.Join("/", "api", "v1", "modes", "body-header")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestModesBodyHeader{
@@ -60,6 +62,43 @@ func (cli *ClientModes) BodyHeader(ctx context.Context, token string, body dto.I
 	return
 }
 
+// ExplicitHeader performs the ExplicitHeader operation.
+func (cli *ClientModes) ExplicitHeader(ctx context.Context, token string) (ok bool, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("modes", "explicitHeader", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "modes", "explicit-header")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	var httpReq *http.Request
+	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("X-Token", token)
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "explicitHeader", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseModesExplicitHeader
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	ok = _response_.Ok
+	return
+}
+
 // ImplicitHeader performs the ImplicitHeader operation.
 func (cli *ClientModes) ImplicitHeader(ctx context.Context) (value string, err error) {
 
@@ -72,7 +111,9 @@ func (cli *ClientModes) ImplicitHeader(ctx context.Context) (value string, err e
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "modes", "implicit-header")
+	routePath := path.Join("/", "api", "v1", "modes", "implicit-header")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -106,7 +147,9 @@ func (cli *ClientModes) ExplicitCookie(ctx context.Context, session string) (ok 
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "modes", "explicit-cookie")
+	routePath := path.Join("/", "api", "v1", "modes", "explicit-cookie")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -132,6 +175,42 @@ func (cli *ClientModes) ExplicitCookie(ctx context.Context, session string) (ok 
 	return
 }
 
+// ImplicitCookie performs the ImplicitCookie operation.
+func (cli *ClientModes) ImplicitCookie(ctx context.Context) (ok bool, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("modes", "implicitCookie", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "modes", "implicit-cookie")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	var httpReq *http.Request
+	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "implicitCookie", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseModesImplicitCookie
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	ok = _response_.Ok
+	return
+}
+
 // BodyCookie performs the BodyCookie operation.
 func (cli *ClientModes) BodyCookie(ctx context.Context, ref string, body dto.Item) (ok bool, err error) {
 
@@ -144,7 +223,9 @@ func (cli *ClientModes) BodyCookie(ctx context.Context, ref string, body dto.Ite
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "modes", "body-cookie")
+	routePath := path.Join("/", "api", "v1", "modes", "body-cookie")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestModesBodyCookie{
@@ -168,6 +249,128 @@ func (cli *ClientModes) BodyCookie(ctx context.Context, ref string, body dto.Ite
 		_ = httpResp.Body.Close()
 	}()
 	var _response_ responseModesBodyCookie
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	ok = _response_.Ok
+	return
+}
+
+// ExplicitArgs performs the ExplicitArgs operation.
+func (cli *ClientModes) ExplicitArgs(ctx context.Context, q string) (value string, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("modes", "explicitArgs", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "modes", "explicit-query")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	queryValues := url.Values{}
+	queryValues.Set("q", q)
+	baseURL.RawQuery = queryValues.Encode()
+
+	var httpReq *http.Request
+	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "explicitArgs", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseModesExplicitArgs
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	value = _response_.Value
+	return
+}
+
+// ImplicitArgs performs the ImplicitArgs operation.
+func (cli *ClientModes) ImplicitArgs(ctx context.Context) (value string, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("modes", "implicitArgs", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "modes", "implicit-query")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	var httpReq *http.Request
+	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "implicitArgs", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseModesImplicitArgs
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	value = _response_.Value
+	return
+}
+
+// BodyArgs performs the BodyArgs operation.
+func (cli *ClientModes) BodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("modes", "bodyArgs", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := path.Join("/", "api", "v1", "modes", "body-query")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
+
+	queryValues := url.Values{}
+	queryValues.Set("q", q)
+	baseURL.RawQuery = queryValues.Encode()
+
+	var httpReq *http.Request
+	_request_ := requestModesBodyArgs{Body: body}
+	var bodyBytes []byte
+	if bodyBytes, err = json.Marshal(_request_); err != nil {
+		return
+	}
+	if httpReq, err = http.NewRequestWithContext(ctx, "POST", baseURL.String(), bytes.NewReader(bodyBytes)); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("Content-Type", "application/json")
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "bodyArgs", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseModesBodyArgs
 	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
 		return
 	}

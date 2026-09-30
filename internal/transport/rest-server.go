@@ -52,6 +52,7 @@ type MiddlewareSetREST interface {
 	WrapOptionsProbe(m MiddlewareRESTOptionsProbe)
 	WrapXmlRoundTrip(m MiddlewareRESTXmlRoundTrip)
 
+	WithTrace()
 	WithMetrics(metrics *Metrics)
 	WithLog()
 }
@@ -244,6 +245,10 @@ func (srv *serverREST) WrapOptionsProbe(m MiddlewareRESTOptionsProbe) {
 
 func (srv *serverREST) WrapXmlRoundTrip(m MiddlewareRESTXmlRoundTrip) {
 	srv.xmlRoundTrip = m(srv.xmlRoundTrip)
+}
+
+func (srv *serverREST) WithTrace() {
+	srv.Wrap(traceMiddlewareREST)
 }
 
 func (srv *serverREST) WithMetrics(metrics *Metrics) {

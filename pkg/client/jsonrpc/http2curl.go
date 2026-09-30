@@ -2,7 +2,6 @@
 package jsonrpc
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,22 +13,25 @@ type CurlCommand struct {
 	slice []string
 }
 
-type nopCloser struct {
-	io.Reader
-}
-
 func ToCurl(req *http.Request) (command *CurlCommand, err error) {
 	command = &CurlCommand{}
 	command.append("curl")
 	command.append("-X", bashEscape(req.Method))
-	if req.Body != nil {
-		var body []byte
-		if body, err = io.ReadAll(req.Body); err != nil {
-			return
+	if req.Body != nil && req.Body != http.NoBody {
+		if req.GetBody == nil {
+			command.append("-d", bashEscape("<stream>"))
+		} else {
+			var bodyReader io.ReadCloser
+			if bodyReader, err = req.GetBody(); err != nil {
+				return
+			}
+			defer bodyReader.Close()
+			var body []byte
+			if body, err = io.ReadAll(io.LimitReader(bodyReader, 65536)); err != nil {
+				return
+			}
+			command.append("-d", bashEscape(string(body)))
 		}
-		req.Body = nopCloser{bytes.NewBuffer(body)}
-		bodyEscaped := bashEscape(string(body))
-		command.append("-d", bodyEscaped)
 	}
 	keys := make([]string, 0, len(req.Header))
 	for k := range req.Header {
@@ -37,7 +39,11 @@ func ToCurl(req *http.Request) (command *CurlCommand, err error) {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		command.append("-H", bashEscape(fmt.Sprintf("%s: %s", k, strings.Join(req.Header[k], " "))))
+		value := strings.Join(req.Header[k], " ")
+		if strings.EqualFold(k, "Authorization") {
+			value = "Bearer ***"
+		}
+		command.append("-H", bashEscape(fmt.Sprintf("%s: %s", k, value)))
 	}
 	command.append(bashEscape(req.URL.String()))
 	return
@@ -53,8 +59,4 @@ func (c *CurlCommand) String() string {
 
 func bashEscape(str string) string {
 	return "'" + strings.ReplaceAll(str, "'", "'\\''") + "'"
-}
-
-func (nopCloser) Close() (err error) {
-	return nil
 }

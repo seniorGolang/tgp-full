@@ -24,8 +24,18 @@ func (cli *Client) Batch(ctx context.Context, requests ...RequestRPC) {
 	var rpcRequests jsonrpc.RequestsRPC
 	callbacks := make(map[jsonrpc.ID]rpcCallback)
 	for _, request := range requests {
+		id := request.rpcRequest.ID
+		if _, exists := callbacks[id]; exists {
+			for _, callback := range callbacks {
+				callback(fmt.Errorf("duplicate batch request id: %v", id), nil)
+			}
+			if request.retHandler != nil {
+				request.retHandler(fmt.Errorf("duplicate batch request id: %v", id), nil)
+			}
+			return
+		}
 		rpcRequests = append(rpcRequests, request.rpcRequest)
-		callbacks[request.rpcRequest.ID] = request.retHandler
+		callbacks[id] = request.retHandler
 	}
 	var err error
 	var rpcResponses jsonrpc.ResponsesRPC

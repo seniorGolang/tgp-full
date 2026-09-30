@@ -193,7 +193,7 @@ func (m loggerREST) Delete(ctx context.Context, id string) (err error) {
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTDelete{Id: id}))
 		if err != nil {
@@ -312,9 +312,8 @@ func (m loggerREST) Download(ctx context.Context) (file io.ReadCloser, err error
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTDownload{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseRESTDownload{File: file}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -435,9 +434,8 @@ func (m loggerREST) DownloadMultipart(ctx context.Context) (part1 io.ReadCloser,
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTDownloadMultipart{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseRESTDownloadMultipart{
 			Part1: part1,
 			Part2: part2,
@@ -498,9 +496,8 @@ func (m loggerREST) ReturnsError(ctx context.Context) (err error) {
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 2)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTReturnsError{}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -527,9 +524,8 @@ func (m loggerREST) OptionsProbe(ctx context.Context) (err error) {
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 2)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTOptionsProbe{}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}

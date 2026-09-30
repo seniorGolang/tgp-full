@@ -9,7 +9,7 @@ import (
 // RPC — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки).
 //
 // @tg http-prefix=api/v1
-// @tg jsonRPC-server log metrics
+// @tg jsonRPC-server log metrics trace
 type RPC interface {
 	// Do — метод без параметров.
 	Do(ctx context.Context) (err error)

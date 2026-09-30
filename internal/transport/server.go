@@ -2,15 +2,28 @@
 package transport
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
+	"demo/internal/transport/bearer"
 	"demo/internal/transport/srvctx"
+	"demo/internal/transport/stream"
+	"demo/internal/transport/tracer"
 	"github.com/gofiber/fiber/v2"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/sdk/trace"
 )
+
+type streamCloser interface {
+	Close()
+}
 
 type Server struct {
 	log *slog.Logger
@@ -20,13 +33,41 @@ type Server struct {
 	srvHTTP    *fiber.App
 	srvMetrics *fiber.App
 
-	metrics *Metrics
+	maxClientIDs int
+	clientIDs    map[uint64]struct{}
+	clientIDsMu  sync.RWMutex
+
+	maxStreamBodySize   int64
+	streamWriteTimeout  time.Duration
+	rootCtx             context.Context
+	rootCancel          context.CancelFunc
+	streamsMu           sync.Mutex
+	streams             map[uint64]streamCloser
+	streamsSeq          uint64
+	streamsWG           sync.WaitGroup
+	shutdownOnce        sync.Once
+	shutdownErr         error
+	tracerProvider      *trace.TracerProvider
+	traceSampler        trace.Sampler
+	traceInsecure       bool
+	allowClientLogLevel bool
+
+	metrics         *Metrics
+	durationBuckets []float64
+	latencyBuckets  []float64
 
 	maxBatchSize      int
 	maxParallelBatch  int
 	jsonRPCMethodMaps map[string]map[string]methodJsonRPC
 
-	sseHeartbeat time.Duration
+	sseHeartbeat      time.Duration
+	maxSSEConnections int
+	sseConnections    atomic.Int64
+
+	maxOpenStreams   int
+	maxWSConnections int
+	maxWSMessageSize int64
+	wsConnections    atomic.Int64
 
 	httpEnums *httpEnums
 
@@ -49,6 +90,9 @@ type Server struct {
 	httpShapes *httpShapes
 
 	headerHandlers map[string]HeaderHandler
+	auth           *authenticator
+	authChallenge  string
+	authMetadata   []byte
 }
 
 const defaultShutdownTimeout = 30 * time.Second
@@ -60,12 +104,49 @@ const defaultReadTimeout = 30 * time.Second
 const defaultWriteTimeout = 30 * time.Second
 const defaultSSEHeartbeat = 15 * time.Second
 const defaultIdleTimeout = 120 * time.Second
+const defaultHealthCheckTimeout = 5 * time.Second
 const defaultConcurrency = 256 * 1024
+const defaultMaxClientIDs = 64
 const contentTypeJson = "application/json"
+const defaultMaxOpenStreams = stream.DefaultMaxOpenStreams
+const defaultMaxWSConnections = 512
+const defaultMaxWSMessageSize = defaultBodyLimit
+const defaultMaxSSEConnections = 512
 
 type HealthServer struct {
 	srv          *fiber.App
+	response     any
 	responseBody []byte
+	check        func(ctx context.Context) (err error)
+	checkTimeout time.Duration
+}
+
+type HealthOption func(hs *HealthServer)
+
+func WithResponse(response any) (opt HealthOption) {
+	return func(hs *HealthServer) {
+		hs.response = response
+	}
+}
+
+func WithCheck(check func(ctx context.Context) (err error)) (opt HealthOption) {
+	return func(hs *HealthServer) {
+		hs.check = check
+	}
+}
+
+func (hs *HealthServer) handle(ftx *fiber.Ctx) (err error) {
+	if hs.check != nil {
+		checkCtx, cancel := context.WithTimeout(ftx.UserContext(), hs.checkTimeout)
+		defer cancel()
+		if err = hs.check(checkCtx); err != nil {
+			return ftx.SendStatus(fiber.StatusServiceUnavailable)
+		}
+	}
+	ftx.Response().Header.SetContentType(contentTypeJson)
+	ftx.Response().Header.SetContentLength(len(hs.responseBody))
+	_, err = ftx.Write(hs.responseBody)
+	return
 }
 
 func (hs *HealthServer) Stop() {
@@ -76,38 +157,40 @@ func (hs *HealthServer) Stop() {
 
 func New(log *slog.Logger, options ...Option) (srv *Server) {
 
+	rootCtx, rootCancel := context.WithCancel(context.Background())
 	srv = &Server{
+		clientIDs: make(map[uint64]struct{}, defaultMaxClientIDs),
 		config: fiber.Config{
 			BodyLimit:                    defaultBodyLimit,
 			Concurrency:                  defaultConcurrency,
 			DisablePreParseMultipartForm: true,
 			DisableStartupMessage:        true,
 			IdleTimeout:                  defaultIdleTimeout,
+			Immutable:                    true,
 			ReadBufferSize:               defaultReadBufferSize,
 			ReadTimeout:                  defaultReadTimeout,
 			StreamRequestBody:            true,
 			WriteBufferSize:              defaultWriteBufferSize,
 			WriteTimeout:                 defaultWriteTimeout,
 		},
-		headerHandlers:   make(map[string]HeaderHandler),
-		log:              log,
-		maxBatchSize:     defaultMaxBatchSize,
-		maxParallelBatch: defaultMaxParallelBatch,
-		sseHeartbeat:     defaultSSEHeartbeat,
+		headerHandlers:     make(map[string]HeaderHandler),
+		log:                log,
+		maxBatchSize:       defaultMaxBatchSize,
+		maxClientIDs:       defaultMaxClientIDs,
+		maxOpenStreams:     defaultMaxOpenStreams,
+		maxParallelBatch:   defaultMaxParallelBatch,
+		maxSSEConnections:  defaultMaxSSEConnections,
+		maxStreamBodySize:  defaultBodyLimit,
+		maxWSConnections:   defaultMaxWSConnections,
+		maxWSMessageSize:   defaultMaxWSMessageSize,
+		rootCancel:         rootCancel,
+		rootCtx:            rootCtx,
+		sseHeartbeat:       defaultSSEHeartbeat,
+		streamWriteTimeout: defaultWriteTimeout,
+		streams:            make(map[uint64]streamCloser),
 	}
-
-	var configOptions []Option
-	var serviceOptions []Option
 
 	for _, option := range options {
-		if doesNotRequireHTTP(option) {
-			serviceOptions = append(serviceOptions, option)
-		} else {
-			configOptions = append(configOptions, option)
-		}
-	}
-
-	for _, option := range configOptions {
 		option(srv)
 	}
 
@@ -117,37 +200,24 @@ func New(log *slog.Logger, options ...Option) (srv *Server) {
 		return recoverHandler(ftx)
 	})
 	srv.srvHTTP.Use(srv.clientIDMiddleware)
+	srv.srvHTTP.Use(srv.bearerMiddleware)
 	srv.srvHTTP.Use(srv.inFlightMiddleware)
 	srv.srvHTTP.Use(srv.requestDurationMiddleware)
-	srv.srvHTTP.Use(requestOverlayMiddleware)
+	srv.srvHTTP.Use(tracer.Middleware())
 	srv.srvHTTP.Use(srv.setLogger)
 	srv.srvHTTP.Use(srv.headersHandler)
-	for _, option := range serviceOptions {
+	for _, option := range options {
 		option(srv)
 	}
+	if srv.auth != nil {
+		srv.srvHTTP.Get(bearer.WellKnownPath, srv.resourceMetadata)
+	}
 
-	initJsonRPCMethodMaps(srv)
+	initJSONRPCMethodMaps(srv)
 	srv.srvHTTP.Post("/", srv.batchHandler("/"))
 	srv.srvHTTP.Post("/api", srv.batchHandler("/api"))
 	srv.srvHTTP.Post("/api/v1", srv.batchHandler("/api/v1"))
 	return
-}
-
-func doesNotRequireHTTP(option Option) bool {
-	testSrv := &Server{
-		headerHandlers: make(map[string]HeaderHandler),
-	}
-	option(testSrv)
-	noHTTPService := testSrv.srvHTTP == nil
-	noHTTPService = noHTTPService && testSrv.httpEnums == nil
-	noHTTPService = noHTTPService && testSrv.httpHybrid == nil
-	noHTTPService = noHTTPService && testSrv.httpMatrix == nil
-	noHTTPService = noHTTPService && testSrv.httpModes == nil
-	noHTTPService = noHTTPService && testSrv.httpOverrides == nil
-	noHTTPService = noHTTPService && testSrv.httpREST == nil
-	noHTTPService = noHTTPService && testSrv.httpRPC == nil
-	noHTTPService = noHTTPService && testSrv.httpShapes == nil
-	return noHTTPService
 }
 
 func (srv *Server) Fiber() *fiber.App {
@@ -160,6 +230,12 @@ func (srv *Server) WithLog() *Server {
 	}
 	if srv.httpHybrid != nil {
 		srv.httpHybrid = srv.httpHybrid.WithLog()
+	}
+	if srv.httpLive != nil {
+		srv.httpLive = srv.httpLive.WithLog()
+	}
+	if srv.httpLiveMapping != nil {
+		srv.httpLiveMapping = srv.httpLiveMapping.WithLog()
 	}
 	if srv.httpMatrix != nil {
 		srv.httpMatrix = srv.httpMatrix.WithLog()
@@ -182,39 +258,34 @@ func (srv *Server) WithLog() *Server {
 	return srv
 }
 
-func ServeHealth(log *slog.Logger, path string, address string, response any) *HealthServer {
+func ServeHealth(log *slog.Logger, path string, address string, opts ...HealthOption) (hs *HealthServer) {
 	var err error
-	var responseBody []byte
-	if response != nil {
-		responseBody, err = json.Marshal(response)
+	hs = &HealthServer{checkTimeout: defaultHealthCheckTimeout}
+	for _, opt := range opts {
+		opt(hs)
+	}
+	if hs.response != nil {
+		hs.responseBody, err = json.Marshal(hs.response)
 		if err != nil {
 			log.Error("failed to marshal health response", slog.Any("error", err))
-			responseBody = []byte("{\"status\":\"error\",\"message\":\"health check misconfigured\"}")
+			hs.responseBody = []byte("{\"status\":\"error\",\"message\":\"health check misconfigured\"}")
 		}
 	} else {
-		responseBody = []byte("\"ok\"")
+		hs.responseBody = []byte("\"ok\"")
 	}
-	srv := fiber.New(fiber.Config{
+	hs.srv = fiber.New(fiber.Config{
 		DisablePreParseMultipartForm: true,
 		DisableStartupMessage:        true,
 		IdleTimeout:                  defaultIdleTimeout,
 		ReadTimeout:                  defaultReadTimeout,
 		WriteTimeout:                 defaultWriteTimeout,
 	})
-	srv.Get(path, func(ftx *fiber.Ctx) (err error) {
-		ftx.Response().Header.SetContentType(contentTypeJson)
-		ftx.Response().Header.SetContentLength(len(responseBody))
-		_, err = ftx.Write(responseBody)
-		return
-	})
+	hs.srv.Get(path, hs.handle)
 	go func() {
-		err = srv.Listen(address)
+		err = hs.srv.Listen(address)
 		ExitOnError(log, err, "serve health on "+address)
 	}()
-	return &HealthServer{
-		responseBody: responseBody,
-		srv:          srv,
-	}
+	return
 }
 
 func sendHTTPError(ftx *fiber.Ctx, statusCode int, message string) (err error) {
@@ -228,33 +299,181 @@ func sendHTTPError(ftx *fiber.Ctx, statusCode int, message string) (err error) {
 	return err
 }
 
-func (srv *Server) Shutdown() (err error) {
-	if srv.srvHTTP != nil {
-		if err = srv.srvHTTP.ShutdownWithTimeout(defaultShutdownTimeout); err != nil {
-			return err
-		}
+type cancelCloser struct {
+	cancel context.CancelFunc
+}
+
+func (closer cancelCloser) Close() {
+
+	closer.cancel()
+}
+
+func (srv *Server) registerStream(stream streamCloser) (id uint64) {
+
+	if srv == nil || stream == nil {
+		return
 	}
-	if srv.srvMetrics != nil {
-		if err = srv.srvMetrics.ShutdownWithTimeout(defaultShutdownTimeout); err != nil {
-			return err
-		}
+	srv.streamsMu.Lock()
+	defer srv.streamsMu.Unlock()
+	if srv.rootCtx != nil && srv.rootCtx.Err() != nil {
+		stream.Close()
+		return
 	}
+	srv.streamsSeq++
+	id = srv.streamsSeq
+	srv.streams[id] = stream
+	srv.streamsWG.Add(1)
 	return
 }
 
-func (srv *Server) clientIDMiddleware(ftx *fiber.Ctx) error {
-	clientID := strings.Clone(strings.TrimSpace(ftx.Get("X-Client-Id")))
-	if clientID == "" {
-		clientID = "unknown"
+func (srv *Server) unregisterStream(id uint64) {
+
+	if srv == nil || id == 0 {
+		return
 	}
+	srv.streamsMu.Lock()
+	delete(srv.streams, id)
+	srv.streamsMu.Unlock()
+	srv.streamsWG.Done()
+}
+
+func (srv *Server) Shutdown() (err error) {
+	return srv.ShutdownWithTimeout(defaultShutdownTimeout)
+}
+
+func (srv *Server) ShutdownWithTimeout(timeout time.Duration) (err error) {
+
+	srv.shutdownOnce.Do(func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+		if srv.rootCancel != nil {
+			srv.rootCancel()
+		}
+		srv.streamsMu.Lock()
+		streams := make([]streamCloser, 0, len(srv.streams))
+		for _, stream := range srv.streams {
+			streams = append(streams, stream)
+		}
+		clear(srv.streams)
+		srv.streamsMu.Unlock()
+		for _, stream := range streams {
+			stream.Close()
+		}
+		var (
+			httpErr    error
+			metricsErr error
+			traceErr   error
+			streamErr  error
+			wg         sync.WaitGroup
+		)
+		if srv.srvHTTP != nil {
+			wg.Go(func() {
+				httpErr = srv.srvHTTP.ShutdownWithTimeout(timeout)
+			})
+		}
+		if srv.srvMetrics != nil {
+			wg.Go(func() {
+				metricsErr = srv.srvMetrics.ShutdownWithTimeout(timeout)
+			})
+		}
+		wg.Wait()
+		if srv.tracerProvider != nil {
+			traceErr = srv.tracerProvider.Shutdown(shutdownCtx)
+		}
+		streamsDone := make(chan struct{})
+		go func() {
+			srv.streamsWG.Wait()
+			close(streamsDone)
+		}()
+		select {
+		case <-streamsDone:
+		case <-shutdownCtx.Done():
+			streamErr = shutdownCtx.Err()
+		}
+		srv.shutdownErr = errors.Join(httpErr, metricsErr, traceErr, streamErr)
+	})
+	err = srv.shutdownErr
+	return
+}
+
+func (srv *Server) WithTrace(ctx context.Context, appName string, endpoint string, attributes ...attribute.KeyValue) *Server {
+
+	srv.tracerProvider = tracer.Init(ctx, appName, endpoint, srv.traceSampler, srv.traceInsecure, attributes...)
+	if srv.httpMatrix != nil {
+		srv.httpMatrix = srv.httpMatrix.WithTrace()
+	}
+	if srv.httpREST != nil {
+		srv.httpREST = srv.httpREST.WithTrace()
+	}
+	if srv.httpRPC != nil {
+		srv.httpRPC = srv.httpRPC.WithTrace()
+	}
+	return srv
+}
+
+func (srv *Server) clientIDMiddleware(ftx *fiber.Ctx) error {
+	clientID := srv.boundClientID(normalizeClientID(ftx.Get("X-Client-Id")))
 	ctx := ftx.UserContext()
 	ftx.SetUserContext(srvctx.WithCtx(ctx, srvctx.ClientID(clientID)))
 	return ftx.Next()
 }
 
+func (srv *Server) bearerMiddleware(ftx *fiber.Ctx) (err error) {
+	if srv.auth == nil {
+		return ftx.Next()
+	}
+	if strings.HasPrefix(ftx.Path(), "/.well-known/") {
+		return ftx.Next()
+	}
+	header := ftx.Get("Authorization")
+	const prefix = "Bearer "
+	if len(header) < len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {
+		return srv.denyBearer(ftx, "missing", "")
+	}
+	token := strings.TrimSpace(header[len(prefix):])
+	var subject string
+	var out context.Context
+	if out, subject, err = srv.auth.Authenticate(ftx.UserContext(), token); err != nil {
+		reason := "invalid"
+		if errors.Is(err, errBearerForbidden) {
+			reason = "forbidden"
+		}
+		return srv.denyBearer(ftx, reason, subject)
+	}
+	ftx.SetUserContext(srvctx.WithCtx(out, srvctx.Subject(subject)))
+	return ftx.Next()
+}
+func (srv *Server) denyBearer(ftx *fiber.Ctx, reason string, subject string) (err error) {
+	if srv.log != nil {
+		attrs := []any{"reason", reason}
+		if subject != "" {
+			attrs = append(attrs, "subject", subject)
+		}
+		srv.log.Warn("auth denied", attrs...)
+	}
+	if srv.metrics != nil {
+		srv.metrics.AuthDenied.WithLabelValues(reason).Inc()
+	}
+	if reason == "forbidden" {
+		return ftx.Status(fiber.StatusForbidden).SendString("forbidden")
+	}
+	if srv.authChallenge != "" {
+		ftx.Set("WWW-Authenticate", srv.authChallenge)
+	}
+	return ftx.Status(fiber.StatusUnauthorized).SendString("unauthorized")
+}
+func (srv *Server) resourceMetadata(ftx *fiber.Ctx) (err error) {
+	if len(srv.authMetadata) == 0 {
+		return ftx.Status(fiber.StatusInternalServerError).SendString("resource metadata is not configured")
+	}
+	ftx.Set("Content-Type", "application/json")
+	ftx.Set("Cache-Control", "public, max-age=300")
+	return ftx.Send(srv.authMetadata)
+}
+
 func (srv *Server) inFlightMiddleware(ftx *fiber.Ctx) error {
 	if srv.metrics != nil {
-		path := strings.Clone(ftx.Path())
+		path := metricRoutePath(ftx)
 		clientID := srvctx.GetClientID(ftx.UserContext())
 		srv.metrics.RequestsInFlight.WithLabelValues(path, clientID).Inc()
 		defer srv.metrics.RequestsInFlight.WithLabelValues(path, clientID).Dec()
@@ -275,13 +494,19 @@ func (srv *Server) requestDurationMiddleware(ftx *fiber.Ctx) error {
 
 func (srv *Server) WithMetrics() *Server {
 	if srv.metrics == nil {
-		srv.metrics = NewMetrics()
+		srv.metrics = newMetrics(srv.durationBuckets, srv.latencyBuckets)
 	}
 	if srv.httpEnums != nil {
 		srv.httpEnums = srv.httpEnums.WithMetrics(srv.metrics)
 	}
 	if srv.httpHybrid != nil {
 		srv.httpHybrid = srv.httpHybrid.WithMetrics(srv.metrics)
+	}
+	if srv.httpLive != nil {
+		srv.httpLive = srv.httpLive.WithMetrics(srv.metrics)
+	}
+	if srv.httpLiveMapping != nil {
+		srv.httpLiveMapping = srv.httpLiveMapping.WithMetrics(srv.metrics)
 	}
 	if srv.httpMatrix != nil {
 		srv.httpMatrix = srv.httpMatrix.WithMetrics(srv.metrics)
@@ -302,6 +527,74 @@ func (srv *Server) WithMetrics() *Server {
 		srv.httpShapes = srv.httpShapes.WithMetrics(srv.metrics)
 	}
 	return srv
+}
+
+func (srv *Server) acquireWS() (ok bool) {
+
+	if srv.maxWSConnections <= 0 {
+		ok = true
+		return
+	}
+	for {
+		current := srv.wsConnections.Load()
+		if current >= int64(srv.maxWSConnections) {
+			return
+		}
+		if srv.wsConnections.CompareAndSwap(current, current+1) {
+			ok = true
+			return
+		}
+	}
+}
+
+func (srv *Server) releaseWS() {
+
+	if srv.maxWSConnections <= 0 {
+		return
+	}
+	srv.wsConnections.Add(-1)
+}
+
+func (srv *Server) acquireSSE() (ok bool) {
+
+	if srv.maxSSEConnections <= 0 {
+		ok = true
+		return
+	}
+	for {
+		current := srv.sseConnections.Load()
+		if current >= int64(srv.maxSSEConnections) {
+			return
+		}
+		if srv.sseConnections.CompareAndSwap(current, current+1) {
+			ok = true
+			return
+		}
+	}
+}
+
+func (srv *Server) releaseSSE() {
+
+	if srv.maxSSEConnections <= 0 {
+		return
+	}
+	srv.sseConnections.Add(-1)
+}
+
+func (srv *Server) effectiveSSEHeartbeat() (heartbeat time.Duration) {
+
+	heartbeat = srv.sseHeartbeat
+	if heartbeat > 0 {
+		return
+	}
+	if srv.streamWriteTimeout <= 0 {
+		return
+	}
+	heartbeat = srv.streamWriteTimeout / 2
+	if heartbeat > stream.DefaultSSEHeartbeat {
+		heartbeat = stream.DefaultSSEHeartbeat
+	}
+	return
 }
 
 func (srv *Server) Enums() *httpEnums {

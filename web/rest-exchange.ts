@@ -2,286 +2,249 @@
 
 export namespace dto {
     export interface Annotated {
-        id: string;
-        internal: string;
-        name: string;
-        note: string;
-        secret: string;
-        status: string;
-    }
-
-    export interface AnnotatedInline {
-        value: string;
-    }
-
-    export type AttrFilter = filters.AttrFilter;
-
-    export interface ChatIn {
-        text: string;
-    }
-
-    export interface ChatOut {
-        echo: boolean;
-        text: string;
-    }
-
-    export type Count = number;
-
-    export interface Entity {
-        count: dto.Count;
-        filter: dto.AttrFilter;
-        id: dto.ID;
-        tags?: string[];
-    }
-
-    export interface EnumPayload {
-        optional?: dto.Role;
-        priority: dto.Priority;
-        role: dto.Role;
-        roles?: dto.Role[];
-    }
-
-    export interface Event {
-        id: string;
-        message: string;
-    }
-
-    export type ID = string;
-
-    export interface Item {
-        id: string;
-        name: string;
-    }
-
-    export type Priority = 2 | 0 | 1;
-    export type Role = "admin" | "guest" | "user" | "hidden";
-
-    export interface Sample {
-        name: string;
-        value: number;
-    }
-
-    export interface Tick {
-        meta: string;
-        price: number;
-        symbol: string;
-    }
+    id:string;
+    internal:string;
+    name:string;
+    note:string;
+    secret:string;
+    status:string;
 }
-export type Annotated = dto.Annotated;
-export type AnnotatedInline = dto.AnnotatedInline;
-export type AttrFilter = dto.AttrFilter;
-export type ChatIn = dto.ChatIn;
-export type ChatOut = dto.ChatOut;
-export type Count = dto.Count;
-export type Entity = dto.Entity;
-export type EnumPayload = dto.EnumPayload;
-export type Event = dto.Event;
-export type ID = dto.ID;
-export type Item = dto.Item;
-export type Priority = dto.Priority;
-export type Role = dto.Role;
-export type Sample = dto.Sample;
-export type Tick = dto.Tick;
+    export interface AnnotatedInline {
+    value:string;
+}
+    export type AttrFilter =filters.AttrFilter;
+    export interface ChatIn {
+    text:string;
+}
+    export interface ChatOut {
+    echo:boolean;
+    text:string;
+}
+    export type Count =number;
+    export interface Entity {
+    count:dto.Count;
+    filter:dto.AttrFilter;
+    id:dto.ID;
+    tags?:string[];
+}
+    export interface EnumPayload {
+    optional?:dto.Role;
+    priority:dto.Priority;
+    role:dto.Role;
+    roles?:dto.Role[];
+}
+    export interface Event {
+    id:string;
+    message:string;
+}
+    export type ID =string;
+    export interface Item {
+    id:string;
+    name:string;
+}
+    export type Priority =2 | 0 | 1;
+    export type Role ="admin" | "guest" | "user" | "hidden";
+    export interface Sample {
+    name:string;
+    value:number;
+}
+    export interface Tick {
+    meta:string;
+    price:number;
+    symbol:string;
+}
+}
+export type Annotated =dto.Annotated;
+export type AnnotatedInline =dto.AnnotatedInline;
+export type AttrFilter =dto.AttrFilter;
+export type ChatIn =dto.ChatIn;
+export type ChatOut =dto.ChatOut;
+export type Count =dto.Count;
+export type Entity =dto.Entity;
+export type EnumPayload =dto.EnumPayload;
+export type Event =dto.Event;
+export type ID =dto.ID;
+export type Item =dto.Item;
+export type Priority =dto.Priority;
+export type Role =dto.Role;
+export type Sample =dto.Sample;
+export type Tick =dto.Tick;
 export namespace filters {
     export interface AttrFilter {
-        objects?: string[];
-        scope: string;
-        subjects?: string[];
-    }
+    objects?:string[];
+    scope:string;
+    subjects?:string[];
+}
 }
 // Request type for REST.GetByPath
 // GetByPath — GET с параметром пути (:id).
 // Formal exchange type, please do not delete.
-export type RequestRESTGetByPath = Record<string, never>;
+export type RequestRESTGetByPath =Record<string, never>;
 // Response type for REST.GetByPath
 // GetByPath — GET с параметром пути (:id).
 export interface ResponseRESTGetByPath {
-    item: dto.Item | null;
+    item:dto.Item | null;
 }
-
 // Request type for REST.GetByQuery
 // GetByQuery — GET с query-параметром.
 export interface RequestRESTGetByQuery {
-    q: string;
+    q:string;
 }
-
 // Response type for REST.GetByQuery
 // GetByQuery — GET с query-параметром.
 export interface ResponseRESTGetByQuery {
-    items: dto.Item[] | null;
+    items:dto.Item[] | null;
 }
-
 // Request type for REST.PostBody
 // PostBody — POST с JSON body.
 export interface RequestRESTPostBody {
-    body: dto.Item;
+    body:dto.Item;
 }
-
 // Response type for REST.PostBody
 // PostBody — POST с JSON body.
 export interface ResponseRESTPostBody {
-    item: dto.Item | null;
+    item:dto.Item | null;
 }
-
 // Request type for REST.Put
 // Put — PUT с path и body.
 export interface RequestRESTPut {
-    body: dto.Item;
+    body:dto.Item;
 }
-
 // Response type for REST.Put
 // Put — PUT с path и body.
 export interface ResponseRESTPut {
-    item: dto.Item | null;
+    item:dto.Item | null;
 }
-
 // Request type for REST.Patch
 // Patch — PATCH с path и body.
 export interface RequestRESTPatch {
-    id: string;
-    body: dto.Item;
+    id:string;
+    body:dto.Item;
 }
-
 // Response type for REST.Patch
 // Patch — PATCH с path и body.
 export interface ResponseRESTPatch {
-    item: dto.Item | null;
+    item:dto.Item | null;
 }
-
 // Request type for REST.Delete
 // Delete — DELETE с path.
 // Formal exchange type, please do not delete.
-export type RequestRESTDelete = Record<string, never>;
+export type RequestRESTDelete =Record<string, never>;
 // Response type for REST.Delete
 // Delete — DELETE с path.
 // Formal exchange type, please do not delete.
-export type ResponseRESTDelete = void;
+export type ResponseRESTDelete =void;
 // Request type for REST.GetWithHeader
 // GetWithHeader — GET, аргумент из заголовка (explicit).
 // Formal exchange type, please do not delete.
-export type RequestRESTGetWithHeader = Record<string, never>;
+export type RequestRESTGetWithHeader =Record<string, never>;
 // Response type for REST.GetWithHeader
 // GetWithHeader — GET, аргумент из заголовка (explicit).
 export interface ResponseRESTGetWithHeader {
-    value: string;
+    value:string;
 }
-
 // Request type for REST.GetWithCookie
 // GetWithCookie — GET, аргумент из cookie (explicit).
 // Formal exchange type, please do not delete.
-export type RequestRESTGetWithCookie = Record<string, never>;
+export type RequestRESTGetWithCookie =Record<string, never>;
 // Response type for REST.GetWithCookie
 // GetWithCookie — GET, аргумент из cookie (explicit).
 export interface ResponseRESTGetWithCookie {
-    value: string;
+    value:string;
 }
-
 // Request type for REST.Upload
 // Upload — один io.Reader: тело запроса одним потоком (не multipart).
 export interface RequestRESTUpload {
-    file: any;
+    file:any;
 }
-
 // Response type for REST.Upload
 // Upload — один io.Reader: тело запроса одним потоком (не multipart).
 export interface ResponseRESTUpload {
-    result: string;
+    result:string;
 }
-
 // Request type for REST.Download
 // Download — один io.ReadCloser: тело ответа одним потоком (не multipart).
 // Formal exchange type, please do not delete.
-export type RequestRESTDownload = Record<string, never>;
+export type RequestRESTDownload =Record<string, never>;
 // Response type for REST.Download
 // Download — один io.ReadCloser: тело ответа одним потоком (не multipart).
 export interface ResponseRESTDownload {
-    file: any;
+    file:any;
 }
-
 // Request type for REST.Pipe
 // Pipe — in io.Reader, out io.ReadCloser: поток через (request body → response body).
 export interface RequestRESTPipe {
-    input: any;
+    input:any;
 }
-
 // Response type for REST.Pipe
 // Pipe — in io.Reader, out io.ReadCloser: поток через (request body → response body).
 export interface ResponseRESTPipe {
-    out: any;
+    out:any;
 }
-
 // Request type for REST.MultipartUpload
 // MultipartUpload — один io.Reader + http-multipart (одна часть multipart).
 export interface RequestRESTMultipartUpload {
-    file: any;
+    file:any;
 }
-
 // Response type for REST.MultipartUpload
 // MultipartUpload — один io.Reader + http-multipart (одна часть multipart).
 export interface ResponseRESTMultipartUpload {
-    id: string;
+    id:string;
 }
-
 // Request type for REST.MultipartUploadMulti
 // MultipartUploadMulti — несколько io.Reader → multipart (несколько частей).
 export interface RequestRESTMultipartUploadMulti {
-    partA: any;
-    partB: any;
+    partA:any;
+    partB:any;
 }
-
 // Response type for REST.MultipartUploadMulti
 // MultipartUploadMulti — несколько io.Reader → multipart (несколько частей).
 export interface ResponseRESTMultipartUploadMulti {
-    id: string;
+    id:string;
 }
-
 // Request type for REST.DownloadMultipart
 // DownloadMultipart — несколько io.ReadCloser → multipart ответ.
 // Formal exchange type, please do not delete.
-export type RequestRESTDownloadMultipart = Record<string, never>;
+export type RequestRESTDownloadMultipart =Record<string, never>;
 // Response type for REST.DownloadMultipart
 // DownloadMultipart — несколько io.ReadCloser → multipart ответ.
 export interface ResponseRESTDownloadMultipart {
-    part1: any;
-    part2: any;
+    part1:any;
+    part2:any;
 }
-
 // Request type for REST.PostWithSuccess
 // PostWithSuccess — кастомный код успеха http-success=201.
 export interface RequestRESTPostWithSuccess {
-    body: dto.Item;
+    body:dto.Item;
 }
-
 // Response type for REST.PostWithSuccess
 // PostWithSuccess — кастомный код успеха http-success=201.
 export interface ResponseRESTPostWithSuccess {
-    item: dto.Item | null;
+    item:dto.Item | null;
 }
-
 // Request type for REST.ReturnsError
 // ReturnsError — возвращает errs.NotFound (проверка маппинга ошибок).
 // Formal exchange type, please do not delete.
-export type RequestRESTReturnsError = Record<string, never>;
+export type RequestRESTReturnsError =Record<string, never>;
 // Response type for REST.ReturnsError
 // ReturnsError — возвращает errs.NotFound (проверка маппинга ошибок).
 // Formal exchange type, please do not delete.
-export type ResponseRESTReturnsError = void;
+export type ResponseRESTReturnsError =void;
 // Request type for REST.OptionsProbe
 // OptionsProbe — OPTIONS для проверки http-method.
 // Formal exchange type, please do not delete.
-export type RequestRESTOptionsProbe = Record<string, never>;
+export type RequestRESTOptionsProbe =Record<string, never>;
 // Response type for REST.OptionsProbe
 // OptionsProbe — OPTIONS для проверки http-method.
 // Formal exchange type, please do not delete.
-export type ResponseRESTOptionsProbe = void;
+export type ResponseRESTOptionsProbe =void;
 // Request type for REST.XmlRoundTrip
 // XmlRoundTrip — XML request/response content types.
 export interface RequestRESTXmlRoundTrip {
-    payload: string;
+    payload:string;
 }
-
 // Response type for REST.XmlRoundTrip
 // XmlRoundTrip — XML request/response content types.
 export interface ResponseRESTXmlRoundTrip {
-    out: string;
+    out:string;
 }

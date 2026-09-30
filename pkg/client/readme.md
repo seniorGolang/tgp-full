@@ -7,6 +7,8 @@
   
 - [BytesEvents](#contract-bytesevents)
   
+- [CborEvents](#contract-cborevents)
+  
 - [Enums](#contract-enums)
   
   - [POST /api/v1/enums/payload](#contract-enums-post-api-v1-enums-payload)
@@ -47,6 +49,8 @@
   
   - [POST /api/v1/annotations/form](#contract-matrix-post-api-v1-annotations-form)
   
+  - [POST /api/v1/annotations/form-roundtrip](#contract-matrix-post-api-v1-annotations-form-roundtrip)
+  
   - [POST /api/v1/annotations/dto](#contract-matrix-post-api-v1-annotations-dto)
   
   - [GET /api/v1/annotations/inline-struct](#contract-matrix-get-api-v1-annotations-inline-struct)
@@ -61,15 +65,29 @@
   
   - [GET /api/v1/annotations/result-header](#contract-matrix-get-api-v1-annotations-result-header)
   
+  - [GET /api/v1/annotations/result-ids-header](#contract-matrix-get-api-v1-annotations-result-ids-header)
+  
+  - [GET /api/v1/annotations/parse-header](#contract-matrix-get-api-v1-annotations-parse-header)
+  
 - [Modes](#contract-modes)
   
   - [POST /api/v1/modes/body-header](#contract-modes-post-api-v1-modes-body-header)
+  
+  - [GET /api/v1/modes/explicit-header](#contract-modes-get-api-v1-modes-explicit-header)
   
   - [GET /api/v1/modes/implicit-header](#contract-modes-get-api-v1-modes-implicit-header)
   
   - [GET /api/v1/modes/explicit-cookie](#contract-modes-get-api-v1-modes-explicit-cookie)
   
+  - [GET /api/v1/modes/implicit-cookie](#contract-modes-get-api-v1-modes-implicit-cookie)
+  
   - [POST /api/v1/modes/body-cookie](#contract-modes-post-api-v1-modes-body-cookie)
+  
+  - [GET /api/v1/modes/explicit-query](#contract-modes-get-api-v1-modes-explicit-query)
+  
+  - [GET /api/v1/modes/implicit-query](#contract-modes-get-api-v1-modes-implicit-query)
+  
+  - [POST /api/v1/modes/body-query](#contract-modes-post-api-v1-modes-body-query)
   
 - [OrderEvents](#contract-orderevents)
   
@@ -148,6 +166,10 @@
   - [ParseFilterDirect](#contract-shapes-parsefilterdirect)
   
   - [POST /api/v1/shapes/entity](#contract-shapes-post-api-v1-shapes-entity)
+  
+- [XmlEvents](#contract-xmlevents)
+  
+- [YamlEvents](#contract-yamlevents)
   
   
 **Типы данных:**
@@ -351,7 +373,7 @@ func main() {
   
 **Поддерживаемые опции клиента:**
   
-- **`DecodeError`** - Декодер JSON-RPC error из ответа; по умолчанию errorJsonRPC
+- **`DecodeError`** - Декодер JSON-RPC error из ответа; по умолчанию errorJSONRPC
   
   Сигнатура: `func DecodeError(decoder ErrorDecoder) Option`
   
@@ -483,9 +505,20 @@ client := client.New("http://localhost:9000",
 )
 ```
   
+- **`LatencyBuckets`** - Задаёт бакеты гистограммы client_requests_latency_seconds (до WithMetrics)
+  
+  Сигнатура: `func LatencyBuckets(buckets ...float64) (opt Option)`
+  
+```go
+client := client.New("http://localhost:9000",
+    client.LatencyBuckets(0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 5, 10),
+    client.WithMetrics(),
+)
+```
+  
 - **`WithMetrics`** - Включает сбор Prometheus метрик
   
-  Сигнатура: `func WithMetrics() Option`
+  Сигнатура: `func WithMetrics() (opt Option)`
   
 ```go
 client := client.New("http://localhost:9000",
@@ -498,6 +531,12 @@ client := client.New("http://localhost:9000",
   
 ## BytesEvents
 BytesEvents — встроенный kafka-codec=bytes (сырое тело, без JSON).
+  
+---
+<a id="contract-cborevents"></a>
+  
+## CborEvents
+CborEvents — встроенный kafka-codec=cbor.
   
 ---
 <a id="contract-enums"></a>
@@ -693,7 +732,7 @@ LiveMapping — матрица HTTP-маппингов на stream=server (WS up
 <a id="contract-matrix"></a>
   
 ## Matrix
-Annotations — матрица аннотаций для swagger, server и клиентов.
+Matrix — матрица аннотаций для swagger, server и клиентов.
   
 <a id="contract-matrix-get-api-v1-annotations-header-required"></a>
   
@@ -828,6 +867,36 @@ func (s *ClientMatrixHTTP) FormBody(ctx context.Context, name string, optionalNo
 |---------|---------|---------|---------|
 | `name` | `string` |  | - |
 | `optionalNote` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `displayName` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-matrix-post-api-v1-annotations-form-roundtrip"></a>
+  
+### POST /api/v1/annotations/form-roundtrip
+**Описание:** Form-urlencoded request and response
+  
+FormRoundTrip — form request и form response.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientMatrixHTTP) FormRoundTrip(ctx context.Context, name string, note string) (displayName string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `name` | `string` |  | - |
+| `note` | `string` |  | - |
 
   
 **Возвращаемые значения:**
@@ -997,6 +1066,57 @@ func (s *ClientMatrixHTTP) ResultHeader(ctx context.Context) (correlationId stri
 
   
   
+<a id="contract-matrix-get-api-v1-annotations-result-ids-header"></a>
+  
+### GET /api/v1/annotations/result-ids-header
+**Описание:** CSV ids mapped to response header
+  
+ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientMatrixHTTP) ResultIDsHeader(ctx context.Context) (ids []int64, err error)
+```
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ids` | `[]int64` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-matrix-get-api-v1-annotations-parse-header"></a>
+  
+### GET /api/v1/annotations/parse-header
+**Описание:** Strict Parse for typed header
+  
+ParseHeader — header со строгим token.Parse.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientMatrixHTTP) ParseHeader(ctx context.Context, code token.Code) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `code` | `token.Code` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
 ---
 <a id="contract-modes"></a>
   
@@ -1022,6 +1142,35 @@ func (s *ClientModesHTTP) BodyHeader(ctx context.Context, token string, body dto
 |---------|---------|---------|---------|
 | `token` | `string` |  | - |
 | `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-get-api-v1-modes-explicit-header"></a>
+  
+### GET /api/v1/modes/explicit-header
+**Описание:** Explicit header mode
+  
+ExplicitHeader — header в режиме explicit.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) ExplicitHeader(ctx context.Context, token string) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `token` | `string` |  | - |
 
   
 **Возвращаемые значения:**
@@ -1091,6 +1240,35 @@ func (s *ClientModesHTTP) ExplicitCookie(ctx context.Context, session string) (o
 
   
   
+<a id="contract-modes-get-api-v1-modes-implicit-cookie"></a>
+  
+### GET /api/v1/modes/implicit-cookie
+**Описание:** Implicit cookie mode
+  
+ImplicitCookie — cookie в режиме implicit.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) ImplicitCookie(ctx context.Context, session string) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `session` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
 <a id="contract-modes-post-api-v1-modes-body-cookie"></a>
   
 ### POST /api/v1/modes/body-cookie
@@ -1109,6 +1287,94 @@ func (s *ClientModesHTTP) BodyCookie(ctx context.Context, ref string, body dto.I
 | Имя | Тип | Описание | Ссылка на тип |
 |---------|---------|---------|---------|
 | `ref` | `string` |  | - |
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-get-api-v1-modes-explicit-query"></a>
+  
+### GET /api/v1/modes/explicit-query
+**Описание:** Explicit query mode
+  
+ExplicitArgs — query в режиме explicit.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) ExplicitArgs(ctx context.Context, q string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `q` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-get-api-v1-modes-implicit-query"></a>
+  
+### GET /api/v1/modes/implicit-query
+**Описание:** Implicit query mode
+  
+ImplicitArgs — query в режиме implicit.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) ImplicitArgs(ctx context.Context, filter string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `filter` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-post-api-v1-modes-body-query"></a>
+  
+### POST /api/v1/modes/body-query
+**Описание:** Body mode query
+  
+BodyArgs — query/arg в режиме body (overlay).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) BodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `q` | `string` |  | - |
 | `body` | `dto.Item` |  | [dto.Item](#type-item) |
 
   
@@ -1949,6 +2215,18 @@ func (s *ClientShapesHTTP) PostEntity(ctx context.Context, body dto.Entity) (res
   
   
 ---
+<a id="contract-xmlevents"></a>
+  
+## XmlEvents
+XmlEvents — встроенный kafka-codec=xml.
+  
+---
+<a id="contract-yamlevents"></a>
+  
+## YamlEvents
+YamlEvents — встроенный kafka-codec=yaml.
+  
+---
 <a id="общие-типы"></a>
   
 ## Общие типы
@@ -2086,7 +2364,7 @@ func callback2(err error) {
 <a id="json-rpc-ошибки"></a>
   
 ### JSON-RPC ошибки
-При JSON-RPC ошибке вызывается `ErrorDecoder` с `rpcResponse.Error.Raw()`; по умолчанию — `errorJsonRPC` (как в `error.go`). Свой тип — `DecodeError`.
+При JSON-RPC ошибке вызывается `ErrorDecoder` с `rpcResponse.Error.Raw()`; по умолчанию — `errorJSONRPC` (как в `error.go`). Свой тип — `DecodeError`.
 ```go
 package main
 

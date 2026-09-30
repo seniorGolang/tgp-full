@@ -1,9 +1,9 @@
 {
     "openapi": "3.0.0",
     "info": {
-        "title": "test server service API",
-        "description": "Integration test API demonstrating all plugin annotation formats",
-        "version": "v1.0.9"
+        "title": "tgp-full demo API",
+        "description": "Demonstration of tgp-go plugin capabilities and annotation formats",
+        "version": "v1.1.0"
     },
     "servers": [
         {
@@ -22,7 +22,7 @@
         },
         {
             "name": "AnnotationsOverride",
-            "description": "Контракт для проверки всех форматов аннотаций плагинов"
+            "description": "Контракт Matrix демонстрирует полный набор форматов `@tg`-аннотаций для\nHTTP: required-параметры, form-urlencoded, inline, deprecated, result→header,\nCSV в response header и строгий `Parse` для доменного типа.\n\nТекст этой секции подставляется в OpenAPI через `file:docs/api.md#Matrix`."
         },
         {
             "name": "Hybrid",
@@ -1019,6 +1019,39 @@
                 }
             }
         },
+        "/api/v1/annotations/form-roundtrip": {
+            "post": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Form-urlencoded request and response",
+                "description": "Round-trip `application/x-www-form-urlencoded`: тело запроса и ответа кодируются\nкак form, имена полей задаются тегами `form:`.",
+                "operationId": "MatrixFormRoundTrip",
+                "requestBody": {
+                    "description": "Round-trip `application/x-www-form-urlencoded`: тело запроса и ответа кодируются\nкак form, имена полей задаются тегами `form:`.",
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MatrixFormRoundTripRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/x-www-form-urlencoded": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MatrixFormRoundTripResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/annotations/header-required": {
             "get": {
                 "tags": [
@@ -1129,6 +1162,37 @@
                 }
             }
         },
+        "/api/v1/annotations/parse-header": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "Strict Parse for typed header",
+                "description": "ParseHeader — header со строгим token.Parse.",
+                "operationId": "MatrixParseHeader",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Parse-Code",
+                        "required": true,
+                        "schema": {}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MatrixParseHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/annotations/query-optional": {
             "get": {
                 "tags": [
@@ -1224,6 +1288,39 @@
                             "X-Correlation-Id": {
                                 "schema": {
                                     "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/annotations/result-ids-header": {
+            "get": {
+                "tags": [
+                    "Annotations",
+                    "demo"
+                ],
+                "summary": "CSV ids mapped to response header",
+                "description": "ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).",
+                "operationId": "MatrixResultIDsHeader",
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MatrixResultIDsHeaderResponse"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "X-Item-Ids": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    }
                                 }
                             }
                         }
@@ -1779,6 +1876,48 @@
                 }
             }
         },
+        "/api/v1/modes/body-query": {
+            "post": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Body mode query",
+                "description": "BodyArgs — query/arg в режиме body (overlay).",
+                "operationId": "ModesBodyArgs",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "BodyArgs — query/arg в режиме body (overlay).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ModesBodyArgsRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesBodyArgsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/modes/explicit-cookie": {
             "get": {
                 "tags": [
@@ -1810,6 +1949,100 @@
                 }
             }
         },
+        "/api/v1/modes/explicit-header": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Explicit header mode",
+                "description": "ExplicitHeader — header в режиме explicit.",
+                "operationId": "ModesExplicitHeader",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesExplicitHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/explicit-query": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Explicit query mode",
+                "description": "ExplicitArgs — query в режиме explicit.",
+                "operationId": "ModesExplicitArgs",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesExplicitArgsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/implicit-cookie": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Implicit cookie mode",
+                "description": "ImplicitCookie — cookie в режиме implicit.",
+                "operationId": "ModesImplicitCookie",
+                "parameters": [
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesImplicitCookieResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/modes/implicit-header": {
             "get": {
                 "tags": [
@@ -1834,6 +2067,38 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ModesImplicitHeaderResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/implicit-query": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Implicit query mode",
+                "description": "ImplicitArgs — query в режиме implicit.",
+                "operationId": "ModesImplicitArgs",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "filter",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesImplicitArgsResponse"
                                 }
                             }
                         }
@@ -3276,6 +3541,59 @@
                     }
                 }
             },
+            "MatrixFormRoundTripRequest": {
+                "type": "object",
+                "required": [
+                    "displayName"
+                ],
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "MatrixFormRoundTripRequestBody": {
+                "type": "object",
+                "required": [
+                    "displayName"
+                ],
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "MatrixFormRoundTripResponse": {
+                "type": "object",
+                "required": [
+                    "displayName"
+                ],
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    }
+                }
+            },
             "MatrixHeaderRequiredRequest": {
                 "type": "object",
                 "required": [
@@ -3336,6 +3654,26 @@
                 ],
                 "properties": {
                     "tag": {
+                        "type": "string"
+                    }
+                }
+            },
+            "MatrixParseHeaderRequest": {
+                "type": "object",
+                "required": [
+                    "code"
+                ],
+                "properties": {
+                    "code": {}
+                }
+            },
+            "MatrixParseHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
                         "type": "string"
                     }
                 }
@@ -3435,6 +3773,60 @@
                     }
                 }
             },
+            "MatrixResultIDsHeaderRequest": {
+                "type": "object"
+            },
+            "MatrixResultIDsHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "ids"
+                ],
+                "properties": {
+                    "ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                }
+            },
+            "ModesBodyArgsRequest": {
+                "type": "object",
+                "required": [
+                    "q",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "q": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesBodyArgsRequestBody": {
+                "type": "object",
+                "required": [
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    }
+                }
+            },
+            "ModesBodyArgsResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
             "ModesBodyCookieRequest": {
                 "type": "object",
                 "required": [
@@ -3517,6 +3909,28 @@
                     }
                 }
             },
+            "ModesExplicitArgsRequest": {
+                "type": "object",
+                "required": [
+                    "q"
+                ],
+                "properties": {
+                    "q": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesExplicitArgsResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
             "ModesExplicitCookieRequest": {
                 "type": "object",
                 "required": [
@@ -3529,6 +3943,72 @@
                 }
             },
             "ModesExplicitCookieResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesExplicitHeaderRequest": {
+                "type": "object",
+                "required": [
+                    "token"
+                ],
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesExplicitHeaderResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesImplicitArgsRequest": {
+                "type": "object",
+                "required": [
+                    "filter"
+                ],
+                "properties": {
+                    "filter": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesImplicitArgsResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesImplicitCookieRequest": {
+                "type": "object",
+                "required": [
+                    "session"
+                ],
+                "properties": {
+                    "session": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesImplicitCookieResponse": {
                 "type": "object",
                 "required": [
                     "ok"
@@ -4484,7 +4964,26 @@
             },
             "http_bearer": {
                 "type": "http",
-                "scheme": "bearer"
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
+            },
+            "oauth2_clientcredentials": {
+                "type": "oauth2",
+                "flows": {
+                    "clientCredentials": {
+                        "tokenUrl": "{authorizationServer}"
+                    }
+                },
+                "x-grant-type": "urn:ietf:params:oauth:grant-type:jwt-bearer"
+            },
+            "oauth2_tokenexchange": {
+                "type": "oauth2",
+                "flows": {
+                    "clientCredentials": {
+                        "tokenUrl": "{authorizationServer}"
+                    }
+                },
+                "x-grant-type": "urn:ietf:params:oauth:grant-type:token-exchange"
             }
         }
     },

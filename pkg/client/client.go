@@ -9,8 +9,11 @@ import (
 	"time"
 
 	"demo/pkg/client/jsonrpc"
+	"demo/pkg/client/token"
 
+	"github.com/gorilla/websocket"
 	"github.com/prometheus/client_golang/prometheus"
+	"golang.org/x/oauth2"
 )
 
 type Client struct {
@@ -18,6 +21,9 @@ type Client struct {
 	endpoint string
 
 	httpClient *http.Client
+
+	webSocketDialer *websocket.Dialer
+	maxSSEEventSize int
 
 	rpc     *jsonrpc.ClientRPC
 	rpcOpts []jsonrpc.Option
@@ -32,8 +38,16 @@ type Client struct {
 	beforeRequest  func(context.Context, *http.Request) context.Context
 	afterRequest   func(context.Context, *http.Response) (err error)
 
-	metrics    *Metrics
-	metricsReg *prometheus.Registry
+	tokenRetry     []token.RetryOption
+	resourceObtain token.ObtainFunc
+
+	tokenURL  string
+	assertion token.Assertion
+	authSkip  bool
+
+	metrics        *Metrics
+	metricsReg     *prometheus.Registry
+	latencyBuckets []float64
 }
 
 var (
@@ -65,27 +79,61 @@ func New(endpoint string, opts ...Option) (cli *Client) {
 		ResponseHeaderTimeout: time.Second * 10,
 		TLSHandshakeTimeout:   time.Second * 10,
 	}
-	defaultClient := &http.Client{
-		Timeout:   time.Second * 30,
-		Transport: defaultTransport,
-	}
+	defaultClient := &http.Client{Transport: defaultTransport}
+	defaultWebSocketDialer := *websocket.DefaultDialer
 	cli = &Client{
-		afterRequest:   nil,
-		beforeRequest:  nil,
-		endpoint:       endpoint,
-		headersFromCtx: []any{},
-		httpClient:     defaultClient,
-		logOnError:     false,
-		logRequests:    false,
-		name:           name,
+		afterRequest:    nil,
+		beforeRequest:   nil,
+		endpoint:        endpoint,
+		headersFromCtx:  []any{},
+		httpClient:      defaultClient,
+		logOnError:      false,
+		logRequests:     false,
+		maxSSEEventSize: 1048576,
+		name:            name,
+		webSocketDialer: &defaultWebSocketDialer,
 	}
 	cli.errorDecoder = defaultErrorDecoder
 	cli.httpErrorDecoder = defaultHTTPErrorDecoder
 	cli.applyOpts(opts)
+	cli.wireResourceAuth()
 	cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ClientHTTP(cli.httpClient))
 	cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ClientID(cli.name))
 	cli.rpc = jsonrpc.NewClient(endpoint, cli.rpcOpts...)
 	return
+}
+
+func (cli *Client) wireResourceAuth() {
+	if cli.httpClient == nil {
+		return
+	}
+	if cli.resourceObtain != nil {
+		cli.httpClient.Transport = token.Resource(cli.httpClient.Transport, cli.resourceObtain, cli.tokenRetry...)
+		return
+	}
+	if cli.authSkip {
+		return
+	}
+	if cli.tokenURL == "" || cli.assertion.Subject == "" || cli.assertion.KeyID == "" || cli.assertion.PrivateKey == "" {
+		return
+	}
+	tokenURL := cli.tokenURL
+	assertion := cli.assertion
+	cli.httpClient.Transport = token.Resource(cli.httpClient.Transport, func(ctx context.Context, meta token.Metadata) (src oauth2.TokenSource, err error) {
+		var primary oauth2.TokenSource
+		if primary, err = token.JWTBearer(tokenURL, assertion); err != nil {
+			return
+		}
+		return token.Exchange(tokenURL, primary, meta.Audience)
+	}, cli.tokenRetry...)
+}
+
+func (cli *Client) applyDialAuth(ctx context.Context, dialHeader http.Header) (err error) {
+
+	if cli.httpClient == nil {
+		return
+	}
+	return token.SetAuthorization(ctx, cli.httpClient.Transport, dialHeader, cli.endpoint)
 }
 
 func (cli *Client) Enums() *ClientEnums {

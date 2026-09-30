@@ -8,7 +8,7 @@ import {HybridClient} from './hybrid';
 import {HybridHTTPClient} from './hybrid-http';
 import {resolveDefaultClientName} from './identity';
 import {JsonRpcClient} from './jsonrpc/client';
-import {type ID, type RequestRPC, type ResponseRPC} from './jsonrpc/utils/jsonrpc';
+import {type RequestRPC, type ResponseRPC, type ID} from './jsonrpc/utils/jsonrpc';
 import {LiveClient} from './live';
 import {LiveMappingClient} from './live-mapping';
 import {MatrixHTTPClient} from './matrix-http';
@@ -22,140 +22,207 @@ import {ShapesHTTPClient} from './shapes-http';
 
 // Base client for all services
 export class Client {
-    private rpcClient: JsonRpcClient;
-    private endpoint: string;
-    private options: ClientOptions;
+    private rpcClient:JsonRpcClient;
+    private endpoint:string;
+    private options:ClientOptions;
 
-    constructor(endpoint: string, opts?: Partial<ClientOptions>) {
-        this.endpoint = endpoint;
-        const defaultOptions: ClientOptions = {
-            url: endpoint
-            , clientName: resolveDefaultClientName()
-            , idGeneratorFn: () => {
-                return crypto.randomUUID();
-            }
-            , errorDecoder: defaultErrorDecoder
-            , httpErrorDecoder: defaultHTTPErrorDecoder
-        };
-        this.options = Object.assign({}, defaultOptions, opts || {});
-        this.rpcClient = new JsonRpcClient(this.options);
-    }
-
-    getRpcClient(): JsonRpcClient {
-        return this.rpcClient;
-    }
-
-    getEndpoint(): string {
-        return this.endpoint;
-    }
-
-    // Decodes JSON-RPC error object from response
-    decodeRPCError(errData: unknown): Error {
-        return this.options.errorDecoder!(errData);
-    }
-
-    // Decodes REST HTTP error response body
-    decodeHTTPError(statusCode: number, contentType: string, body: string): Error {
-        return this.options.httpErrorDecoder!(statusCode, contentType, body);
-    }
-
-    // Gets headers for the request, supporting both static headers and dynamic header functions
-    async getHeaders(): Promise<Record<string, string>> {
-        return buildClientHeaders(this.options);
-    }
-
-    // Executes a batch of JSON-RPC requests
-    async batch(requests: BatchRequest[]): Promise<void> {
-        const rpcRequests: RequestRPC[] = [];
-        const callbacks: Map<ID, RpcCallback> = new Map();
-        for (const request of requests) {
-            rpcRequests.push(request.rpcRequest);
-            if (request.retHandler !== undefined) {
-                callbacks.set(request.rpcRequest.id, request.retHandler);
-            }
-        }
-        const rpcResponses: Map<ID, ResponseRPC> | null = await this.rpcClient.callBatch(rpcRequests);
-        if (rpcResponses === null) {
-            for (const callback of callbacks.values()) {
-                callback(new Error("batch request failed"), null);
-            }
-            return;
-        }
-        for (const [id, response] of rpcResponses) {
-            const callback: RpcCallback | undefined = callbacks.get(id);
-            if (callback) {
-                if (response != null && response.error) {
-                    const rpcErr = this.decodeRPCError(response.error);
-                    callback(rpcErr, response);
-                }
-                if (response != null && !response.error) {
-                    callback(null, response);
-                }
-            }
-        }
-    }
-
-    enums(): EnumsClient {
-        return new EnumsClient(this);
-    }
-
-    enumsHTTP(): EnumsHTTPClient {
-        return new EnumsHTTPClient(this);
-    }
-
-    hybrid(): HybridClient {
-        return new HybridClient(this);
-    }
-
-    hybridHTTP(): HybridHTTPClient {
-        return new HybridHTTPClient(this);
-    }
-
-    live(): LiveClient {
-        return new LiveClient(this);
-    }
-
-    liveMapping(): LiveMappingClient {
-        return new LiveMappingClient(this);
-    }
-
-
-    matrixHTTP(): MatrixHTTPClient {
-        return new MatrixHTTPClient(this);
-    }
-
-
-    modesHTTP(): ModesHTTPClient {
-        return new ModesHTTPClient(this);
-    }
-
-
-    overridesHTTP(): OverridesHTTPClient {
-        return new OverridesHTTPClient(this);
-    }
-
-
-    restHTTP(): RESTHTTPClient {
-        return new RESTHTTPClient(this);
-    }
-
-    rpc(): RPCClient {
-        return new RPCClient(this);
-    }
-
-    shapes(): ShapesClient {
-        return new ShapesClient(this);
-    }
-
-    shapesHTTP(): ShapesHTTPClient {
-        return new ShapesHTTPClient(this);
-    }
-
+    constructor(endpoint:string, opts?:Partial<ClientOptions>) {
+    this.endpoint = endpoint;
+    const defaultOptions:ClientOptions =  {url:endpoint
+,clientName:resolveDefaultClientName()
+,idGeneratorFn:() => {
+    return crypto.randomUUID();
+}
+,errorDecoder:defaultErrorDecoder
+,httpErrorDecoder:defaultHTTPErrorDecoder
+ };
+    this.options = Object.assign( { }, defaultOptions, opts ||  { });
+    this.rpcClient = new JsonRpcClient(this.options);
 }
 
+    getRpcClient():JsonRpcClient {
+    return this.rpcClient;
+}
+
+    getEndpoint():string {
+    return this.endpoint;
+}
+
+    // Resolves a declared route against the endpoint path with overlapping segment collapse
+resolveURL(path:string, query?:Record<string, string>):string {
+    const url = new URL(this.endpoint);
+    const route = path.startsWith("/") ? path : ("/" + path);
+    url.pathname = this.joinEndpointPath(url.pathname, route);
+    url.search = "";
+    if (query) {
+        for (const [key, value] of Object.entries(query)) {
+    url.searchParams.set(key, value);
+}
+    }
+    return url.toString();
+}
+
+    private joinEndpointPath(basePath:string, routePath:string): string {
+    const base = this.splitEndpointPath(basePath);
+    const route = this.splitEndpointPath(routePath);
+    const overlap = this.endpointPathOverlap(base, route);
+    const out = base.slice(0, base.length - overlap).concat(route);
+    if (out.length === 0) {
+        return "/";
+    }
+    return "/" + out.join("/");
+}
+
+    private splitEndpointPath(raw:string): string[] {
+    const segments:string[] = [];
+    for (const part of raw.split("/")) {
+    if (part === "") {
+        continue;
+    }
+    segments.push(part);
+}
+    return segments;
+}
+
+    private endpointPathOverlap(base:string[], route:string[]): number {
+    let max = base.length;
+    if (route.length < max) {
+        max = route.length;
+    }
+    for (let n = max; n >= 1; n--) {
+    if (this.endpointPathSegmentsEqual(base.slice(base.length - n), route.slice(0, n))) {
+        return n;
+    }
+}
+    return 0;
+}
+
+    private endpointPathSegmentsEqual(left:string[], right:string[]): boolean {
+    if (left.length !== right.length) {
+        return false;
+    }
+    for (let i = 0; i < left.length; i++) {
+    if (left[i] !== right[i]) {
+        return false;
+    }
+}
+    return true;
+}
+
+    // Decodes JSON-RPC error object from response
+decodeRPCError(errData:unknown):Error {
+    return this.options.errorDecoder!(errData);
+}
+
+    // Decodes REST HTTP error response body
+decodeHTTPError(statusCode:number, contentType:string, body:string):Error {
+    return this.options.httpErrorDecoder!(statusCode, contentType, body);
+}
+
+    // Gets headers for the request, supporting both static headers and dynamic header functions
+async getHeaders(): Promise<Record<string, string>> {
+    return buildClientHeaders(this.options);
+}
+
+    // Executes a batch of JSON-RPC requests
+async batch(requests:BatchRequest[]): Promise<void> {
+    const rpcRequests:RequestRPC[] = [];
+    const callbacks:Map<ID, RpcCallback> = new Map();
+    const requestIDs:Set<ID> = new Set();
+    for (const request of requests) {
+    if (requestIDs.has(request.rpcRequest.id)) {
+        throw new Error("duplicate batch request id: " + String(request.rpcRequest.id));
+    }
+    requestIDs.add(request.rpcRequest.id);
+    rpcRequests.push(request.rpcRequest);
+    if (request.retHandler !== undefined) {
+        callbacks.set(request.rpcRequest.id, request.retHandler);
+    }
+}
+    const rpcResponses:Map<ID, ResponseRPC> | null = await this.rpcClient.callBatch(rpcRequests);
+    if (rpcResponses === null) {
+        for (const callback of callbacks.values()) {
+    callback(new Error("batch request failed"), null);
+}
+        return;
+    }
+    for (const [id, response] of rpcResponses) {
+    const callback:RpcCallback | undefined = callbacks.get(id);
+    if (callback) {
+        if (response !== null) {
+            callbacks.delete(id);
+        }
+        if (response != null && response.error) {
+            const rpcErr = this.decodeRPCError(response.error);
+            callback(rpcErr, response);
+        }
+        if (response != null &&  ! response.error) {
+            callback(null, response);
+        }
+    }
+}
+    for (const callback of callbacks.values()) {
+    callback(new Error("batch response missing"), null);
+}
+}
+
+    enums():EnumsClient {
+    return new EnumsClient(this);
+}
+enumsHTTP():EnumsHTTPClient {
+    return new EnumsHTTPClient(this);
+}
+
+    hybrid():HybridClient {
+    return new HybridClient(this);
+}
+hybridHTTP():HybridHTTPClient {
+    return new HybridHTTPClient(this);
+}
+
+    live():LiveClient {
+    return new LiveClient(this);
+}
+
+    liveMapping():LiveMappingClient {
+    return new LiveMappingClient(this);
+}
+
+    
+matrixHTTP():MatrixHTTPClient {
+    return new MatrixHTTPClient(this);
+}
+
+    
+modesHTTP():ModesHTTPClient {
+    return new ModesHTTPClient(this);
+}
+
+    
+overridesHTTP():OverridesHTTPClient {
+    return new OverridesHTTPClient(this);
+}
+
+    
+restHTTP():RESTHTTPClient {
+    return new RESTHTTPClient(this);
+}
+
+    rpc():RPCClient {
+    return new RPCClient(this);
+}
+
+    shapes():ShapesClient {
+    return new ShapesClient(this);
+}
+shapesHTTP():ShapesHTTPClient {
+    return new ShapesHTTPClient(this);
+}
+
+}
 // Creates a new base client
 // @param endpoint - Server endpoint URL
 // @param opts - Optional client configuration
-export function newClient(endpoint: string, opts?: Partial<ClientOptions>): Client {
+export function newClient(endpoint:string, opts?:Partial<ClientOptions>):Client {
     return new Client(endpoint, opts);
 }

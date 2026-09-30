@@ -47,7 +47,8 @@ func (http *httpREST) serveGetByPath(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetByPath
-	if response, err = http.getByPath(ftx.UserContext(), request); err == nil {
+	response, err = http.getByPath(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -97,7 +98,8 @@ func (http *httpREST) serveGetByQuery(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetByQuery
-	if response, err = http.getByQuery(ftx.UserContext(), request); err == nil {
+	response, err = http.getByQuery(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -140,8 +142,16 @@ func (http *httpREST) servePostBody(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestRESTPostBody
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -151,7 +161,8 @@ func (http *httpREST) servePostBody(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTPostBody
-	if response, err = http.postBody(ftx.UserContext(), request); err == nil {
+	response, err = http.postBody(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -194,8 +205,16 @@ func (http *httpREST) servePut(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestRESTPut
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -209,7 +228,8 @@ func (http *httpREST) servePut(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTPut
-	if response, err = http.put(ftx.UserContext(), request); err == nil {
+	response, err = http.put(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -252,8 +272,16 @@ func (http *httpREST) servePatch(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestRESTPatch
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -268,7 +296,8 @@ func (http *httpREST) servePatch(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTPatch
-	if response, err = http.patch(ftx.UserContext(), request); err == nil {
+	response, err = http.patch(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -317,7 +346,8 @@ func (http *httpREST) serveDelete(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTDelete
-	if response, err = http.delete(ftx.UserContext(), request); err == nil {
+	response, err = http.delete(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -367,7 +397,8 @@ func (http *httpREST) serveGetWithHeader(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetWithHeader
-	if response, err = http.getWithHeader(ftx.UserContext(), request); err == nil {
+	response, err = http.getWithHeader(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -417,7 +448,8 @@ func (http *httpREST) serveGetWithCookie(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetWithCookie
-	if response, err = http.getWithCookie(ftx.UserContext(), request); err == nil {
+	response, err = http.getWithCookie(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -465,10 +497,11 @@ func (http *httpREST) serveUpload(ftx *fiber.Ctx) (err error) {
 		ftx.Status(fiber.StatusUnsupportedMediaType)
 		return sendResponse(ftx, errBadRequestData("unsupported request Content-Type"))
 	}
-	request.File = ensureBodyReader(ftx.Context().RequestBodyStream())
+	request.File = streamBodyReader(ftx)
 
 	var response responseRESTUpload
-	if response, err = http.upload(ftx.UserContext(), request); err == nil {
+	response, err = http.upload(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -513,15 +546,18 @@ func (http *httpREST) serveDownload(ftx *fiber.Ctx) (err error) {
 	var request requestRESTDownload
 
 	var response responseRESTDownload
-	if response, err = http.download(ftx.UserContext(), request); err == nil {
+	response, err = http.download(ftx.UserContext(), request)
+	if response.File != nil {
+		defer func() {
+			_ = response.File.Close()
+		}()
+	}
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
 		}
 
-		defer func() {
-			_ = response.File.Close()
-		}()
 		ftx.Response().Header.SetContentType("application/octet-stream")
 		_, err = io.Copy(ftx.Response().BodyWriter(), response.File)
 		return
@@ -566,18 +602,21 @@ func (http *httpREST) servePipe(ftx *fiber.Ctx) (err error) {
 		ftx.Status(fiber.StatusUnsupportedMediaType)
 		return sendResponse(ftx, errBadRequestData("unsupported request Content-Type"))
 	}
-	request.In = ensureBodyReader(ftx.Context().RequestBodyStream())
+	request.In = streamBodyReader(ftx)
 
 	var response responseRESTPipe
-	if response, err = http.pipe(ftx.UserContext(), request); err == nil {
+	response, err = http.pipe(ftx.UserContext(), request)
+	if response.Out != nil {
+		defer func() {
+			_ = response.Out.Close()
+		}()
+	}
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
 		}
 
-		defer func() {
-			_ = response.Out.Close()
-		}()
 		ftx.Response().Header.SetContentType("application/octet-stream")
 		_, err = io.Copy(ftx.Response().BodyWriter(), response.Out)
 		return
@@ -628,7 +667,7 @@ func (http *httpREST) serveMultipartUpload(ftx *fiber.Ctx) (err error) {
 		ftx.Status(fiber.StatusBadRequest)
 		return sendResponse(ftx, errBadRequestData("missing boundary"))
 	}
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := streamBodyReader(ftx)
 	mr := multipart.NewReader(bodyStream, boundary)
 	request.File = bytes.NewReader(nil)
 	var found bool
@@ -647,6 +686,7 @@ func (http *httpREST) serveMultipartUpload(ftx *fiber.Ctx) (err error) {
 		switch partName {
 		case "file":
 			if partContentType != "application/octet-stream" {
+				_ = p.Close()
 				request.File = bytes.NewReader(nil)
 				ftx.Status(fiber.StatusBadRequest)
 				return sendResponse(ftx, errBadRequestData("part "+"file"+": invalid content-type"))
@@ -654,15 +694,21 @@ func (http *httpREST) serveMultipartUpload(ftx *fiber.Ctx) (err error) {
 			request.File = p
 			found = true
 		default:
-			_, _ = io.Copy(io.Discard, p)
+			_ = p.Close()
 		}
 		if found {
 			break
 		}
 	}
+	if found {
+		defer func() {
+			_ = p.Close()
+		}()
+	}
 
 	var response responseRESTMultipartUpload
-	if response, err = http.multipartUpload(ftx.UserContext(), request); err == nil {
+	response, err = http.multipartUpload(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -716,16 +762,20 @@ func (http *httpREST) serveMultipartUploadMulti(ftx *fiber.Ctx) (err error) {
 		ftx.Status(fiber.StatusBadRequest)
 		return sendResponse(ftx, errBadRequestData("missing boundary"))
 	}
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := streamBodyReader(ftx)
 	mr := multipart.NewReader(bodyStream, boundary)
 	partNames := []string{"partA", "partB"}
 	partContentTypes := []string{"text/plain", "application/octet-stream"}
-	partReaders := stream.NewParts(mr, partNames, partContentTypes)
-	request.PartA = partReaders[0]
-	request.PartB = partReaders[1]
+	parts := stream.NewParts(mr, partNames, partContentTypes)
+	defer func() {
+		_ = parts.Close()
+	}()
+	request.PartA = parts.Reader(0)
+	request.PartB = parts.Reader(1)
 
 	var response responseRESTMultipartUploadMulti
-	if response, err = http.multipartUploadMulti(ftx.UserContext(), request); err == nil {
+	response, err = http.multipartUploadMulti(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -770,15 +820,20 @@ func (http *httpREST) serveDownloadMultipart(ftx *fiber.Ctx) (err error) {
 	var request requestRESTDownloadMultipart
 
 	var response responseRESTDownloadMultipart
-	if response, err = http.downloadMultipart(ftx.UserContext(), request); err == nil {
+	response, err = http.downloadMultipart(ftx.UserContext(), request)
 
+	if response.Part1 != nil {
 		defer func() {
 			_ = response.Part1.Close()
 		}()
+	}
+	if response.Part2 != nil {
 		defer func() {
 			_ = response.Part2.Close()
 		}()
+	}
 
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -852,8 +907,16 @@ func (http *httpREST) servePostWithSuccess(ftx *fiber.Ctx) (err error) {
 	}
 	var request requestRESTPostWithSuccess
 	ftx.Response().SetStatusCode(201)
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -863,7 +926,8 @@ func (http *httpREST) servePostWithSuccess(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTPostWithSuccess
-	if response, err = http.postWithSuccess(ftx.UserContext(), request); err == nil {
+	response, err = http.postWithSuccess(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -908,7 +972,8 @@ func (http *httpREST) serveReturnsError(ftx *fiber.Ctx) (err error) {
 	var request requestRESTReturnsError
 
 	var response responseRESTReturnsError
-	if response, err = http.returnsError(ftx.UserContext(), request); err == nil {
+	response, err = http.returnsError(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -953,7 +1018,8 @@ func (http *httpREST) serveOptionsProbe(ftx *fiber.Ctx) (err error) {
 	var request requestRESTOptionsProbe
 
 	var response responseRESTOptionsProbe
-	if response, err = http.optionsProbe(ftx.UserContext(), request); err == nil {
+	response, err = http.optionsProbe(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())
@@ -996,8 +1062,16 @@ func (http *httpREST) serveXmlRoundTrip(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestRESTXmlRoundTrip
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = xml.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -1007,7 +1081,8 @@ func (http *httpREST) serveXmlRoundTrip(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTXmlRoundTrip
-	if response, err = http.xmlRoundTrip(ftx.UserContext(), request); err == nil {
+	response, err = http.xmlRoundTrip(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())

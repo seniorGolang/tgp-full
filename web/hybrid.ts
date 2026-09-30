@@ -6,65 +6,63 @@ import {JsonRpcClient} from './jsonrpc/client';
 import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC} from './jsonrpc/utils/jsonrpc';
 import {type MapBatchResult} from './jsonrpc/utils/ts';
 
-export type retHybridRpcPing = (message: string | null, error: Error | null) => void;
+export type retHybridRpcPing = (message:string | null, error:Error | null) => void;
 // JSON-RPC client for Hybrid service
 // Hybrid — контракт с jsonRPC-server и http-server на одном интерфейсе.
 export class HybridClient {
-    private baseClient: Client;
-    private client: JsonRpcClient;
+    private baseClient:Client;
+    private client:JsonRpcClient;
 
-    constructor(_baseClient: Client) {
-        this.baseClient = _baseClient;
-        this.client = _baseClient.getRpcClient();
-    }
+    constructor(_baseClient:Client) {
+    this.baseClient = _baseClient;
+    this.client = _baseClient.getRpcClient();
+}
 
     // RpcPing — только JSON-RPC (без http-method).
     public async rpcPing(): Promise<string> {
-        const params: Record<string, never> = {};
-        const execResult = await this.client.exec("hybrid.rpcPing", params);
-        if (execResult.type !== "success") {
-            throw this.baseClient.decodeRPCError(execResult.error);
-        }
-        const result: ResponseHybridRpcPing = execResult.result as ResponseHybridRpcPing;
-        return result.message;
+    const params:Record<string, never> =  { };
+    const execResult = await this.client.exec("hybrid.rpcPing", params);
+    if (execResult.type !== "success") {
+        throw this.baseClient.decodeRPCError(execResult.error);
     }
+    const result:ResponseHybridRpcPing = execResult.result as ResponseHybridRpcPing;
+    return result.message;
+}
 
     // RpcPing — только JSON-RPC (без http-method).
-    reqRpcPing(callback: retHybridRpcPing): BatchRequest {
-        const params: Record<string, never> = {};
-        const _request: BatchRequest = {
-            rpcRequest: {
-                jsonrpc: "2.0"
-                , method: "hybrid.rpcPing"
-                , params: params
-                , id: this.baseClient.getRpcClient().generateId()
-            }
-            , retHandler: undefined
-        };
-        if (callback) {
-            _request.retHandler = (error: Error | null, rpcResponse: ResponseRPC | null) => {
-                if (error === null && rpcResponse) {
-                    if (rpcResponse.error) {
-                        const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
-                        callback(null, rpcErr);
-                    }
-                    if (rpcResponse && !rpcResponse.error) {
-                        const result: ResponseHybridRpcPing = rpcResponse.result as ResponseHybridRpcPing;
-                        callback(result.message, null);
-                    }
-                }
-                if (error || !rpcResponse) {
-                    callback(null, error || new Error("unknown error"));
-                }
-            };
+    reqRpcPing(callback:retHybridRpcPing):BatchRequest {
+    const params:Record<string, never> =  { };
+    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
+,method: "hybrid.rpcPing"
+,params: params
+,id:this.baseClient.getRpcClient().generateId()
+ }
+,retHandler: undefined
+ };
+    if (callback) {
+        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
+    if (error === null && rpcResponse) {
+        if (rpcResponse.error) {
+            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+            callback(null, rpcErr);
         }
-        return _request;
+        if (rpcResponse &&  ! rpcResponse.error) {
+            const result:ResponseHybridRpcPing = rpcResponse.result as ResponseHybridRpcPing;
+            callback(result.message, null);
+        }
     }
+    if (error ||  ! rpcResponse) {
+        callback(null, error || new Error("unknown error"));
+    }
+};
+    }
+    return _request;
+}
 
     // Executes a batch of JSON-RPC requests
     // @param calls - Array of JSON-RPC calls to execute
-    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls: Calls): Promise<MapBatchResult<Calls>> {
-        return this.client.callBatch(calls) as MapBatchResult<Calls>;
-    }
+    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls:Calls): Promise<MapBatchResult<Calls>> {
+    return this.client.callBatch(calls) as MapBatchResult<Calls>;
+}
 
 }

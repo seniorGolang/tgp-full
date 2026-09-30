@@ -44,10 +44,22 @@ func (http *httpLive) WithErrorHandler(handler ErrorHandler) *httpLive {
 
 func (http *httpLive) SetRoutes(route *fiber.App) {
 	route.Use("/api/v1/ws/live", func(ftx *fiber.Ctx) (err error) {
-		if websocket.IsWebSocketUpgrade(ftx) {
-			return ftx.Next()
+		if !websocket.IsWebSocketUpgrade(ftx) {
+			return fiber.ErrUpgradeRequired
 		}
-		return fiber.ErrUpgradeRequired
+		if http.srv != nil {
+			if !http.srv.acquireWS() {
+				return fiber.NewError(fiber.StatusServiceUnavailable, "too many WS connections")
+			}
+		}
+		ftx.Locals("wsCtx", ftx.UserContext())
+		if err = ftx.Next(); err != nil {
+			if http.srv != nil {
+				http.srv.releaseWS()
+			}
+			return
+		}
+		return
 	})
 	route.Get("/api/v1/ws/live", websocket.New(http.serveWS))
 	route.Post("/api/v1/sse/live/subscribe", http.serveSSESubscribe)

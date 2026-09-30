@@ -3,7 +3,10 @@ package transport
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
+	"errors"
+	"sync"
 	"time"
 
 	"demo/contracts/dto"
@@ -12,9 +15,23 @@ import (
 )
 
 func (http *httpLiveMapping) serveSSEHeaderExplicit(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -34,38 +51,79 @@ func (http *httpLiveMapping) serveSSEHeaderExplicit(ftx *fiber.Ctx) (err error) 
 		request.Token = _token_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.HeaderExplicit(streamCtx, request.Room, request.Token, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.HeaderExplicit(streamCtx, request.Room, request.Token, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSEHeaderBody(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -85,38 +143,79 @@ func (http *httpLiveMapping) serveSSEHeaderBody(ftx *fiber.Ctx) (err error) {
 		request.Room = _room_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.HeaderBody(streamCtx, request.Room, request.Token, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.HeaderBody(streamCtx, request.Room, request.Token, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSEHeaderImplicit(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -136,38 +235,79 @@ func (http *httpLiveMapping) serveSSEHeaderImplicit(ftx *fiber.Ctx) (err error) 
 		request.Locale = _locale_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.HeaderImplicit(streamCtx, request.Room, request.Locale, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.HeaderImplicit(streamCtx, request.Room, request.Locale, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSECookieExplicit(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -187,38 +327,79 @@ func (http *httpLiveMapping) serveSSECookieExplicit(ftx *fiber.Ctx) (err error) 
 		request.Session = _session_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.CookieExplicit(streamCtx, request.Room, request.Session, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.CookieExplicit(streamCtx, request.Room, request.Session, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSECookieBody(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -238,38 +419,79 @@ func (http *httpLiveMapping) serveSSECookieBody(ftx *fiber.Ctx) (err error) {
 		request.Room = _room_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.CookieBody(streamCtx, request.Room, request.Ref, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.CookieBody(streamCtx, request.Room, request.Ref, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSECookieImplicit(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -289,38 +511,79 @@ func (http *httpLiveMapping) serveSSECookieImplicit(ftx *fiber.Ctx) (err error) 
 		request.Session = _session_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.CookieImplicit(streamCtx, request.Room, request.Session, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.CookieImplicit(streamCtx, request.Room, request.Session, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSEQueryExplicit(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -340,38 +603,79 @@ func (http *httpLiveMapping) serveSSEQueryExplicit(ftx *fiber.Ctx) (err error) {
 		request.Filter = _filter_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.QueryExplicit(streamCtx, request.Room, request.Filter, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.QueryExplicit(streamCtx, request.Room, request.Filter, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSEQueryBody(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -391,38 +695,79 @@ func (http *httpLiveMapping) serveSSEQueryBody(ftx *fiber.Ctx) (err error) {
 		request.Filter = _filter_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.QueryBody(streamCtx, request.Room, request.Filter, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.QueryBody(streamCtx, request.Room, request.Filter, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }
 
 func (http *httpLiveMapping) serveSSEQueryImplicit(ftx *fiber.Ctx) (err error) {
+	var release func()
+	if http.srv != nil {
+		if !http.srv.acquireSSE() {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "too many SSE connections")
+		}
+		var once sync.Once
+		release = func() {
+			once.Do(http.srv.releaseSSE)
+		}
+		defer release()
+	}
 	var requestBase stream.Message
-	if len(ftx.Body()) > 0 {
-		if err = json.Unmarshal(ftx.Body(), &requestBase); err != nil {
+	if ftx.Request().Header.ContentLength() != 0 {
+		if err = json.NewDecoder(decodeBodyReader(ftx)).Decode(&requestBase); err != nil {
+			if errors.Is(err, errBodyTooLarge) {
+				return fiber.NewError(fiber.StatusRequestEntityTooLarge, "request body too large")
+			}
 			return fiber.NewError(fiber.StatusBadRequest, "invalid stream request: "+err.Error())
 		}
 	}
@@ -442,30 +787,57 @@ func (http *httpLiveMapping) serveSSEQueryImplicit(ftx *fiber.Ctx) (err error) {
 		request.Filter = _filter_
 	}
 
+	heartbeat := stream.DefaultSSEHeartbeat
+	if http.srv != nil {
+		heartbeat = http.srv.effectiveSSEHeartbeat()
+	}
 	ftx.Set("Content-Type", "text/event-stream")
 	ftx.Set("Cache-Control", "no-cache")
 	ftx.Set("X-Accel-Buffering", "no")
-	// Capture request context and conn before SetBodyStreamWriter: Fiber Ctx is recycled while the writer runs.
-	streamCtx := ftx.UserContext()
+	parentCtx := ftx.UserContext()
 	conn := ftx.Context().Conn()
-	heartbeat := stream.DefaultSSEHeartbeat
-	if http.srv != nil {
-		heartbeat = http.srv.sseHeartbeat
-	}
 	ftx.Context().SetBodyStreamWriter(func(writer *bufio.Writer) {
-		_ = conn.SetWriteDeadline(time.Time{})
-		if err = stream.OpenSSE(writer); err != nil {
+		if release != nil {
+			defer release()
+		}
+		var writeErr error
+		streamCtx, cancel := context.WithCancel(parentCtx)
+		defer cancel()
+		streamID := uint64(0)
+		if http.srv != nil {
+			go func() {
+				select {
+				case <-http.srv.rootCtx.Done():
+					cancel()
+				case <-streamCtx.Done():
+				}
+			}()
+			streamID = http.srv.registerStream(cancelCloser{cancel: cancel})
+			defer http.srv.unregisterStream(streamID)
+		}
+		beforeWrite := func() (deadlineErr error) {
+			if http.srv == nil || http.srv.streamWriteTimeout <= 0 {
+				return
+			}
+			return conn.SetWriteDeadline(time.Now().Add(http.srv.streamWriteTimeout))
+		}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				_ = stream.WriteSSEError(writer, requestBase.ID, errors.New("internal error"), beforeWrite)
+			}
+		}()
+		if writeErr = stream.OpenSSE(writer, beforeWrite); writeErr != nil {
 			return
 		}
 		var ticks <-chan dto.Tick
-		ticks, err = http.svc.QueryImplicit(streamCtx, request.Room, request.Filter, request.Symbol)
-		if err != nil {
-			_ = stream.WriteSSEError(writer, requestBase.ID, err)
+		ticks, writeErr = http.svc.QueryImplicit(streamCtx, request.Room, request.Filter, request.Symbol)
+		if writeErr != nil {
+			_ = stream.WriteSSEError(writer, requestBase.ID, writeErr, beforeWrite)
 			return
 		}
-		if err = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat); err != nil {
+		if writeErr = stream.PumpSSEServerStreamTyped[dto.Tick](streamCtx, writer, requestBase.ID, ticks, stream.EmptyResult(), heartbeat, beforeWrite); writeErr != nil {
 			return
 		}
 	})
-	return
+	return nil
 }

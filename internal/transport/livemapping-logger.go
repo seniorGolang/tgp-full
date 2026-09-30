@@ -36,7 +36,7 @@ func (m loggerLiveMapping) HeaderExplicit(ctx context.Context, room string, toke
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingHeaderExplicit{
 			Room:   room,
@@ -69,7 +69,7 @@ func (m loggerLiveMapping) HeaderBody(ctx context.Context, room string, token st
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingHeaderBody{
 			Room:   room,
@@ -102,7 +102,7 @@ func (m loggerLiveMapping) HeaderImplicit(ctx context.Context, room string, loca
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingHeaderImplicit{
 			Locale: locale,
@@ -135,7 +135,7 @@ func (m loggerLiveMapping) CookieExplicit(ctx context.Context, room string, sess
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingCookieExplicit{
 			Room:    room,
@@ -168,7 +168,7 @@ func (m loggerLiveMapping) CookieBody(ctx context.Context, room string, ref stri
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingCookieBody{
 			Ref:    ref,
@@ -201,7 +201,7 @@ func (m loggerLiveMapping) CookieImplicit(ctx context.Context, room string, sess
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingCookieImplicit{
 			Room:    room,
@@ -234,7 +234,7 @@ func (m loggerLiveMapping) QueryExplicit(ctx context.Context, room string, filte
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingQueryExplicit{
 			Filter: filter,
@@ -267,7 +267,7 @@ func (m loggerLiveMapping) QueryBody(ctx context.Context, room string, filter st
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingQueryBody{
 			Filter: filter,
@@ -300,7 +300,7 @@ func (m loggerLiveMapping) QueryImplicit(ctx context.Context, room string, filte
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingQueryImplicit{
 			Filter: filter,

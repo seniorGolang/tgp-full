@@ -54,6 +54,7 @@ func (cfg CfgSubscriber) Options() (opts []subscriber.Option) {
 		opts = append(opts, subscriber.Group(cfg.Group))
 	}
 	if cfg.TLS {
+		//nolint:gosec // G402: InsecureSkipVerify задаётся явно через конфиг TLSInsecure.
 		opts = append(opts, subscriber.TLS(&tls.Config{InsecureSkipVerify: cfg.TLSInsecure}))
 	}
 	if cfg.SASL != "" && cfg.User != "" && cfg.Password != "" {

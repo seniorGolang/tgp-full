@@ -156,7 +156,7 @@ func (client *ClientRPC) doBatchCall(ctx context.Context, rpcRequests []*Request
 		}
 	}
 	if httpResponse.StatusCode != http.StatusOK {
-		bodyBytes, readErr := io.ReadAll(httpResponse.Body)
+		bodyBytes, readErr := io.ReadAll(io.LimitReader(httpResponse.Body, 1024))
 		errorMsg := string(bodyBytes)
 		if readErr != nil || errorMsg == "" {
 			errorMsg = httpResponse.Status

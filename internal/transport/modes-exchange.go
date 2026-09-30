@@ -12,6 +12,14 @@ type responseModesBodyHeader struct {
 	Ok bool `json:"ok,omitempty"`
 }
 
+type requestModesExplicitHeader struct {
+	Token string `json:"-"`
+}
+
+type responseModesExplicitHeader struct {
+	Ok bool `json:"ok,omitempty"`
+}
+
 type requestModesImplicitHeader struct {
 	Locale string `json:"-"`
 }
@@ -28,11 +36,44 @@ type responseModesExplicitCookie struct {
 	Ok bool `json:"ok,omitempty"`
 }
 
+type requestModesImplicitCookie struct {
+	Session string `json:"-"`
+}
+
+type responseModesImplicitCookie struct {
+	Ok bool `json:"ok,omitempty"`
+}
+
 type requestModesBodyCookie struct {
 	Ref  string   `json:"ref,omitempty"`
 	Body dto.Item `json:"body,omitempty"`
 }
 
 type responseModesBodyCookie struct {
+	Ok bool `json:"ok,omitempty"`
+}
+
+type requestModesExplicitArgs struct {
+	Q string `json:"-"`
+}
+
+type responseModesExplicitArgs struct {
+	Value string `json:"value,omitempty"`
+}
+
+type requestModesImplicitArgs struct {
+	Filter string `json:"-"`
+}
+
+type responseModesImplicitArgs struct {
+	Value string `json:"value,omitempty"`
+}
+
+type requestModesBodyArgs struct {
+	Q    string   `json:"q,omitempty"`
+	Body dto.Item `json:"body,omitempty"`
+}
+
+type responseModesBodyArgs struct {
 	Ok bool `json:"ok,omitempty"`
 }

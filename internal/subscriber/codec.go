@@ -5,7 +5,10 @@ import (
 	"fmt"
 
 	"encoding/json"
+	"encoding/xml"
+	"github.com/fxamacker/cbor/v2"
 	"github.com/vmihailenco/msgpack/v5"
+	"gopkg.in/yaml.v3"
 )
 
 // codec кодирует и декодирует тело Kafka-сообщения.
@@ -60,5 +63,8 @@ func defaultCodecs() (codecs map[string]codec) {
 		"bytes": bytesCodec{},
 	}
 	codecs["msgpack"] = jsonCodec{marshal: msgpack.Marshal, unmarshal: msgpack.Unmarshal}
+	codecs["cbor"] = jsonCodec{marshal: cbor.Marshal, unmarshal: cbor.Unmarshal}
+	codecs["yaml"] = jsonCodec{marshal: yaml.Marshal, unmarshal: yaml.Unmarshal}
+	codecs["xml"] = jsonCodec{marshal: xml.Marshal, unmarshal: xml.Unmarshal}
 	return codecs
 }

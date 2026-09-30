@@ -3,7 +3,7 @@
   "dependencies": {
     "fast-xml-parser": "^4.4.1"
   },
-  "description": "Integration test API demonstrating all plugin annotation formats",
+  "description": "Demonstration of tgp-go plugin capabilities and annotation formats",
   "devDependencies": {
     "typescript": "^5.4.0"
   },
@@ -19,7 +19,7 @@
   ],
   "license": "MIT",
   "main": "./web/dist/client.js",
-  "name": "@testserver/api-client",
+  "name": "@demo/tgp-full-client",
   "private": true,
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -30,5 +30,5 @@
   },
   "type": "module",
   "types": "./web/dist/client.d.ts",
-  "version": "1.0.9"
+  "version": "1.1.0"
 }

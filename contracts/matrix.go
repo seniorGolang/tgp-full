@@ -4,16 +4,17 @@ import (
 	"context"
 
 	"demo/contracts/dto"
+	"demo/pkg/token"
 )
 
-// Annotations — матрица аннотаций для swagger, server и клиентов.
+// Matrix — матрица аннотаций для swagger, server и клиентов.
 //
 // @tg http-prefix=api/v1
-// @tg http-server log metrics
+// @tg http-server log metrics trace
 // @tg swaggerTags=Annotations,demo
 // @tg tagDesc.Annotations=`Демонстрация форматов аннотаций`
 // @tg tagDesc.demo=`Дополнительный тег группировки`
-// @tg desc=`Контракт для проверки всех форматов аннотаций плагинов`
+// @tg desc=`file:docs/api.md#Matrix`
 type Matrix interface {
 	// HeaderRequired — explicit header и dot-notation required.
 	//
@@ -60,6 +61,18 @@ type Matrix interface {
 	// @tg optionalNote.tags=form:note
 	// @tg requestBodyDesc=`Форма с переименованным полем displayName`
 	FormBody(ctx context.Context, name string, optionalNote *string) (displayName string, err error)
+
+	// FormRoundTrip — form request и form response.
+	//
+	// @tg http-method=POST
+	// @tg http-path=/annotations/form-roundtrip
+	// @tg requestContentType=application/x-www-form-urlencoded
+	// @tg responseContentType=application/x-www-form-urlencoded
+	// @tg name.tags=form:displayName
+	// @tg note.tags=form:note
+	// @tg desc=`file:docs/api.md#FormRoundTrip`
+	// @tg summary=`Form-urlencoded request and response`
+	FormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error)
 
 	// PostAnnotated — JSON body с аннотированным DTO.
 	//
@@ -117,4 +130,21 @@ type Matrix interface {
 	// @tg http-headers=correlationId|X-Correlation-Id
 	// @tg summary=`Result mapped to response header`
 	ResultHeader(ctx context.Context) (correlationId string, err error)
+
+	// ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).
+	//
+	// @tg http-method=GET
+	// @tg http-path=/annotations/result-ids-header
+	// @tg http-headers=ids|X-Item-Ids
+	// @tg summary=`CSV ids mapped to response header`
+	ResultIDsHeader(ctx context.Context) (ids []int64, err error)
+
+	// ParseHeader — header со строгим token.Parse.
+	//
+	// @tg http-method=GET
+	// @tg http-path=/annotations/parse-header
+	// @tg http-headers=code|X-Parse-Code|explicit
+	// @tg code.required
+	// @tg summary=`Strict Parse for typed header`
+	ParseHeader(ctx context.Context, code token.Code) (value string, err error)
 }

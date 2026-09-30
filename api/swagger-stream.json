@@ -1,9 +1,9 @@
 {
     "openapi": "3.0.0",
     "info": {
-        "title": "test server service API",
-        "description": "Integration test API demonstrating all plugin annotation formats",
-        "version": "v1.0.9"
+        "title": "tgp-full demo API",
+        "description": "Demonstration of tgp-go plugin capabilities and annotation formats",
+        "version": "v1.1.0"
     },
     "servers": [
         {
@@ -576,7 +576,26 @@
             },
             "http_bearer": {
                 "type": "http",
-                "scheme": "bearer"
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
+            },
+            "oauth2_clientcredentials": {
+                "type": "oauth2",
+                "flows": {
+                    "clientCredentials": {
+                        "tokenUrl": "{authorizationServer}"
+                    }
+                },
+                "x-grant-type": "urn:ietf:params:oauth:grant-type:jwt-bearer"
+            },
+            "oauth2_tokenexchange": {
+                "type": "oauth2",
+                "flows": {
+                    "clientCredentials": {
+                        "tokenUrl": "{authorizationServer}"
+                    }
+                },
+                "x-grant-type": "urn:ietf:params:oauth:grant-type:token-exchange"
             }
         }
     },

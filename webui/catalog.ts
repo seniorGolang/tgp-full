@@ -28,7 +28,7 @@ export const contracts: Contract[] = [
     {
         id: "Matrix",
         title: "Matrix",
-        summary: "Матрица аннотаций @tg для server, client-ts и swagger: required, form, inline, deprecated, result→header.",
+        summary: "Матрица аннотаций @tg: required, form/form-roundtrip, CSV header, Parse, inline, deprecated, file: desc.",
         plugins: ["astg", "server", "client-ts", "swagger"],
     },
     {
@@ -40,7 +40,7 @@ export const contracts: Contract[] = [
     {
         id: "Modes",
         title: "Modes",
-        summary: "Режимы маппинга http-headers / http-cookies: body, explicit, implicit.",
+        summary: "Режимы маппинга http-headers / http-cookies / http-args: body, explicit, implicit.",
         plugins: ["astg", "server", "client-ts", "swagger"],
     },
     {

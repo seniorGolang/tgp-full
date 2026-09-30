@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -29,9 +30,26 @@ func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token strin
 	streamPath := "/api/v1/ws/live"
 	query := url.Values{}
 	dialHeader := http.Header{}
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				dialHeader.Set(key, headerValue)
+			}
+		}
+	}
 	dialHeader.Set("X-Live-Token", token)
+	if err = cli.applyDialAuth(ctx, dialHeader); err != nil {
+		return
+	}
 	var conn *websocket.Conn
-	if conn, _, err = websocket.DefaultDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	var dialResp *http.Response
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+		if dialResp != nil && dialResp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
+			_ = dialResp.Body.Close()
+		}
 		return
 	}
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
@@ -47,9 +65,18 @@ func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token strin
 	items := make(chan dto.Tick, 32)
 	ticks = items
 	go func() {
+		stop := make(chan struct{})
 		defer func() {
+			close(stop)
 			_ = conn.Close()
 			close(items)
+		}()
+		go func() {
+			select {
+			case <-ctx.Done():
+				_ = conn.Close()
+			case <-stop:
+			}
 		}()
 		for {
 			var message rpcMessage
@@ -101,10 +128,7 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 	}
 	streamPath := "/api/v1/sse/live/subscribe"
 	query := url.Values{}
-	sseURL := cli.endpoint + streamPath
-	if len(query) > 0 {
-		sseURL = sseURL + "?" + query.Encode()
-	}
+	sseURL := cli.httpURL(streamPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
@@ -124,11 +148,21 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 	items := make(chan dto.Tick, 32)
 	ticks = items
 	go func() {
+		stop := make(chan struct{})
 		defer func() {
+			close(stop)
 			_ = response.Body.Close()
 			close(items)
 		}()
+		go func() {
+			select {
+			case <-ctx.Done():
+				_ = response.Body.Close()
+			case <-stop:
+			}
+		}()
 		scanner := bufio.NewScanner(response.Body)
+		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
@@ -158,6 +192,9 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 				return
 			}
 		}
+		if scanErr := scanner.Err(); scanErr != nil {
+			return
+		}
 	}()
 	return
 }
@@ -170,12 +207,38 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 	streamPath := "/api/v1/ws/live"
 	query := url.Values{}
 	dialHeader := http.Header{}
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				dialHeader.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, dialHeader); err != nil {
+		return
+	}
 	var conn *websocket.Conn
-	if conn, _, err = websocket.DefaultDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	var dialResp *http.Response
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+		if dialResp != nil && dialResp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
+			_ = dialResp.Body.Close()
+		}
 		return
 	}
 	defer func() {
 		_ = conn.Close()
+	}()
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = conn.Close()
+		case <-stop:
+		}
 	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
 	if err = conn.WriteJSON(rpcMessage{
@@ -186,21 +249,32 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 	}); err != nil {
 		return
 	}
-	for item := range samples {
-		chunkParams, chunkErr := json.Marshal(streamChunkParams{
-			ID:   streamID,
-			Item: item,
-		})
-		if chunkErr != nil {
-			err = chunkErr
+	sending := true
+	for sending {
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
 			return
-		}
-		if err = conn.WriteJSON(rpcMessage{
-			Method:  "$/stream",
-			Params:  chunkParams,
-			Version: "2.0",
-		}); err != nil {
-			return
+		case item, ok := <-samples:
+			if !ok {
+				sending = false
+				continue
+			}
+			chunkParams, chunkErr := json.Marshal(streamChunkParams{
+				ID:   streamID,
+				Item: item,
+			})
+			if chunkErr != nil {
+				err = chunkErr
+				return
+			}
+			if err = conn.WriteJSON(rpcMessage{
+				Method:  "$/stream",
+				Params:  chunkParams,
+				Version: "2.0",
+			}); err != nil {
+				return
+			}
 		}
 	}
 	endParams, endErr := json.Marshal(streamEndParams{ID: streamID})
@@ -243,8 +317,25 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 	streamPath := "/api/v1/ws/live"
 	query := url.Values{}
 	dialHeader := http.Header{}
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				dialHeader.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, dialHeader); err != nil {
+		return
+	}
 	var conn *websocket.Conn
-	if conn, _, err = websocket.DefaultDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	var dialResp *http.Response
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+		if dialResp != nil && dialResp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
+			_ = dialResp.Body.Close()
+		}
 		return
 	}
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
@@ -259,6 +350,7 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 	}
 	items := make(chan dto.ChatOut, 32)
 	out = items
+	streamCtx, cancelStream := context.WithCancel(ctx)
 	go func() {
 		defer func() {
 			endParams, _ := json.Marshal(streamEndParams{ID: streamID})
@@ -268,27 +360,45 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 				Version: "2.0",
 			})
 		}()
-		for item := range in {
-			chunkParams, chunkErr := json.Marshal(streamChunkParams{
-				ID:   streamID,
-				Item: item,
-			})
-			if chunkErr != nil {
+		for {
+			select {
+			case <-streamCtx.Done():
 				return
-			}
-			if err := conn.WriteJSON(rpcMessage{
-				Method:  "$/stream",
-				Params:  chunkParams,
-				Version: "2.0",
-			}); err != nil {
-				return
+			case item, ok := <-in:
+				if !ok {
+					return
+				}
+				chunkParams, chunkErr := json.Marshal(streamChunkParams{
+					ID:   streamID,
+					Item: item,
+				})
+				if chunkErr != nil {
+					return
+				}
+				if err := conn.WriteJSON(rpcMessage{
+					Method:  "$/stream",
+					Params:  chunkParams,
+					Version: "2.0",
+				}); err != nil {
+					return
+				}
 			}
 		}
 	}()
 	go func() {
+		stop := make(chan struct{})
 		defer func() {
+			close(stop)
+			cancelStream()
 			_ = conn.Close()
 			close(items)
+		}()
+		go func() {
+			select {
+			case <-streamCtx.Done():
+				_ = conn.Close()
+			case <-stop:
+			}
 		}()
 		for {
 			var message rpcMessage
@@ -309,7 +419,7 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 				}
 				select {
 				case items <- item:
-				case <-ctx.Done():
+				case <-streamCtx.Done():
 					return
 				}
 				continue

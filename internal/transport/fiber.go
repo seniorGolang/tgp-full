@@ -4,11 +4,11 @@ package transport
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"runtime/debug"
-	"strings"
 
 	"demo/internal/transport/srvctx"
 	"github.com/gofiber/fiber/v2"
@@ -19,6 +19,64 @@ func ensureBodyReader(r io.Reader) io.Reader {
 		return bytes.NewReader(nil)
 	}
 	return r
+}
+
+var errBodyTooLarge = errors.New("request body too large")
+
+type maxBytesReader struct {
+	r io.Reader
+	n int64
+}
+
+func (l *maxBytesReader) Read(p []byte) (n int, err error) {
+	if l.n < 0 {
+		return 0, errBodyTooLarge
+	}
+	if int64(len(p)) > l.n+1 {
+		p = p[:l.n+1]
+	}
+	n, err = l.r.Read(p)
+	l.n -= int64(n)
+	if l.n < 0 {
+		n += int(l.n)
+		err = errBodyTooLarge
+	}
+	return
+}
+
+func limitBodyReader(r io.Reader, limit int64) io.Reader {
+	r = ensureBodyReader(r)
+	if limit <= 0 {
+		return r
+	}
+	return &maxBytesReader{
+		n: limit,
+		r: r,
+	}
+}
+
+func decodeBodyReader(ftx *fiber.Ctx) io.Reader {
+	return limitBodyReader(ensureBodyReader(ftx.Context().RequestBodyStream()), bodyLimit(ftx))
+}
+
+func streamBodyReader(ftx *fiber.Ctx) io.Reader {
+	return limitBodyReader(ensureBodyReader(ftx.Context().RequestBodyStream()), streamBodyLimit(ftx))
+}
+
+func bodyLimit(ftx *fiber.Ctx) (limit int64) {
+	limit = defaultBodyLimit
+	if server, ok := ftx.Locals("server").(*Server); ok {
+		limit = int64(server.config.BodyLimit)
+	}
+	return
+}
+
+func streamBodyLimit(ftx *fiber.Ctx) (limit int64) {
+	limit = defaultBodyLimit
+	if server, ok := ftx.Locals("server").(*Server); ok {
+		limit = server.maxStreamBodySize
+	}
+	return
 }
 
 const logLevelHeader = "X-Log-Level"
@@ -60,7 +118,10 @@ func (srv *Server) setLogger(ftx *fiber.Ctx) error {
 	if srvctx.FromCtx[*slog.Logger](ctx) != nil {
 		return ftx.Next()
 	}
-	levelName := strings.Clone(string(ftx.Request().Header.Peek(logLevelHeader)))
+	levelName := ""
+	if srv.allowClientLogLevel {
+		levelName = ftx.Get(logLevelHeader)
+	}
 	if levelName == "" {
 		ftx.SetUserContext(srvctx.WithCtx[*slog.Logger](ctx, srv.requestLogger(ctx)))
 		return ftx.Next()
@@ -92,9 +153,9 @@ func (srv *Server) setLogger(ftx *fiber.Ctx) error {
 }
 
 func recoverHandler(ftx *fiber.Ctx) error {
-	path := strings.Clone(ftx.Path())
-	method := strings.Clone(ftx.Method())
-	originalURL := strings.Clone(ftx.OriginalURL())
+	path := metricRoutePath(ftx)
+	method := ftx.Method()
+	originalURL := clipString(ftx.OriginalURL(), maxLogFieldLength)
 	defer func() {
 		if r := recover(); r != nil {
 			err, ok := r.(error)

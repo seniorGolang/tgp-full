@@ -18,6 +18,7 @@ type setup struct {
 	batchMaxLinger     time.Duration
 	batchMaxBytes      int32
 	maxBufferedRecords int
+	shutdownTimeout    time.Duration
 	compression        []kgo.CompressionCodec
 	codecs             map[string]codec
 	tlsConfig          *tls.Config
@@ -38,6 +39,7 @@ func defaultSetup() (result setup) {
 		codecs:             make(map[string]codec),
 		compression:        []kgo.CompressionCodec{kgo.NoCompression()},
 		maxBufferedRecords: 10000,
+		shutdownTimeout:    30 * time.Second,
 	}
 }
 
@@ -69,6 +71,14 @@ func BatchMaxBytes(bytes int32) (option Option) {
 func MaxBufferedRecords(records int) (option Option) {
 	return func(setup *setup) (err error) {
 		setup.maxBufferedRecords = records
+		return nil
+	}
+}
+
+// ShutdownTimeout задаёт общий лимит ожидания незавершённых публикаций и сброса буферов при Close. По умолчанию 30s.
+func ShutdownTimeout(duration time.Duration) (option Option) {
+	return func(setup *setup) (err error) {
+		setup.shutdownTimeout = duration
 		return nil
 	}
 }

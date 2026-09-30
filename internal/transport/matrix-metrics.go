@@ -9,6 +9,7 @@ import (
 	"demo/contracts"
 	"demo/contracts/dto"
 	"demo/internal/transport/srvctx"
+	"demo/pkg/token"
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -20,6 +21,7 @@ const metricMethodMatrixCookieRequired = "cookieRequired"
 const metricMethodMatrixQueryOptional = "queryOptional"
 const metricMethodMatrixQueryRequired = "queryRequired"
 const metricMethodMatrixFormBody = "formBody"
+const metricMethodMatrixFormRoundTrip = "formRoundTrip"
 const metricMethodMatrixPostAnnotated = "postAnnotated"
 const metricMethodMatrixInlineStructResult = "inlineStructResult"
 const metricMethodMatrixDeprecatedOp = "deprecatedOp"
@@ -27,6 +29,8 @@ const metricMethodMatrixArgDesc = "argDesc"
 const metricMethodMatrixMethodSwaggerTags = "methodSwaggerTags"
 const metricMethodMatrixInlineStatus = "inlineStatus"
 const metricMethodMatrixResultHeader = "resultHeader"
+const metricMethodMatrixResultIDsHeader = "resultIDsHeader"
+const metricMethodMatrixParseHeader = "parseHeader"
 
 type metricsMatrix struct {
 	next    contracts.Matrix
@@ -198,6 +202,38 @@ func (m metricsMatrix) FormBody(ctx context.Context, name string, optionalNote *
 	}(time.Now())
 
 	return m.next.FormBody(ctx, name, optionalNote)
+}
+
+func (m metricsMatrix) FormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceMatrix, metricMethodMatrixFormRoundTrip, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceMatrix, metricMethodMatrixFormRoundTrip, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceMatrix, metricMethodMatrixFormRoundTrip, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceMatrix, metricMethodMatrixFormRoundTrip, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.FormRoundTrip(ctx, name, note)
 }
 
 func (m metricsMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) (result dto.Annotated, err error) {
@@ -422,4 +458,68 @@ func (m metricsMatrix) ResultHeader(ctx context.Context) (correlationId string, 
 	}(time.Now())
 
 	return m.next.ResultHeader(ctx)
+}
+
+func (m metricsMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceMatrix, metricMethodMatrixResultIDsHeader, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceMatrix, metricMethodMatrixResultIDsHeader, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceMatrix, metricMethodMatrixResultIDsHeader, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceMatrix, metricMethodMatrixResultIDsHeader, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.ResultIDsHeader(ctx)
+}
+
+func (m metricsMatrix) ParseHeader(ctx context.Context, code token.Code) (value string, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceMatrix, metricMethodMatrixParseHeader, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceMatrix, metricMethodMatrixParseHeader, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceMatrix, metricMethodMatrixParseHeader, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceMatrix, metricMethodMatrixParseHeader, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.ParseHeader(ctx, code)
 }

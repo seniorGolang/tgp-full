@@ -2,6 +2,7 @@ package errs
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -71,8 +72,8 @@ type errorPayload struct {
 	Cause any    `json:"cause,omitempty"`
 }
 
-// errorPayloadJsonRPC — структура JSON-RPC error (code, message, data).
-type errorPayloadJsonRPC struct {
+// errorPayloadJSONRPC — структура JSON-RPC error (code, message, data).
+type errorPayloadJSONRPC struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Data    any    `json:"data,omitempty"`
@@ -84,7 +85,7 @@ type errorPayloadJsonRPC struct {
 func DecodeError(errData json.RawMessage) (err error) {
 
 	if len(errData) == 0 {
-		return fmt.Errorf("decode error body: empty")
+		return errors.New("decode error body: empty")
 	}
 
 	// Пробуем формат HTTP (trKey).
@@ -108,7 +109,7 @@ func DecodeError(errData json.RawMessage) (err error) {
 	}
 
 	// Пробуем формат JSON-RPC (code, message).
-	var rpc errorPayloadJsonRPC
+	var rpc errorPayloadJSONRPC
 	if err = json.Unmarshal(errData, &rpc); err != nil {
 		return fmt.Errorf("decode error body: %w", err)
 	}

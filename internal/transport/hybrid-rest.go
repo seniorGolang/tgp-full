@@ -38,7 +38,8 @@ func (http *httpHybrid) serveHttpEcho(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseHybridHttpEcho
-	if response, err = http.httpEcho(ftx.UserContext(), request); err == nil {
+	response, err = http.httpEcho(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())

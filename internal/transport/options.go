@@ -7,6 +7,7 @@ import (
 	"demo/contracts"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/sdk/trace"
 )
 
 type ServiceRoute interface {
@@ -134,6 +135,7 @@ func Shapes(svc contracts.Shapes) Option {
 func SetFiberCfg(cfg fiber.Config) Option {
 	return func(srv *Server) {
 		srv.config = cfg
+		srv.config.Immutable = true
 		srv.config.StreamRequestBody = true
 		srv.config.DisableStartupMessage = true
 		srv.config.DisablePreParseMultipartForm = true
@@ -158,15 +160,98 @@ func MaxBodySize(size int) Option {
 	}
 }
 
+func MaxStreamBodySize(size int64) Option {
+	return func(srv *Server) {
+		if size < 0 {
+			return
+		}
+		srv.maxStreamBodySize = size
+	}
+}
+
+func MaxClientIDs(n int) Option {
+	return func(srv *Server) {
+		if n < 0 {
+			return
+		}
+		srv.maxClientIDs = n
+	}
+}
+
+func AllowClientLogLevel() (opt Option) {
+	return func(srv *Server) {
+		srv.allowClientLogLevel = true
+	}
+}
+
+func DurationBuckets(buckets ...float64) (opt Option) {
+	return func(srv *Server) {
+		if !validBuckets(buckets) {
+			return
+		}
+		srv.durationBuckets = append([]float64{}, buckets...)
+	}
+}
+
+func LatencyBuckets(buckets ...float64) (opt Option) {
+	return func(srv *Server) {
+		if !validBuckets(buckets) {
+			return
+		}
+		srv.latencyBuckets = append([]float64{}, buckets...)
+	}
+}
+
 func MaxBatchSize(size int) Option {
 	return func(srv *Server) {
+		if size <= 0 {
+			return
+		}
 		srv.maxBatchSize = size
 	}
 }
 
 func MaxBatchWorkers(size int) Option {
 	return func(srv *Server) {
+		if size <= 0 {
+			return
+		}
 		srv.maxParallelBatch = size
+	}
+}
+
+func MaxOpenStreams(size int) Option {
+	return func(srv *Server) {
+		if size > 0 {
+			srv.maxOpenStreams = size
+		}
+	}
+}
+
+func MaxWSConnections(n int) Option {
+	return func(srv *Server) {
+		if n < 0 {
+			return
+		}
+		srv.maxWSConnections = n
+	}
+}
+
+func MaxWSMessageSize(n int64) Option {
+	return func(srv *Server) {
+		if n < 0 {
+			return
+		}
+		srv.maxWSMessageSize = n
+	}
+}
+
+func MaxSSEConnections(n int) Option {
+	return func(srv *Server) {
+		if n < 0 {
+			return
+		}
+		srv.maxSSEConnections = n
 	}
 }
 
@@ -182,9 +267,30 @@ func WriteTimeout(timeout time.Duration) Option {
 	}
 }
 
+func StreamWriteTimeout(timeout time.Duration) Option {
+	return func(srv *Server) {
+		if timeout < 0 {
+			return
+		}
+		srv.streamWriteTimeout = timeout
+	}
+}
+
 func SetSSEHeartbeat(interval time.Duration) Option {
 	return func(srv *Server) {
 		srv.sseHeartbeat = interval
+	}
+}
+
+func TraceSampler(sampler trace.Sampler) Option {
+	return func(srv *Server) {
+		srv.traceSampler = sampler
+	}
+}
+
+func TraceInsecure() (opt Option) {
+	return func(srv *Server) {
+		srv.traceInsecure = true
 	}
 }
 

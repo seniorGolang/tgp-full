@@ -32,9 +32,23 @@ type streamEndParams struct {
 	ID json.RawMessage `json:"id"`
 }
 
-func (cli *Client) wsURL(streamPath string, query url.Values) (streamURL string) {
-	streamURL = cli.endpoint
+func (cli *Client) httpURL(path string, query url.Values) (resolved string) {
+	resolved = cli.endpoint
 	parsed, parseErr := url.Parse(cli.endpoint)
+	if parseErr != nil {
+		return
+	}
+	parsed.Path = joinEndpointPath(parsed.Path, path)
+	if query != nil {
+		parsed.RawQuery = query.Encode()
+	} else {
+		parsed.RawQuery = ""
+	}
+	return parsed.String()
+}
+func (cli *Client) wsURL(streamPath string, query url.Values) (streamURL string) {
+	streamURL = cli.httpURL(streamPath, query)
+	parsed, parseErr := url.Parse(streamURL)
 	if parseErr != nil {
 		return
 	}
@@ -43,12 +57,6 @@ func (cli *Client) wsURL(streamPath string, query url.Values) (streamURL string)
 		parsed.Scheme = "wss"
 	default:
 		parsed.Scheme = "ws"
-	}
-	parsed.Path = streamPath
-	if query != nil {
-		parsed.RawQuery = query.Encode()
-	} else {
-		parsed.RawQuery = ""
 	}
 	return parsed.String()
 }

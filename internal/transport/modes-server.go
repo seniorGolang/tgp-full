@@ -11,17 +11,27 @@ import (
 type serverModes struct {
 	svc            contracts.Modes
 	bodyHeader     ModesBodyHeader
+	explicitHeader ModesExplicitHeader
 	implicitHeader ModesImplicitHeader
 	explicitCookie ModesExplicitCookie
+	implicitCookie ModesImplicitCookie
 	bodyCookie     ModesBodyCookie
+	explicitArgs   ModesExplicitArgs
+	implicitArgs   ModesImplicitArgs
+	bodyArgs       ModesBodyArgs
 }
 
 type MiddlewareSetModes interface {
 	Wrap(m MiddlewareModes)
 	WrapBodyHeader(m MiddlewareModesBodyHeader)
+	WrapExplicitHeader(m MiddlewareModesExplicitHeader)
 	WrapImplicitHeader(m MiddlewareModesImplicitHeader)
 	WrapExplicitCookie(m MiddlewareModesExplicitCookie)
+	WrapImplicitCookie(m MiddlewareModesImplicitCookie)
 	WrapBodyCookie(m MiddlewareModesBodyCookie)
+	WrapExplicitArgs(m MiddlewareModesExplicitArgs)
+	WrapImplicitArgs(m MiddlewareModesImplicitArgs)
+	WrapBodyArgs(m MiddlewareModesBodyArgs)
 
 	WithMetrics(metrics *Metrics)
 	WithLog()
@@ -29,9 +39,14 @@ type MiddlewareSetModes interface {
 
 func newServerModes(svc contracts.Modes) *serverModes {
 	return &serverModes{
+		bodyArgs:       svc.BodyArgs,
 		bodyCookie:     svc.BodyCookie,
 		bodyHeader:     svc.BodyHeader,
+		explicitArgs:   svc.ExplicitArgs,
 		explicitCookie: svc.ExplicitCookie,
+		explicitHeader: svc.ExplicitHeader,
+		implicitArgs:   svc.ImplicitArgs,
+		implicitCookie: svc.ImplicitCookie,
 		implicitHeader: svc.ImplicitHeader,
 		svc:            svc,
 	}
@@ -40,13 +55,22 @@ func newServerModes(svc contracts.Modes) *serverModes {
 func (srv *serverModes) Wrap(m MiddlewareModes) {
 	srv.svc = m(srv.svc)
 	srv.bodyHeader = srv.svc.BodyHeader
+	srv.explicitHeader = srv.svc.ExplicitHeader
 	srv.implicitHeader = srv.svc.ImplicitHeader
 	srv.explicitCookie = srv.svc.ExplicitCookie
+	srv.implicitCookie = srv.svc.ImplicitCookie
 	srv.bodyCookie = srv.svc.BodyCookie
+	srv.explicitArgs = srv.svc.ExplicitArgs
+	srv.implicitArgs = srv.svc.ImplicitArgs
+	srv.bodyArgs = srv.svc.BodyArgs
 }
 
 func (srv *serverModes) BodyHeader(ctx context.Context, token string, body dto.Item) (ok bool, err error) {
 	return srv.bodyHeader(ctx, token, body)
+}
+
+func (srv *serverModes) ExplicitHeader(ctx context.Context, token string) (ok bool, err error) {
+	return srv.explicitHeader(ctx, token)
 }
 
 func (srv *serverModes) ImplicitHeader(ctx context.Context, locale string) (value string, err error) {
@@ -57,12 +81,32 @@ func (srv *serverModes) ExplicitCookie(ctx context.Context, session string) (ok 
 	return srv.explicitCookie(ctx, session)
 }
 
+func (srv *serverModes) ImplicitCookie(ctx context.Context, session string) (ok bool, err error) {
+	return srv.implicitCookie(ctx, session)
+}
+
 func (srv *serverModes) BodyCookie(ctx context.Context, ref string, body dto.Item) (ok bool, err error) {
 	return srv.bodyCookie(ctx, ref, body)
 }
 
+func (srv *serverModes) ExplicitArgs(ctx context.Context, q string) (value string, err error) {
+	return srv.explicitArgs(ctx, q)
+}
+
+func (srv *serverModes) ImplicitArgs(ctx context.Context, filter string) (value string, err error) {
+	return srv.implicitArgs(ctx, filter)
+}
+
+func (srv *serverModes) BodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error) {
+	return srv.bodyArgs(ctx, q, body)
+}
+
 func (srv *serverModes) WrapBodyHeader(m MiddlewareModesBodyHeader) {
 	srv.bodyHeader = m(srv.bodyHeader)
+}
+
+func (srv *serverModes) WrapExplicitHeader(m MiddlewareModesExplicitHeader) {
+	srv.explicitHeader = m(srv.explicitHeader)
 }
 
 func (srv *serverModes) WrapImplicitHeader(m MiddlewareModesImplicitHeader) {
@@ -73,8 +117,24 @@ func (srv *serverModes) WrapExplicitCookie(m MiddlewareModesExplicitCookie) {
 	srv.explicitCookie = m(srv.explicitCookie)
 }
 
+func (srv *serverModes) WrapImplicitCookie(m MiddlewareModesImplicitCookie) {
+	srv.implicitCookie = m(srv.implicitCookie)
+}
+
 func (srv *serverModes) WrapBodyCookie(m MiddlewareModesBodyCookie) {
 	srv.bodyCookie = m(srv.bodyCookie)
+}
+
+func (srv *serverModes) WrapExplicitArgs(m MiddlewareModesExplicitArgs) {
+	srv.explicitArgs = m(srv.explicitArgs)
+}
+
+func (srv *serverModes) WrapImplicitArgs(m MiddlewareModesImplicitArgs) {
+	srv.implicitArgs = m(srv.implicitArgs)
+}
+
+func (srv *serverModes) WrapBodyArgs(m MiddlewareModesBodyArgs) {
+	srv.bodyArgs = m(srv.bodyArgs)
 }
 
 func (srv *serverModes) WithMetrics(metrics *Metrics) {

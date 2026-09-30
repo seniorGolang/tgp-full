@@ -16,9 +16,14 @@ const (
 	metricServiceModes = "modes"
 )
 const metricMethodModesBodyHeader = "bodyHeader"
+const metricMethodModesExplicitHeader = "explicitHeader"
 const metricMethodModesImplicitHeader = "implicitHeader"
 const metricMethodModesExplicitCookie = "explicitCookie"
+const metricMethodModesImplicitCookie = "implicitCookie"
 const metricMethodModesBodyCookie = "bodyCookie"
+const metricMethodModesExplicitArgs = "explicitArgs"
+const metricMethodModesImplicitArgs = "implicitArgs"
+const metricMethodModesBodyArgs = "bodyArgs"
 
 type metricsModes struct {
 	next    contracts.Modes
@@ -62,6 +67,38 @@ func (m metricsModes) BodyHeader(ctx context.Context, token string, body dto.Ite
 	}(time.Now())
 
 	return m.next.BodyHeader(ctx, token, body)
+}
+
+func (m metricsModes) ExplicitHeader(ctx context.Context, token string) (ok bool, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesExplicitHeader, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesExplicitHeader, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesExplicitHeader, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesExplicitHeader, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.ExplicitHeader(ctx, token)
 }
 
 func (m metricsModes) ImplicitHeader(ctx context.Context, locale string) (value string, err error) {
@@ -128,6 +165,38 @@ func (m metricsModes) ExplicitCookie(ctx context.Context, session string) (ok bo
 	return m.next.ExplicitCookie(ctx, session)
 }
 
+func (m metricsModes) ImplicitCookie(ctx context.Context, session string) (ok bool, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesImplicitCookie, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesImplicitCookie, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesImplicitCookie, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesImplicitCookie, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.ImplicitCookie(ctx, session)
+}
+
 func (m metricsModes) BodyCookie(ctx context.Context, ref string, body dto.Item) (ok bool, err error) {
 
 	defer func(_begin_ time.Time) {
@@ -158,4 +227,100 @@ func (m metricsModes) BodyCookie(ctx context.Context, ref string, body dto.Item)
 	}(time.Now())
 
 	return m.next.BodyCookie(ctx, ref, body)
+}
+
+func (m metricsModes) ExplicitArgs(ctx context.Context, q string) (value string, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesExplicitArgs, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesExplicitArgs, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesExplicitArgs, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesExplicitArgs, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.ExplicitArgs(ctx, q)
+}
+
+func (m metricsModes) ImplicitArgs(ctx context.Context, filter string) (value string, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesImplicitArgs, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesImplicitArgs, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesImplicitArgs, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesImplicitArgs, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.ImplicitArgs(ctx, filter)
+}
+
+func (m metricsModes) BodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = fiber.StatusInternalServerError
+			ec, ok := err.(withErrorCode)
+			if ok {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesBodyArgs, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesBodyArgs, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceModes, metricMethodModesBodyArgs, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceModes, metricMethodModesBodyArgs, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.BodyArgs(ctx, q, body)
 }

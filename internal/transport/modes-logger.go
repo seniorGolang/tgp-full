@@ -55,6 +55,36 @@ func (m loggerModes) BodyHeader(ctx context.Context, token string, body dto.Item
 	return m.next.BodyHeader(ctx, token, body)
 }
 
+func (m loggerModes) ExplicitHeader(ctx context.Context, token string) (ok bool, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestModesExplicitHeader{Token: token}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseModesExplicitHeader{Ok: ok}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call explicitHeader", _attrs_...)
+			return
+		}
+		sLogger.Info("call explicitHeader", _attrs_...)
+	}()
+	return m.next.ExplicitHeader(ctx, token)
+}
+
 func (m loggerModes) ImplicitHeader(ctx context.Context, locale string) (value string, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
@@ -115,6 +145,36 @@ func (m loggerModes) ExplicitCookie(ctx context.Context, session string) (ok boo
 	return m.next.ExplicitCookie(ctx, session)
 }
 
+func (m loggerModes) ImplicitCookie(ctx context.Context, session string) (ok bool, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestModesImplicitCookie{Session: session}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseModesImplicitCookie{Ok: ok}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call implicitCookie", _attrs_...)
+			return
+		}
+		sLogger.Info("call implicitCookie", _attrs_...)
+	}()
+	return m.next.ImplicitCookie(ctx, session)
+}
+
 func (m loggerModes) BodyCookie(ctx context.Context, ref string, body dto.Item) (ok bool, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
@@ -146,4 +206,97 @@ func (m loggerModes) BodyCookie(ctx context.Context, ref string, body dto.Item) 
 		sLogger.Info("call bodyCookie", _attrs_...)
 	}()
 	return m.next.BodyCookie(ctx, ref, body)
+}
+
+func (m loggerModes) ExplicitArgs(ctx context.Context, q string) (value string, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestModesExplicitArgs{Q: q}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseModesExplicitArgs{Value: value}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call explicitArgs", _attrs_...)
+			return
+		}
+		sLogger.Info("call explicitArgs", _attrs_...)
+	}()
+	return m.next.ExplicitArgs(ctx, q)
+}
+
+func (m loggerModes) ImplicitArgs(ctx context.Context, filter string) (value string, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestModesImplicitArgs{Filter: filter}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseModesImplicitArgs{Value: value}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call implicitArgs", _attrs_...)
+			return
+		}
+		sLogger.Info("call implicitArgs", _attrs_...)
+	}()
+	return m.next.ImplicitArgs(ctx, filter)
+}
+
+func (m loggerModes) BodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestModesBodyArgs{
+			Body: body,
+			Q:    q,
+		}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseModesBodyArgs{Ok: ok}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call bodyArgs", _attrs_...)
+			return
+		}
+		sLogger.Info("call bodyArgs", _attrs_...)
+	}()
+	return m.next.BodyArgs(ctx, q, body)
 }

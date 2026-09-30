@@ -4,38 +4,35 @@ import {type ResponseHybridHttpEcho} from './hybrid-exchange';
 
 // HTTP клиент для сервиса Hybrid
 export class HybridHTTPClient {
-    private baseClient: Client;
+    private baseClient:Client;
 
-    constructor(_baseClient: Client) {
-        this.baseClient = _baseClient;
-    }
+    constructor(_baseClient:Client) {
+    this.baseClient = _baseClient;
+}
 
     // HttpEcho — явный HTTP-метод на том же интерфейсе.
-    public async httpEcho(msg: string): Promise<string> {
-        const _params_ = {
-            msg: msg
-        };
-        const _baseURL_ = this.baseClient.getEndpoint();
-        let _url_ = _baseURL_ + (_baseURL_.endsWith("/") ? "" : "/") + "api/v1/hybrid/echo";
-        _url_ = _url_ + "?msg=" + encodeURIComponent(_params_.msg);
-        const _clientHeaders_: Record<string, string> = await this.baseClient.getHeaders();
-        const _headers_ = new Headers();
-        _headers_.set("Accept", "application/json");
-        for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
-            _headers_.set(_key_, _value_)
-        }
-
-        const _response_ = await fetch(_url_, {
-            method: "GET"
-            , headers: _headers_
-        });
-        if (_response_.status != 200) {
-            const _errorBody_ = await _response_.text();
-            const _contentType_ = _response_.headers.get("content-type") ?? "";
-            throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
-        }
-        let _responseData_: ResponseHybridHttpEcho = await _response_.json() as ResponseHybridHttpEcho;
-        return _responseData_.out;
+    public async httpEcho(msg:string): Promise<string> {
+    const _params_ =  {msg:msg
+ };
+    let _path_ = "/api/v1/hybrid/echo";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    _url_ = _url_ + "?msg=" + encodeURIComponent(_params_.msg);
+    const _clientHeaders_:Record<string, string> = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+    _headers_.set(_key_, _value_)
+};
+    const _response_ = await fetch(_url_,  {method:"GET"
+,headers:_headers_
+ });
+    if (_response_.status != 200) {
+        const _errorBody_ = await _response_.text();
+        const _contentType_ = _response_.headers.get("content-type") ?? "";
+        throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
     }
+    let _responseData_:ResponseHybridHttpEcho = await _response_.json() as ResponseHybridHttpEcho;
+    return _responseData_.out;
+}
 
 }

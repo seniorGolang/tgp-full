@@ -35,9 +35,8 @@ func (m loggerOverrides) CustomPing(ctx context.Context) (message string, err er
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestOverridesCustomPing{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseOverridesCustomPing{Message: message}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))

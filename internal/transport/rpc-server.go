@@ -29,6 +29,7 @@ type MiddlewareSetRPC interface {
 	WrapEchoAnnotated(m MiddlewareRPCEchoAnnotated)
 	WrapSecretGreeting(m MiddlewareRPCSecretGreeting)
 
+	WithTrace()
 	WithMetrics(metrics *Metrics)
 	WithLog()
 }
@@ -111,6 +112,10 @@ func (srv *serverRPC) WrapEchoAnnotated(m MiddlewareRPCEchoAnnotated) {
 
 func (srv *serverRPC) WrapSecretGreeting(m MiddlewareRPCSecretGreeting) {
 	srv.secretGreeting = m(srv.secretGreeting)
+}
+
+func (srv *serverRPC) WithTrace() {
+	srv.Wrap(traceMiddlewareRPC)
 }
 
 func (srv *serverRPC) WithMetrics(metrics *Metrics) {

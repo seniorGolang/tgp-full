@@ -4,6 +4,7 @@ package transport
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	"demo/internal/transport/srvctx"
@@ -32,8 +33,16 @@ func (http *httpShapes) servePostEntity(ftx *fiber.Ctx) (err error) {
 		}()
 	}
 	var request requestShapesPostEntity
-	bodyStream := ensureBodyReader(ftx.Context().RequestBodyStream())
+	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
+			}
+			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
+			_, err = ftx.WriteString("request body too large")
+			return
+		}
 		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
 		}
@@ -43,7 +52,8 @@ func (http *httpShapes) servePostEntity(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseShapesPostEntity
-	if response, err = http.postEntity(ftx.UserContext(), request); err == nil {
+	response, err = http.postEntity(ftx.UserContext(), request)
+	if err == nil {
 		var iResponse any = response
 		if redirect, ok := iResponse.(withRedirect); ok {
 			return ftx.Redirect(redirect.RedirectTo())

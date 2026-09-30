@@ -46,7 +46,12 @@ func (http *httpModes) WithRedirect() *httpModes {
 
 func (http *httpModes) SetRoutes(route *fiber.App) {
 	route.Post("/api/v1/modes/body-header", http.serveBodyHeader)
+	route.Get("/api/v1/modes/explicit-header", http.serveExplicitHeader)
 	route.Get("/api/v1/modes/implicit-header", http.serveImplicitHeader)
 	route.Get("/api/v1/modes/explicit-cookie", http.serveExplicitCookie)
+	route.Get("/api/v1/modes/implicit-cookie", http.serveImplicitCookie)
 	route.Post("/api/v1/modes/body-cookie", http.serveBodyCookie)
+	route.Get("/api/v1/modes/explicit-query", http.serveExplicitArgs)
+	route.Get("/api/v1/modes/implicit-query", http.serveImplicitArgs)
+	route.Post("/api/v1/modes/body-query", http.serveBodyArgs)
 }

@@ -10,6 +10,7 @@ import (
 	"demo/contracts/dto"
 	"demo/internal/transport/srvctx"
 	"demo/internal/transport/viewer"
+	"demo/pkg/token"
 )
 
 type loggerMatrix struct {
@@ -175,6 +176,39 @@ func (m loggerMatrix) FormBody(ctx context.Context, name string, optionalNote *s
 	return m.next.FormBody(ctx, name, optionalNote)
 }
 
+func (m loggerMatrix) FormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixFormRoundTrip{
+			Name: name,
+			Note: note,
+		}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixFormRoundTrip{DisplayName: displayName}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call formRoundTrip", _attrs_...)
+			return
+		}
+		sLogger.Info("call formRoundTrip", _attrs_...)
+	}()
+	return m.next.FormRoundTrip(ctx, name, note)
+}
+
 func (m loggerMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) (result dto.Annotated, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
@@ -191,8 +225,8 @@ func (m loggerMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) (re
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixPostAnnotated{Body: body}))
-		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixPostAnnotated{Result: result}))
+		_attrs_ = append(_attrs_, viewer.Any("request", map[string]any{"Body": logViewDtoAnnotated(body)}))
+		_attrs_ = append(_attrs_, viewer.Any("response", map[string]any{"Result": logViewDtoAnnotated(result)}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -219,9 +253,8 @@ func (m loggerMatrix) InlineStructResult(ctx context.Context) (result dto.Annota
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixInlineStructResult{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixInlineStructResult{AnnotatedInline: result}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -249,9 +282,8 @@ func (m loggerMatrix) DeprecatedOp(ctx context.Context) (err error) {
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 2)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixDeprecatedOp{}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -308,9 +340,8 @@ func (m loggerMatrix) MethodSwaggerTags(ctx context.Context) (tag string, err er
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixMethodSwaggerTags{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixMethodSwaggerTags{Tag: tag}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -338,9 +369,8 @@ func (m loggerMatrix) InlineStatus(ctx context.Context) (status string, err erro
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixInlineStatus{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixInlineStatus{Status: status}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -368,9 +398,8 @@ func (m loggerMatrix) ResultHeader(ctx context.Context) (correlationId string, e
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixResultHeader{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixResultHeader{CorrelationId: correlationId}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -382,4 +411,63 @@ func (m loggerMatrix) ResultHeader(ctx context.Context) (correlationId string, e
 		sLogger.Info("call resultHeader", _attrs_...)
 	}()
 	return m.next.ResultHeader(ctx)
+}
+
+func (m loggerMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 3)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixResultIDsHeader{Ids: ids}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call resultIDsHeader", _attrs_...)
+			return
+		}
+		sLogger.Info("call resultIDsHeader", _attrs_...)
+	}()
+	return m.next.ResultIDsHeader(ctx)
+}
+
+func (m loggerMatrix) ParseHeader(ctx context.Context, code token.Code) (value string, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixParseHeader{Code: code}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixParseHeader{Value: value}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call parseHeader", _attrs_...)
+			return
+		}
+		sLogger.Info("call parseHeader", _attrs_...)
+	}()
+	return m.next.ParseHeader(ctx, code)
 }

@@ -9,6 +9,7 @@ import (
 )
 
 type ClientID string
+type Subject string
 type contextKey string
 
 func keyFor[T any]() (s string) {
@@ -42,4 +43,12 @@ func GetClientID(ctx context.Context) (s string) {
 		return string(id)
 	}
 	return "unknown"
+}
+
+func GetSubject(ctx context.Context) (s string) {
+
+	if id := FromCtx[Subject](ctx); id != "" {
+		return string(id)
+	}
+	return ""
 }

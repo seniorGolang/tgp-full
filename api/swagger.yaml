@@ -1,0 +1,3211 @@
+openapi: 3.0.0
+info:
+    title: tgp-full demo API
+    description: Demonstration of tgp-go plugin capabilities and annotation formats
+    version: v1.1.0
+servers:
+    - url: http://localhost:9000
+      description: local
+    - url: http://staging.local:9000
+      description: staging
+tags:
+    - name: Annotations
+      description: Демонстрация форматов аннотаций
+    - name: AnnotationsOverride
+      description: |-
+        Контракт Matrix демонстрирует полный набор форматов `@tg`-аннотаций для
+        HTTP: required-параметры, form-urlencoded, inline, deprecated, result→header,
+        CSV в response header и строгий `Parse` для доменного типа.
+
+        Текст этой секции подставляется в OpenAPI через `file:docs/api.md#Matrix`.
+    - name: Hybrid
+      description: 'Гибридный контракт: JSON-RPC и HTTP на одном интерфейсе'
+    - name: Live
+      description: 'Live — стриминговый контракт: WebSocket (JSON-RPC streaming profile) и SSE для server-stream.'
+    - name: LiveMapping
+      description: 'Stream mapping modes: header/cookie/query/path'
+    - name: Modes
+      description: Демонстрация explicit, implicit и body режимов транспорта
+    - name: Overrides
+      description: Демонстрация handler= и http-response= аннотаций
+    - name: REST
+      description: 'HTTP — контракт только HTTP: все аспекты сервера (method, path, query, headers, cookies, body, multipart, errors).'
+    - name: RPC
+      description: 'RPC — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки).'
+    - name: Shapes
+      description: Проверка алиасов DTO и внешних типов
+    - name: demo
+      description: Дополнительный тег группировки
+    - name: enums
+      description: Проверка typed enum (ASTG Type.Enums) и @tg enums на голом string
+paths:
+    /api/v1/REST/getByQuery:
+        get:
+            tags:
+                - REST
+            description: GetByQuery — GET с query-параметром.
+            operationId: RESTGetByQuery
+            parameters:
+                - in: query
+                  name: q
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTGetByQueryResponse'
+    /api/v1/REST/patch:
+        patch:
+            tags:
+                - REST
+            description: Patch — PATCH с path и body.
+            operationId: RESTPatch
+            parameters:
+                - in: query
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                description: Patch — PATCH с path и body.
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RESTPatchRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTPatchResponse'
+    /api/v1/RPC/add:
+        post:
+            tags:
+                - RPC
+            description: Add — несколько параметров.
+            operationId: RPCAdd
+            requestBody:
+                description: Add — несколько параметров.
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/RPCAddRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/RPCAddResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/RPC/do:
+        post:
+            tags:
+                - RPC
+            description: Do — метод без параметров.
+            operationId: RPCDo
+            requestBody:
+                description: Do — метод без параметров.
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/RPCDoRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/RPCDoResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/RPC/echo:
+        post:
+            tags:
+                - RPC
+            description: Echo — один параметр.
+            operationId: RPCEcho
+            requestBody:
+                description: Echo — один параметр.
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/RPCEchoRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/RPCEchoResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/RPC/echoAnnotated:
+        post:
+            tags:
+                - RPC
+            summary: Echo annotated DTO
+            description: Передаёт dto.Annotated в params и result
+            operationId: RPCEchoAnnotated
+            requestBody:
+                description: Передаёт dto.Annotated в params и result
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/RPCEchoAnnotatedRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/RPCEchoAnnotatedResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/RPC/inlineSingle:
+        post:
+            tags:
+                - RPC
+            description: InlineSingle — один результат, enableInlineSingle (result без обёртки).
+            operationId: RPCInlineSingle
+            requestBody:
+                description: InlineSingle — один результат, enableInlineSingle (result без обёртки).
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/RPCInlineSingleRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            type: string
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/RPC/returnsError:
+        post:
+            tags:
+                - RPC
+            description: ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
+            operationId: RPCReturnsError
+            requestBody:
+                description: ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/RPCReturnsErrorRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/RPCReturnsErrorResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                default:
+                    description: Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errs.Error'
+    /api/v1/RPC/secretGreeting:
+        post:
+            tags:
+                - RPC
+            description: SecretGreeting — log-skip на аргументе метода.
+            operationId: RPCSecretGreeting
+            requestBody:
+                description: SecretGreeting — log-skip на аргументе метода.
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/RPCSecretGreetingRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/RPCSecretGreetingResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/annotations/arg-desc:
+        get:
+            tags:
+                - Annotations
+                - demo
+            description: ArgDesc — dot-notation desc на аргументе.
+            operationId: MatrixArgDesc
+            parameters:
+                - in: header
+                  name: X-Token
+                  description: Bearer token from dot notation
+                  required: true
+                  schema:
+                    type: string
+                    description: Bearer token from dot notation
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixArgDescResponse'
+    /api/v1/annotations/cookie-required:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Required cookie parameter
+            description: CookieRequired — explicit cookie и dot-notation required.
+            operationId: MatrixCookieRequired
+            parameters:
+                - in: cookie
+                  name: SessionId
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixCookieRequiredResponse'
+    /api/v1/annotations/deprecated:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Deprecated operation
+            description: DeprecatedOp — устаревшая операция.
+            operationId: MatrixDeprecatedOp
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixDeprecatedOpResponse'
+            deprecated: true
+    /api/v1/annotations/dto:
+        post:
+            tags:
+                - Annotations
+                - demo
+            summary: Annotated DTO body
+            description: PostAnnotated — JSON body с аннотированным DTO.
+            operationId: MatrixPostAnnotated
+            requestBody:
+                description: Тело запроса с dto.Annotated
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/MatrixPostAnnotatedRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixPostAnnotatedResponse'
+    /api/v1/annotations/form:
+        post:
+            tags:
+                - Annotations
+                - demo
+            description: 'FormBody — application/x-www-form-urlencoded и form: тег.'
+            operationId: MatrixFormBody
+            requestBody:
+                description: Форма с переименованным полем displayName
+                content:
+                    application/x-www-form-urlencoded:
+                        schema:
+                            $ref: '#/components/schemas/MatrixFormBodyRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixFormBodyResponse'
+    /api/v1/annotations/form-roundtrip:
+        post:
+            tags:
+                - Annotations
+                - demo
+            summary: Form-urlencoded request and response
+            description: |-
+                Round-trip `application/x-www-form-urlencoded`: тело запроса и ответа кодируются
+                как form, имена полей задаются тегами `form:`.
+            operationId: MatrixFormRoundTrip
+            requestBody:
+                description: |-
+                    Round-trip `application/x-www-form-urlencoded`: тело запроса и ответа кодируются
+                    как form, имена полей задаются тегами `form:`.
+                content:
+                    application/x-www-form-urlencoded:
+                        schema:
+                            $ref: '#/components/schemas/MatrixFormRoundTripRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/x-www-form-urlencoded:
+                            schema:
+                                $ref: '#/components/schemas/MatrixFormRoundTripResponse'
+    /api/v1/annotations/header-required:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Required header parameter
+            description: Демонстрирует explicit header и token.required
+            operationId: MatrixHeaderRequired
+            parameters:
+                - in: header
+                  name: X-Auth-Token
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixHeaderRequiredResponse'
+    /api/v1/annotations/inline-status:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: HTTP inline single result
+            description: InlineStatus — enableInlineSingle для HTTP-ответа.
+            operationId: MatrixInlineStatus
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                type: string
+    /api/v1/annotations/inline-struct:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Inline struct response
+            description: InlineStructResult — json:inline для результата-структуры.
+            operationId: MatrixInlineStructResult
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required:
+                                    - value
+                                properties:
+                                    value:
+                                        type: string
+                                        description: Inline field value
+    /api/v1/annotations/method-tags:
+        get:
+            tags:
+                - AnnotationsOverride
+            summary: Method-level swagger tags
+            description: MethodSwaggerTags — переопределение swaggerTags на уровне метода.
+            operationId: MatrixMethodSwaggerTags
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixMethodSwaggerTagsResponse'
+    /api/v1/annotations/parse-header:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Strict Parse for typed header
+            description: ParseHeader — header со строгим token.Parse.
+            operationId: MatrixParseHeader
+            parameters:
+                - in: header
+                  name: X-Parse-Code
+                  required: true
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixParseHeaderResponse'
+    /api/v1/annotations/query-optional:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Optional query parameter
+            description: QueryOptional — необязательный query-параметр (pointer).
+            operationId: MatrixQueryOptional
+            parameters:
+                - in: query
+                  name: filter
+                  schema:
+                    oneOf:
+                        - type: string
+                        - nullable: true
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixQueryOptionalResponse'
+    /api/v1/annotations/query-required:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Required query parameter
+            description: QueryRequired — обязательный query-параметр (value type).
+            operationId: MatrixQueryRequired
+            parameters:
+                - in: query
+                  name: q
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixQueryRequiredResponse'
+    /api/v1/annotations/result-header:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: Result mapped to response header
+            description: ResultHeader — результат метода маппится в response header.
+            operationId: MatrixResultHeader
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixResultHeaderResponse'
+                    headers:
+                        X-Correlation-Id:
+                            schema:
+                                type: string
+    /api/v1/annotations/result-ids-header:
+        get:
+            tags:
+                - Annotations
+                - demo
+            summary: CSV ids mapped to response header
+            description: ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).
+            operationId: MatrixResultIDsHeader
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MatrixResultIDsHeaderResponse'
+                    headers:
+                        X-Item-Ids:
+                            schema:
+                                type: array
+                                items:
+                                    type: integer
+    /api/v1/created:
+        post:
+            tags:
+                - REST
+            description: PostWithSuccess — кастомный код успеха http-success=201.
+            operationId: RESTPostWithSuccess
+            requestBody:
+                description: PostWithSuccess — кастомный код успеха http-success=201.
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RESTPostWithSuccessRequestBody'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTPostWithSuccessResponse'
+    /api/v1/download-multi:
+        get:
+            tags:
+                - REST
+            description: DownloadMultipart — несколько io.ReadCloser → multipart ответ.
+            operationId: RESTDownloadMultipart
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        multipart/form-data:
+                            schema:
+                                type: object
+                                properties:
+                                    part1:
+                                        type: string
+                                        format: binary
+                                    part2:
+                                        type: string
+                                        format: binary
+    /api/v1/enums/bare:
+        post:
+            tags:
+                - enums
+            summary: Echo bare string with enums annotation
+            description: EchoBare — голый string + sub-annotation enums (без named type).
+            operationId: EnumsEchoBare
+            requestBody:
+                description: EchoBare — голый string + sub-annotation enums (без named type).
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EnumsEchoBareRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EnumsEchoBareResponse'
+    /api/v1/enums/payload:
+        post:
+            tags:
+                - enums
+            summary: Echo enum payload
+            description: EchoPayload — DTO с Role/Priority, *Role и []Role.
+            operationId: EnumsEchoPayload
+            requestBody:
+                description: EchoPayload — DTO с Role/Priority, *Role и []Role.
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EnumsEchoPayloadRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EnumsEchoPayloadResponse'
+    /api/v1/enums/role:
+        post:
+            tags:
+                - enums
+            summary: Echo typed Role
+            description: EchoRole — arg и result именованного string enum.
+            operationId: EnumsEchoRole
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/EnumsEchoRoleResponse'
+    /api/v1/error:
+        get:
+            tags:
+                - REST
+            description: ReturnsError — возвращает errs.NotFound (проверка маппинга ошибок).
+            operationId: RESTReturnsError
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTReturnsErrorResponse'
+                default:
+                    description: Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errs.Error'
+    /api/v1/hybrid/echo:
+        get:
+            tags:
+                - Hybrid
+            summary: Hybrid HTTP echo
+            description: HttpEcho — явный HTTP-метод на том же интерфейсе.
+            operationId: HybridHttpEcho
+            parameters:
+                - in: query
+                  name: msg
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HybridHttpEchoResponse'
+    /api/v1/hybrid/rpcPing:
+        post:
+            tags:
+                - Hybrid
+            description: RpcPing — только JSON-RPC (без http-method).
+            operationId: HybridRpcPing
+            requestBody:
+                description: RpcPing — только JSON-RPC (без http-method).
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/HybridRpcPingRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/HybridRpcPingResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/item:
+        post:
+            tags:
+                - REST
+            description: PostBody — POST с JSON body.
+            operationId: RESTPostBody
+            requestBody:
+                description: PostBody — POST с JSON body.
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RESTPostBodyRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTPostBodyResponse'
+    /api/v1/item/{id}:
+        get:
+            tags:
+                - REST
+            description: GetByPath — GET с параметром пути (:id).
+            operationId: RESTGetByPath
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTGetByPathResponse'
+        put:
+            tags:
+                - REST
+            description: Put — PUT с path и body.
+            operationId: RESTPut
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                description: Put — PUT с path и body.
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RESTPutRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTPutResponse'
+        delete:
+            tags:
+                - REST
+            description: Delete — DELETE с path.
+            operationId: RESTDelete
+            parameters:
+                - in: path
+                  name: id
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTDeleteResponse'
+    /api/v1/item/options:
+        options:
+            tags:
+                - REST
+            description: OptionsProbe — OPTIONS для проверки http-method.
+            operationId: RESTOptionsProbe
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTOptionsProbeResponse'
+    /api/v1/modes/body-cookie:
+        post:
+            tags:
+                - Modes
+            summary: Body mode cookie
+            description: BodyCookie — cookie в режиме body (overlay в JSON body).
+            operationId: ModesBodyCookie
+            parameters:
+                - in: cookie
+                  name: SessionRef
+                  description: Если задан, перезаписывает соответствующее поле JSON request body.
+                  schema:
+                    type: string
+            requestBody:
+                description: BodyCookie — cookie в режиме body (overlay в JSON body).
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ModesBodyCookieRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesBodyCookieResponse'
+    /api/v1/modes/body-header:
+        post:
+            tags:
+                - Modes
+            summary: Body mode header
+            description: BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
+            operationId: ModesBodyHeader
+            parameters:
+                - in: header
+                  name: X-Token
+                  description: Если задан, перезаписывает соответствующее поле JSON request body.
+                  schema:
+                    type: string
+            requestBody:
+                description: BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ModesBodyHeaderRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesBodyHeaderResponse'
+    /api/v1/modes/body-query:
+        post:
+            tags:
+                - Modes
+            summary: Body mode query
+            description: BodyArgs — query/arg в режиме body (overlay).
+            operationId: ModesBodyArgs
+            parameters:
+                - in: query
+                  name: q
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                description: BodyArgs — query/arg в режиме body (overlay).
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ModesBodyArgsRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesBodyArgsResponse'
+    /api/v1/modes/explicit-cookie:
+        get:
+            tags:
+                - Modes
+            summary: Explicit cookie mode
+            description: ExplicitCookie — cookie в режиме explicit.
+            operationId: ModesExplicitCookie
+            parameters:
+                - in: cookie
+                  name: SessionRef
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesExplicitCookieResponse'
+    /api/v1/modes/explicit-header:
+        get:
+            tags:
+                - Modes
+            summary: Explicit header mode
+            description: ExplicitHeader — header в режиме explicit.
+            operationId: ModesExplicitHeader
+            parameters:
+                - in: header
+                  name: X-Token
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesExplicitHeaderResponse'
+    /api/v1/modes/explicit-query:
+        get:
+            tags:
+                - Modes
+            summary: Explicit query mode
+            description: ExplicitArgs — query в режиме explicit.
+            operationId: ModesExplicitArgs
+            parameters:
+                - in: query
+                  name: q
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesExplicitArgsResponse'
+    /api/v1/modes/implicit-cookie:
+        get:
+            tags:
+                - Modes
+            summary: Implicit cookie mode
+            description: ImplicitCookie — cookie в режиме implicit.
+            operationId: ModesImplicitCookie
+            parameters:
+                - in: cookie
+                  name: SessionRef
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesImplicitCookieResponse'
+    /api/v1/modes/implicit-header:
+        get:
+            tags:
+                - Modes
+            summary: Implicit header mode
+            description: ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
+            operationId: ModesImplicitHeader
+            parameters:
+                - in: header
+                  name: X-Locale
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesImplicitHeaderResponse'
+    /api/v1/modes/implicit-query:
+        get:
+            tags:
+                - Modes
+            summary: Implicit query mode
+            description: ImplicitArgs — query в режиме implicit.
+            operationId: ModesImplicitArgs
+            parameters:
+                - in: query
+                  name: filter
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ModesImplicitArgsResponse'
+    /api/v1/overrides/echo:
+        get:
+            tags:
+                - Overrides
+            summary: Custom http-response writer
+            description: CustomEcho — кастомная запись HTTP-ответа через http-response.
+            operationId: OverridesCustomEcho
+            parameters:
+                - in: query
+                  name: text
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Ответ определяется кастомным обработчиком
+    /api/v1/overrides/ping:
+        get:
+            tags:
+                - Overrides
+            summary: Custom fiber handler
+            description: CustomPing — полностью свой обработчик маршрута.
+            operationId: OverridesCustomPing
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OverridesCustomPingResponse'
+    /api/v1/shapes/echoEntity:
+        post:
+            tags:
+                - Shapes
+            description: EchoEntity — JSON-RPC round-trip struct с алиасами.
+            operationId: ShapesEchoEntity
+            requestBody:
+                description: EchoEntity — JSON-RPC round-trip struct с алиасами.
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/ShapesEchoEntityRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/ShapesEchoEntityResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/shapes/entity:
+        post:
+            tags:
+                - Shapes
+            summary: Post entity with alias fields
+            description: PostEntity — HTTP body с dto.Entity (swagger + HTTP client).
+            operationId: ShapesPostEntity
+            requestBody:
+                description: PostEntity — HTTP body с dto.Entity (swagger + HTTP client).
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ShapesPostEntityRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ShapesPostEntityResponse'
+    /api/v1/shapes/parseFilter:
+        post:
+            tags:
+                - Shapes
+            description: ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.
+            operationId: ShapesParseFilter
+            requestBody:
+                description: ParseFilter — алиас dto.AttrFilter → filters.AttrFilter.
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/ShapesParseFilterRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/ShapesParseFilterResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/shapes/parseFilterDirect:
+        post:
+            tags:
+                - Shapes
+            description: ParseFilterDirect — прямой внешний тип в аргументе.
+            operationId: ShapesParseFilterDirect
+            requestBody:
+                description: ParseFilterDirect — прямой внешний тип в аргументе.
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                - jsonrpc
+                                - params
+                            properties:
+                                id:
+                                    type: number
+                                jsonrpc:
+                                    type: string
+                                    example: "2.0"
+                                params:
+                                    $ref: '#/components/schemas/ShapesParseFilterDirectRequest'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                oneOf:
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - result
+                                      properties:
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+                                        result:
+                                            $ref: '#/components/schemas/ShapesParseFilterDirectResponse'
+                                    - type: object
+                                      required:
+                                        - jsonrpc
+                                        - error
+                                        - id
+                                      properties:
+                                        error:
+                                            type: object
+                                            required:
+                                                - code
+                                                - message
+                                            properties:
+                                                code:
+                                                    type: number
+                                                data:
+                                                    type: object
+                                                message:
+                                                    type: string
+                                        id:
+                                            type: number
+                                        jsonrpc:
+                                            type: string
+                                            example: "2.0"
+    /api/v1/sse/live-mapping/:room/cookie:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                CookieExplicit — session только из cookie.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingCookieExplicitSSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingCookieExplicitRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/cookie-body:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                CookieBody — ref в params + cookie overlay.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingCookieBodySSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingCookieBodyRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/cookie-implicit:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                CookieImplicit — session скрыт от клиентского exchange.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingCookieImplicitSSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingCookieImplicitRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/header:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                HeaderExplicit — token только из header (json:"-").
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingHeaderExplicitSSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingHeaderExplicitRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/header-body:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                HeaderBody — token в params и может быть переопределён header overlay.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingHeaderBodySSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingHeaderBodyRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/header-implicit:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                HeaderImplicit — locale скрыт от клиентского exchange.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingHeaderImplicitSSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingHeaderImplicitRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/query:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                QueryExplicit — filter из query.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingQueryExplicitSSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingQueryExplicitRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/query-body:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                QueryBody — filter в params и может быть переопределён query overlay.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingQueryBodySSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingQueryBodyRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live-mapping/:room/query-implicit:
+        post:
+            tags:
+                - LiveMapping
+            description: |-
+                QueryImplicit — filter скрыт от клиентского exchange.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveMappingQueryImplicitSSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveMappingQueryImplicitRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/sse/live/subscribe:
+        post:
+            tags:
+                - Live
+            description: |-
+                Subscribe — server-stream: params + explicit header + out chan + final count.
+
+                Server-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.
+            operationId: LiveSubscribeSSE
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LiveSubscribeRequest'
+            responses:
+                "200":
+                    description: Event stream
+                    content:
+                        text/event-stream:
+                            schema:
+                                type: string
+    /api/v1/stream/download:
+        get:
+            tags:
+                - REST
+            description: 'Download — один io.ReadCloser: тело ответа одним потоком (не multipart).'
+            operationId: RESTDownload
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/octet-stream:
+                            schema:
+                                type: string
+                                format: binary
+    /api/v1/stream/pipe:
+        post:
+            tags:
+                - REST
+            description: 'Pipe — in io.Reader, out io.ReadCloser: поток через (request body → response body).'
+            operationId: RESTPipe
+            requestBody:
+                description: 'Pipe — in io.Reader, out io.ReadCloser: поток через (request body → response body).'
+                content:
+                    application/octet-stream:
+                        schema:
+                            type: string
+                            format: binary
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/octet-stream:
+                            schema:
+                                type: string
+                                format: binary
+    /api/v1/stream/upload:
+        post:
+            tags:
+                - REST
+            description: 'Upload — один io.Reader: тело запроса одним потоком (не multipart).'
+            operationId: RESTUpload
+            requestBody:
+                description: 'Upload — один io.Reader: тело запроса одним потоком (не multipart).'
+                content:
+                    application/octet-stream:
+                        schema:
+                            type: string
+                            format: binary
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTUploadResponse'
+    /api/v1/upload:
+        post:
+            tags:
+                - REST
+            description: MultipartUpload — один io.Reader + http-multipart (одна часть multipart).
+            operationId: RESTMultipartUpload
+            requestBody:
+                description: MultipartUpload — один io.Reader + http-multipart (одна часть multipart).
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            properties:
+                                file:
+                                    type: string
+                                    format: binary
+                        encoding:
+                            file:
+                                contentType: application/octet-stream
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTMultipartUploadResponse'
+    /api/v1/upload-multi:
+        post:
+            tags:
+                - REST
+            description: MultipartUploadMulti — несколько io.Reader → multipart (несколько частей).
+            operationId: RESTMultipartUploadMulti
+            requestBody:
+                description: MultipartUploadMulti — несколько io.Reader → multipart (несколько частей).
+                content:
+                    multipart/form-data:
+                        schema:
+                            type: object
+                            properties:
+                                partA:
+                                    type: string
+                                    format: binary
+                                partB:
+                                    type: string
+                                    format: binary
+                        encoding:
+                            partA:
+                                contentType: text/plain
+                            partB:
+                                contentType: application/octet-stream
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTMultipartUploadMultiResponse'
+    /api/v1/with-cookie:
+        get:
+            tags:
+                - REST
+            description: GetWithCookie — GET, аргумент из cookie (explicit).
+            operationId: RESTGetWithCookie
+            parameters:
+                - in: cookie
+                  name: SessionId
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTGetWithCookieResponse'
+    /api/v1/with-header:
+        get:
+            tags:
+                - REST
+            description: GetWithHeader — GET, аргумент из заголовка (explicit).
+            operationId: RESTGetWithHeader
+            parameters:
+                - in: header
+                  name: X-Custom
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RESTGetWithHeaderResponse'
+    /api/v1/ws/live:
+        get:
+            tags:
+                - Live
+            description: |-
+                WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.
+
+                Subscribe (`live.subscribe`): Subscribe — server-stream: params + explicit header + out chan + final count.
+
+                Ingest (`live.ingest`): Ingest — client-stream: params + in chan + multi result.
+
+                Chat (`live.chat`): Chat — bidi-stream: params + in/out chan.
+            operationId: LiveWebSocket
+            responses:
+                "101":
+                    description: Switching Protocols
+            x-websocket: true
+    /api/v1/ws/live-mapping/:room:
+        get:
+            tags:
+                - LiveMapping
+            description: |-
+                WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.
+
+                HeaderExplicit (`liveMapping.headerExplicit`): HeaderExplicit — token только из header (json:"-").
+
+                HeaderBody (`liveMapping.headerBody`): HeaderBody — token в params и может быть переопределён header overlay.
+
+                HeaderImplicit (`liveMapping.headerImplicit`): HeaderImplicit — locale скрыт от клиентского exchange.
+
+                CookieExplicit (`liveMapping.cookieExplicit`): CookieExplicit — session только из cookie.
+
+                CookieBody (`liveMapping.cookieBody`): CookieBody — ref в params + cookie overlay.
+
+                CookieImplicit (`liveMapping.cookieImplicit`): CookieImplicit — session скрыт от клиентского exchange.
+
+                QueryExplicit (`liveMapping.queryExplicit`): QueryExplicit — filter из query.
+
+                QueryBody (`liveMapping.queryBody`): QueryBody — filter в params и может быть переопределён query overlay.
+
+                QueryImplicit (`liveMapping.queryImplicit`): QueryImplicit — filter скрыт от клиентского exchange.
+            operationId: LiveMappingWebSocket
+            responses:
+                "101":
+                    description: Switching Protocols
+            x-websocket: true
+    /api/v1/xml/echo:
+        post:
+            tags:
+                - REST
+            description: XmlRoundTrip — XML request/response content types.
+            operationId: RESTXmlRoundTrip
+            requestBody:
+                description: XmlRoundTrip — XML request/response content types.
+                content:
+                    application/xml:
+                        schema:
+                            $ref: '#/components/schemas/RESTXmlRoundTripRequestBody'
+            responses:
+                "200":
+                    description: Successful operation
+                    content:
+                        application/xml:
+                            schema:
+                                $ref: '#/components/schemas/RESTXmlRoundTripResponse'
+components:
+    schemas:
+        EnumsEchoBareRequest:
+            type: object
+            required:
+                - kind
+            properties:
+                kind:
+                    type: string
+                    enum:
+                        - alpha
+                        - beta
+                        - gamma
+                    description: Bare string closed set
+        EnumsEchoBareRequestBody:
+            type: object
+            required:
+                - kind
+            properties:
+                kind:
+                    type: string
+                    enum:
+                        - alpha
+                        - beta
+                        - gamma
+                    description: Bare string closed set
+        EnumsEchoBareResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    type: string
+        EnumsEchoPayloadRequest:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.EnumPayload'
+        EnumsEchoPayloadRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.EnumPayload'
+        EnumsEchoPayloadResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    $ref: '#/components/schemas/dto.EnumPayload'
+        EnumsEchoRoleRequest:
+            type: object
+            required:
+                - role
+            properties:
+                role:
+                    $ref: '#/components/schemas/dto.Role'
+        EnumsEchoRoleResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    $ref: '#/components/schemas/dto.Role'
+        HybridHttpEchoRequest:
+            type: object
+            required:
+                - msg
+            properties:
+                msg:
+                    type: string
+        HybridHttpEchoResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    type: string
+        HybridRpcPingRequest:
+            type: object
+        HybridRpcPingResponse:
+            type: object
+            required:
+                - message
+            properties:
+                message:
+                    type: string
+        LiveChatRequest:
+            type: object
+            required:
+                - room
+            properties:
+                room:
+                    type: string
+        LiveIngestRequest:
+            type: object
+            required:
+                - batchID
+            properties:
+                batchID:
+                    type: string
+        LiveMappingCookieBodyRequest:
+            type: object
+            required:
+                - room
+                - ref
+                - symbol
+            properties:
+                ref:
+                    type: string
+                room:
+                    type: string
+                symbol:
+                    type: string
+        LiveMappingCookieExplicitRequest:
+            type: object
+            required:
+                - room
+                - session
+                - symbol
+            properties:
+                room:
+                    type: string
+                session:
+                    type: string
+                symbol:
+                    type: string
+        LiveMappingCookieImplicitRequest:
+            type: object
+            required:
+                - room
+                - session
+                - symbol
+            properties:
+                room:
+                    type: string
+                session:
+                    type: string
+                symbol:
+                    type: string
+        LiveMappingHeaderBodyRequest:
+            type: object
+            required:
+                - room
+                - token
+                - symbol
+            properties:
+                room:
+                    type: string
+                symbol:
+                    type: string
+                token:
+                    type: string
+        LiveMappingHeaderExplicitRequest:
+            type: object
+            required:
+                - room
+                - token
+                - symbol
+            properties:
+                room:
+                    type: string
+                symbol:
+                    type: string
+                token:
+                    type: string
+        LiveMappingHeaderImplicitRequest:
+            type: object
+            required:
+                - room
+                - locale
+                - symbol
+            properties:
+                locale:
+                    type: string
+                room:
+                    type: string
+                symbol:
+                    type: string
+        LiveMappingQueryBodyRequest:
+            type: object
+            required:
+                - room
+                - filter
+                - symbol
+            properties:
+                filter:
+                    type: string
+                room:
+                    type: string
+                symbol:
+                    type: string
+        LiveMappingQueryExplicitRequest:
+            type: object
+            required:
+                - room
+                - filter
+                - symbol
+            properties:
+                filter:
+                    type: string
+                room:
+                    type: string
+                symbol:
+                    type: string
+        LiveMappingQueryImplicitRequest:
+            type: object
+            required:
+                - room
+                - filter
+                - symbol
+            properties:
+                filter:
+                    type: string
+                room:
+                    type: string
+                symbol:
+                    type: string
+        LiveSubscribeRequest:
+            type: object
+            required:
+                - symbol
+                - token
+            properties:
+                symbol:
+                    type: string
+                token:
+                    type: string
+        MatrixArgDescRequest:
+            type: object
+            required:
+                - token
+            properties:
+                token:
+                    type: string
+                    description: Bearer token from dot notation
+        MatrixArgDescResponse:
+            type: object
+            required:
+                - message
+            properties:
+                message:
+                    type: string
+        MatrixCookieRequiredRequest:
+            type: object
+            required:
+                - session
+            properties:
+                session:
+                    type: string
+        MatrixCookieRequiredResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        MatrixDeprecatedOpRequest:
+            type: object
+        MatrixDeprecatedOpResponse:
+            type: object
+        MatrixFormBodyRequest:
+            type: object
+            required:
+                - displayName
+            properties:
+                displayName:
+                    type: string
+                note:
+                    oneOf:
+                        - type: string
+                        - nullable: true
+        MatrixFormBodyRequestBody:
+            type: object
+            required:
+                - displayName
+            properties:
+                displayName:
+                    type: string
+                note:
+                    oneOf:
+                        - type: string
+                        - nullable: true
+        MatrixFormBodyResponse:
+            type: object
+            required:
+                - displayName
+            properties:
+                displayName:
+                    type: string
+        MatrixFormRoundTripRequest:
+            type: object
+            required:
+                - displayName
+            properties:
+                displayName:
+                    type: string
+                note:
+                    oneOf:
+                        - type: string
+                        - nullable: true
+        MatrixFormRoundTripRequestBody:
+            type: object
+            required:
+                - displayName
+            properties:
+                displayName:
+                    type: string
+                note:
+                    oneOf:
+                        - type: string
+                        - nullable: true
+        MatrixFormRoundTripResponse:
+            type: object
+            required:
+                - displayName
+            properties:
+                displayName:
+                    type: string
+        MatrixHeaderRequiredRequest:
+            type: object
+            required:
+                - token
+            properties:
+                token:
+                    type: string
+        MatrixHeaderRequiredResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        MatrixInlineStatusRequest:
+            type: object
+        MatrixInlineStatusResponse:
+            type: object
+            required:
+                - status
+            properties:
+                status:
+                    type: string
+        MatrixInlineStructResultRequest:
+            type: object
+        MatrixInlineStructResultResponse:
+            type: object
+            required:
+                - result
+            properties:
+                result:
+                    $ref: '#/components/schemas/dto.AnnotatedInline'
+        MatrixMethodSwaggerTagsRequest:
+            type: object
+        MatrixMethodSwaggerTagsResponse:
+            type: object
+            required:
+                - tag
+            properties:
+                tag:
+                    type: string
+        MatrixParseHeaderRequest:
+            type: object
+            required:
+                - code
+            properties:
+                code: {}
+        MatrixParseHeaderResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        MatrixPostAnnotatedRequest:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Annotated'
+        MatrixPostAnnotatedRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Annotated'
+        MatrixPostAnnotatedResponse:
+            type: object
+            required:
+                - result
+            properties:
+                result:
+                    $ref: '#/components/schemas/dto.Annotated'
+        MatrixQueryOptionalRequest:
+            type: object
+            properties:
+                filter:
+                    oneOf:
+                        - type: string
+                        - nullable: true
+        MatrixQueryOptionalResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        MatrixQueryRequiredRequest:
+            type: object
+            required:
+                - q
+            properties:
+                q:
+                    type: string
+        MatrixQueryRequiredResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        MatrixResultHeaderRequest:
+            type: object
+        MatrixResultHeaderResponse:
+            type: object
+            required:
+                - correlationId
+            properties:
+                correlationId:
+                    type: string
+        MatrixResultIDsHeaderRequest:
+            type: object
+        MatrixResultIDsHeaderResponse:
+            type: object
+            required:
+                - ids
+            properties:
+                ids:
+                    type: array
+                    items:
+                        type: integer
+        ModesBodyArgsRequest:
+            type: object
+            required:
+                - q
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+                q:
+                    type: string
+        ModesBodyArgsRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+        ModesBodyArgsResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ModesBodyCookieRequest:
+            type: object
+            required:
+                - ref
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+                ref:
+                    type: string
+        ModesBodyCookieRequestBody:
+            type: object
+            required:
+                - ref
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+                ref:
+                    type: string
+        ModesBodyCookieResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ModesBodyHeaderRequest:
+            type: object
+            required:
+                - token
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+                token:
+                    type: string
+        ModesBodyHeaderRequestBody:
+            type: object
+            required:
+                - token
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+                token:
+                    type: string
+        ModesBodyHeaderResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ModesExplicitArgsRequest:
+            type: object
+            required:
+                - q
+            properties:
+                q:
+                    type: string
+        ModesExplicitArgsResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        ModesExplicitCookieRequest:
+            type: object
+            required:
+                - session
+            properties:
+                session:
+                    type: string
+        ModesExplicitCookieResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ModesExplicitHeaderRequest:
+            type: object
+            required:
+                - token
+            properties:
+                token:
+                    type: string
+        ModesExplicitHeaderResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ModesImplicitArgsRequest:
+            type: object
+            required:
+                - filter
+            properties:
+                filter:
+                    type: string
+        ModesImplicitArgsResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        ModesImplicitCookieRequest:
+            type: object
+            required:
+                - session
+            properties:
+                session:
+                    type: string
+        ModesImplicitCookieResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ModesImplicitHeaderRequest:
+            type: object
+            required:
+                - locale
+            properties:
+                locale:
+                    type: string
+        ModesImplicitHeaderResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        OverridesCustomEchoRequest:
+            type: object
+            required:
+                - text
+            properties:
+                text:
+                    type: string
+        OverridesCustomEchoResponse:
+            type: object
+            required:
+                - echo
+            properties:
+                echo:
+                    type: string
+        OverridesCustomPingRequest:
+            type: object
+        OverridesCustomPingResponse:
+            type: object
+            required:
+                - message
+            properties:
+                message:
+                    type: string
+        RESTDeleteRequest:
+            type: object
+            required:
+                - id
+            properties:
+                id:
+                    type: string
+        RESTDeleteResponse:
+            type: object
+        RESTDownloadMultipartRequest:
+            type: object
+        RESTDownloadMultipartResponse:
+            type: object
+            required:
+                - part1
+                - part2
+            properties:
+                part1:
+                    type: string
+                    format: binary
+                part2:
+                    type: string
+                    format: binary
+        RESTDownloadRequest:
+            type: object
+        RESTDownloadResponse:
+            type: object
+            required:
+                - file
+            properties:
+                file:
+                    type: string
+                    format: binary
+        RESTGetByPathRequest:
+            type: object
+            required:
+                - id
+            properties:
+                id:
+                    type: string
+        RESTGetByPathResponse:
+            type: object
+            required:
+                - item
+            properties:
+                item:
+                    oneOf:
+                        - $ref: '#/components/schemas/dto.Item'
+                        - nullable: true
+        RESTGetByQueryRequest:
+            type: object
+            required:
+                - q
+            properties:
+                q:
+                    type: string
+        RESTGetByQueryResponse:
+            type: object
+            required:
+                - items
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/dto.Item'
+        RESTGetWithCookieRequest:
+            type: object
+            required:
+                - session
+            properties:
+                session:
+                    type: string
+        RESTGetWithCookieResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        RESTGetWithHeaderRequest:
+            type: object
+            required:
+                - xCustom
+            properties:
+                xCustom:
+                    type: string
+        RESTGetWithHeaderResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        RESTMultipartUploadMultiRequest:
+            type: object
+            required:
+                - partA
+                - partB
+            properties:
+                partA:
+                    type: string
+                    format: binary
+                partB:
+                    type: string
+                    format: binary
+        RESTMultipartUploadMultiResponse:
+            type: object
+            required:
+                - id
+            properties:
+                id:
+                    type: string
+        RESTMultipartUploadRequest:
+            type: object
+            required:
+                - file
+            properties:
+                file:
+                    type: string
+                    format: binary
+        RESTMultipartUploadResponse:
+            type: object
+            required:
+                - id
+            properties:
+                id:
+                    type: string
+        RESTOptionsProbeRequest:
+            type: object
+        RESTOptionsProbeResponse:
+            type: object
+        RESTPatchRequest:
+            type: object
+            required:
+                - id
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+                id:
+                    type: string
+        RESTPatchRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+        RESTPatchResponse:
+            type: object
+            required:
+                - item
+            properties:
+                item:
+                    oneOf:
+                        - $ref: '#/components/schemas/dto.Item'
+                        - nullable: true
+        RESTPipeRequest:
+            type: object
+            required:
+                - in
+            properties:
+                in:
+                    type: string
+                    format: binary
+        RESTPipeResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    type: string
+                    format: binary
+        RESTPostBodyRequest:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+        RESTPostBodyRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+        RESTPostBodyResponse:
+            type: object
+            required:
+                - item
+            properties:
+                item:
+                    oneOf:
+                        - $ref: '#/components/schemas/dto.Item'
+                        - nullable: true
+        RESTPostWithSuccessRequest:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+        RESTPostWithSuccessRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+        RESTPostWithSuccessResponse:
+            type: object
+            required:
+                - item
+            properties:
+                item:
+                    oneOf:
+                        - $ref: '#/components/schemas/dto.Item'
+                        - nullable: true
+        RESTPutRequest:
+            type: object
+            required:
+                - id
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+                id:
+                    type: string
+        RESTPutRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Item'
+        RESTPutResponse:
+            type: object
+            required:
+                - item
+            properties:
+                item:
+                    oneOf:
+                        - $ref: '#/components/schemas/dto.Item'
+                        - nullable: true
+        RESTReturnsErrorRequest:
+            type: object
+        RESTReturnsErrorResponse:
+            type: object
+        RESTUploadRequest:
+            type: object
+            required:
+                - file
+            properties:
+                file:
+                    type: string
+                    format: binary
+        RESTUploadResponse:
+            type: object
+            required:
+                - result
+            properties:
+                result:
+                    type: string
+        RESTXmlRoundTripRequest:
+            type: object
+            required:
+                - payload
+            properties:
+                payload:
+                    type: string
+        RESTXmlRoundTripRequestBody:
+            type: object
+            required:
+                - payload
+            properties:
+                payload:
+                    type: string
+        RESTXmlRoundTripResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    type: string
+        RPCAddRequest:
+            type: object
+            required:
+                - a
+                - b
+            properties:
+                a:
+                    type: integer
+                b:
+                    type: integer
+        RPCAddResponse:
+            type: object
+            required:
+                - sum
+            properties:
+                sum:
+                    type: integer
+        RPCDoRequest:
+            type: object
+        RPCDoResponse:
+            type: object
+        RPCEchoAnnotatedRequest:
+            type: object
+            required:
+                - payload
+            properties:
+                payload:
+                    $ref: '#/components/schemas/dto.Annotated'
+        RPCEchoAnnotatedResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    $ref: '#/components/schemas/dto.Annotated'
+        RPCEchoRequest:
+            type: object
+            required:
+                - msg
+            properties:
+                msg:
+                    type: string
+        RPCEchoResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    type: string
+        RPCInlineSingleRequest:
+            type: object
+        RPCInlineSingleResponse:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+        RPCReturnsErrorRequest:
+            type: object
+        RPCReturnsErrorResponse:
+            type: object
+        RPCSecretGreetingRequest:
+            type: object
+            required:
+                - secret
+                - name
+            properties:
+                name:
+                    type: string
+                    description: Display name for greeting
+                secret:
+                    type: string
+        RPCSecretGreetingResponse:
+            type: object
+            required:
+                - greeting
+            properties:
+                greeting:
+                    type: string
+        ShapesEchoEntityRequest:
+            type: object
+            required:
+                - entity
+            properties:
+                entity:
+                    $ref: '#/components/schemas/dto.Entity'
+        ShapesEchoEntityResponse:
+            type: object
+            required:
+                - out
+            properties:
+                out:
+                    $ref: '#/components/schemas/dto.Entity'
+        ShapesParseFilterDirectRequest:
+            type: object
+            required:
+                - filter
+            properties:
+                filter:
+                    $ref: '#/components/schemas/dto.AttrFilter'
+        ShapesParseFilterDirectResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ShapesParseFilterRequest:
+            type: object
+            required:
+                - filter
+            properties:
+                filter:
+                    $ref: '#/components/schemas/dto.AttrFilter'
+        ShapesParseFilterResponse:
+            type: object
+            required:
+                - ok
+            properties:
+                ok:
+                    type: boolean
+        ShapesPostEntityRequest:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Entity'
+        ShapesPostEntityRequestBody:
+            type: object
+            required:
+                - body
+            properties:
+                body:
+                    $ref: '#/components/schemas/dto.Entity'
+        ShapesPostEntityResponse:
+            type: object
+            required:
+                - result
+            properties:
+                result:
+                    $ref: '#/components/schemas/dto.Entity'
+        dto.Annotated:
+            type: object
+            required:
+                - id
+                - name
+            properties:
+                id:
+                    type: string
+                    format: uuid
+                    example: 550e8400-e29b-41d4-a716-446655440000
+                    description: Unique identifier
+                internal:
+                    type: string
+                    description: Hidden in dumper output
+                name:
+                    type: string
+                    description: Display name
+                note:
+                    type: string
+                    description: Optional note
+                secret:
+                    type: string
+                    description: Sensitive value excluded from logs
+                status:
+                    type: string
+                    enum:
+                        - active
+                        - inactive
+                        - pending
+                    description: Item status
+            description: Annotated — DTO с полными аннотациями полей для swagger и клиентов.
+        dto.AnnotatedInline:
+            type: object
+            required:
+                - value
+            properties:
+                value:
+                    type: string
+                    description: Inline field value
+            description: AnnotatedInline — вложенная структура для json:inline в ответе.
+        dto.AttrFilter:
+            allOf:
+                - $ref: '#/components/schemas/filters.AttrFilter'
+        dto.Entity:
+            type: object
+            required:
+                - id
+                - filter
+                - tags
+            properties:
+                filter:
+                    $ref: '#/components/schemas/dto.AttrFilter'
+                id:
+                    $ref: '#/components/schemas/dto.ID'
+                tags:
+                    type: array
+                    items: {}
+            description: Entity — struct с полями-алиасами и внешними типами.
+        dto.EnumPayload:
+            type: object
+            required:
+                - role
+                - priority
+            properties:
+                optional:
+                    oneOf:
+                        - $ref: '#/components/schemas/dto.Role'
+                        - nullable: true
+                priority:
+                    allOf:
+                        - $ref: '#/components/schemas/dto.Priority'
+                        - description: Task priority
+                role:
+                    allOf:
+                        - $ref: '#/components/schemas/dto.Role'
+                        - description: User role
+                roles:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/dto.Role'
+            description: 'EnumPayload — DTO с полями typed enum: scalar, pointer, slice.'
+        dto.ID:
+            type: string
+            format: uuid
+        dto.Item:
+            type: object
+            required:
+                - id
+                - name
+            properties:
+                id:
+                    type: string
+                name:
+                    type: string
+            description: Item — DTO для HTTP-сценариев.
+        dto.Priority:
+            type: integer
+            enum:
+                - "2"
+                - "0"
+                - "1"
+        dto.Role:
+            type: string
+            enum:
+                - admin
+                - guest
+                - user
+                - hidden
+        errs.Error:
+            type: object
+            required:
+                - trKey
+            properties:
+                trKey:
+                    type: string
+        filters.AttrFilter:
+            type: object
+            required:
+                - scope
+                - objects
+                - subjects
+            properties:
+                objects:
+                    type: array
+                    items: {}
+                scope:
+                    type: string
+                subjects:
+                    type: array
+                    items: {}
+            description: AttrFilter — внешний struct, используется через алиас в dto.
+    securitySchemes:
+        apiKey_header_X-Api-Key:
+            type: apiKey
+            name: X-Api-Key
+            in: header
+        http_bearer:
+            type: http
+            scheme: bearer
+            bearerFormat: JWT
+        oauth2_clientcredentials:
+            type: oauth2
+            flows:
+                clientCredentials:
+                    tokenUrl: '{authorizationServer}'
+            x-grant-type: urn:ietf:params:oauth:grant-type:jwt-bearer
+        oauth2_tokenexchange:
+            type: oauth2
+            flows:
+                clientCredentials:
+                    tokenUrl: '{authorizationServer}'
+            x-grant-type: urn:ietf:params:oauth:grant-type:token-exchange
+security:
+    - http_bearer: []
+    - apiKey_header_X-Api-Key: []

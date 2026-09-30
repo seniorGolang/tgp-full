@@ -102,7 +102,7 @@ func (m loggerLive) Chat(ctx context.Context, room string, in <-chan dto.ChatIn)
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveChat{Room: room}))
 		if err != nil {

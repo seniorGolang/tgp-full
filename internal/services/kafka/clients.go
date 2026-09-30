@@ -20,7 +20,7 @@ func NewPublisher(log *slog.Logger, opts ...publisher.Option) (client *publisher
 func NewSubscriber(log *slog.Logger, opts ...subscriber.Option) (client *subscriber.Client, err error) {
 
 	meta := &MetaHandlers{Log: log}
-	all := make([]subscriber.Option, 0, len(opts)+11)
+	all := make([]subscriber.Option, 0, len(opts)+14)
 	all = append(all,
 		subscriber.Codec("proto", Proto{}),
 		subscriber.OrderEventsMeta(meta),
@@ -28,6 +28,9 @@ func NewSubscriber(log *slog.Logger, opts ...subscriber.Option) (client *subscri
 		subscriber.HeaderDupEventsMeta(meta),
 		subscriber.PackEventsMeta(meta),
 		subscriber.ProtoEventsMeta(meta),
+		subscriber.CborEventsMeta(meta),
+		subscriber.YamlEventsMeta(meta),
+		subscriber.XmlEventsMeta(meta),
 		subscriber.FormMetaMeta(meta),
 		subscriber.FormPlain(&PlainHandler{Log: log}),
 		subscriber.FormSliceSlice(&SliceHandler{Log: log}),

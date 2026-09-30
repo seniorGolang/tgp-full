@@ -57,7 +57,9 @@ func (cli *ClientEnums) EchoPayload(ctx context.Context, body dto.EnumPayload) (
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "enums", "payload")
+	routePath := path.Join("/", "api", "v1", "enums", "payload")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestEnumsEchoPayload{Body: body}
@@ -97,7 +99,9 @@ func (cli *ClientEnums) EchoRole(ctx context.Context, role dto.Role) (out dto.Ro
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "enums", "role")
+	routePath := path.Join("/", "api", "v1", "enums", "role")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestEnumsEchoRole{Role: role}
@@ -137,7 +141,9 @@ func (cli *ClientEnums) EchoBare(ctx context.Context, kind string) (out string, 
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "enums", "bare")
+	routePath := path.Join("/", "api", "v1", "enums", "bare")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestEnumsEchoBare{Kind: kind}

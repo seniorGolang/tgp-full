@@ -30,6 +30,11 @@ func (http *httpREST) WithLog() *httpREST {
 	return http
 }
 
+func (http *httpREST) WithTrace() *httpREST {
+	http.svc.WithTrace()
+	return http
+}
+
 func (http *httpREST) WithMetrics(metrics *Metrics) *httpREST {
 	http.svc.WithMetrics(metrics)
 	return http

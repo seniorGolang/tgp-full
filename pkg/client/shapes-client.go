@@ -225,7 +225,9 @@ func (cli *ClientShapes) PostEntity(ctx context.Context, body dto.Entity) (resul
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "shapes", "entity")
+	routePath := path.Join("/", "api", "v1", "shapes", "entity")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestShapesPostEntity{Body: body}

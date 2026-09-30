@@ -43,7 +43,7 @@ type responseRPCEchoAnnotated struct {
 }
 
 type requestRPCSecretGreeting struct {
-	Secret string `json:"secret"`
+	Secret string `dumper:"hide" json:"secret"`
 	Name   string `json:"name"`
 }
 

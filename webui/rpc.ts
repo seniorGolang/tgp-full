@@ -137,4 +137,37 @@ export const rpcCases: Case[] = [
             return greeting;
         },
     },
+    {
+        id: "rpc.batch",
+        contractId: "RPC",
+        title: "JSON-RPC batch",
+        method: "RPC",
+        path: "POST /api/v1/rpc (batch)",
+        detail:
+            "Несколько JSON-RPC вызовов в одном HTTP POST. " +
+            "client.batch принимает reqEcho/reqAdd; typed callbacks получают decoded result.",
+        contract: "client.batch([rpc.reqEcho(...), rpc.reqAdd(...)])",
+        clientCall: "await client.batch([client.rpc().reqEcho(...), client.rpc().reqAdd(...)])",
+        run: async ({endpoint}) => {
+            const client = makeClient(endpoint);
+            let echo = "";
+            let sum = 0;
+            await client.batch([
+                client.rpc().reqEcho((out, err) => {
+                    if (err) {
+                        throw err;
+                    }
+                    echo = out ?? "";
+                }, "batch-ping"),
+                client.rpc().reqAdd((out, err) => {
+                    if (err) {
+                        throw err;
+                    }
+                    sum = out ?? 0;
+                }, 2, 3),
+            ]);
+            expect(echo === "batch-ping" && sum === 5, `echo=${echo} sum=${sum}`);
+            return {echo, sum};
+        },
+    },
 ];

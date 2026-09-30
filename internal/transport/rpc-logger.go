@@ -36,9 +36,8 @@ func (m loggerRPC) Do(ctx context.Context) (err error) {
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 2)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCDo{}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -128,9 +127,8 @@ func (m loggerRPC) InlineSingle(ctx context.Context) (value string, err error) {
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCInlineSingle{}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCInlineSingle{Value: value}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -158,9 +156,8 @@ func (m loggerRPC) ReturnsError(ctx context.Context) (err error) {
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 2)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCReturnsError{}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -189,8 +186,8 @@ func (m loggerRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (ou
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCEchoAnnotated{Payload: payload}))
-		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCEchoAnnotated{Out: out}))
+		_attrs_ = append(_attrs_, viewer.Any("request", map[string]any{"Payload": logViewDtoAnnotated(payload)}))
+		_attrs_ = append(_attrs_, viewer.Any("response", map[string]any{"Out": logViewDtoAnnotated(out)}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
 		}
@@ -219,10 +216,7 @@ func (m loggerRPC) SecretGreeting(ctx context.Context, secret string, name strin
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCSecretGreeting{
-			Name:   name,
-			Secret: secret,
-		}))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCSecretGreeting{Name: name}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCSecretGreeting{Greeting: greeting}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))

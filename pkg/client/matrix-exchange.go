@@ -28,6 +28,15 @@ type responseMatrixFormBody struct {
 	DisplayName string `json:"displayName"`
 }
 
+type requestMatrixFormRoundTrip struct {
+	Name string  `form:"displayName" json:"name"`
+	Note *string `form:"note" json:"note"`
+}
+
+type responseMatrixFormRoundTrip struct {
+	DisplayName string `json:"displayName"`
+}
+
 type requestMatrixPostAnnotated struct {
 	Body dto.Annotated `json:"body"`
 }
@@ -50,4 +59,12 @@ type responseMatrixMethodSwaggerTags struct {
 
 type responseMatrixResultHeader struct {
 	CorrelationId string `json:"correlationId"`
+}
+
+type responseMatrixResultIDsHeader struct {
+	Ids []int64 `json:"ids"`
+}
+
+type responseMatrixParseHeader struct {
+	Value string `json:"value"`
 }

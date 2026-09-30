@@ -1,0 +1,143 @@
+version: "2"
+
+run:
+  modules-download-mode: readonly
+  relative-path-mode: gomod
+  timeout: 5m
+  allow-parallel-runners: true
+
+linters:
+  default: none
+  enable:
+    - asasalint
+    - bidichk
+    - bodyclose
+    - canonicalheader
+    - contextcheck
+    - copyloopvar
+    - durationcheck
+    - errcheck
+    - errchkjson
+    - errorlint
+    - exptostd
+    - fatcontext
+    - forcetypeassert
+    - gocheckcompilerdirectives
+    - gocritic
+    - gomoddirectives
+    - gosec
+    - govet
+    - inamedparam
+    - ineffassign
+    - intrange
+    - makezero
+    - mirror
+    - misspell
+    - modernize
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+    - nosprintfhostport
+    - perfsprint
+    - predeclared
+    - promlinter
+    - reassign
+    - recvcheck
+    - revive
+    - sloglint
+    - spancheck
+    - staticcheck
+    - thelper
+    - unconvert
+    - unused
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - zerologlint
+
+  settings:
+    errcheck:
+      check-type-assertions: false
+      check-blank: false
+
+    errorlint:
+      errorf: true
+      errorf-multi: true
+      asserts: true
+      comparison: true
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - performance
+        - experimental
+      disabled-checks:
+        - hugeParam
+        - rangeValCopy
+        - unnamedResult
+        - whyNoLint
+        - commentedOutCode
+        - stringConcatSimplify
+        - httpNoBody
+
+    govet:
+      # Дополняет стандартный набор govet.
+      enable:
+        - shadow
+        - nilness
+        - waitgroup
+        - unusedwrite
+
+    inamedparam:
+      skip-single-param: false
+
+    nolintlint:
+      require-specific: true
+      require-explanation: true
+      allow-unused: false
+
+    perfsprint:
+      err-error: false
+      errorf: true
+      sprintf1: true
+      strconcat: true
+      int-conversion: true
+
+    revive:
+      confidence: 0.8
+      enable-default-rules: true
+      rules:
+        # Единственная кастомизация поверх дефолтов revive.
+        - name: unused-parameter
+          arguments:
+            - allowRegex: "^_"
+
+    staticcheck:
+      checks:
+        - all
+
+  exclusions:
+    generated: strict
+    warn-unused: true
+    presets:
+      - comments
+      - common-false-positives
+      - std-error-handling
+    rules:
+      # Имена контрактов/wire (Xml*, Http*, Rpc*, correlationId) намеренные — не трогаем API.
+      - path: ^contracts/
+        text: "(var-naming:|ST1003:)"
+        linters:
+          - revive
+          - staticcheck
+      - path: ^internal/services/
+        text: "(var-naming:|ST1003:)"
+        linters:
+          - revive
+          - staticcheck
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: true

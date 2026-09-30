@@ -6,6 +6,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promauto"
 )
 
+var defaultSecondsBuckets = []float64{0.001, 0.0025, 0.005, 0.0075, 0.01, 0.015, 0.02, 0.025, 0.035, 0.05, 0.075, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0}
+
 type Metrics struct {
 	VersionGauge    *prometheus.GaugeVec
 	RequestCount    *prometheus.CounterVec
@@ -13,7 +15,24 @@ type Metrics struct {
 	RequestLatency  *prometheus.HistogramVec
 }
 
+func validBuckets(buckets []float64) (ok bool) {
+	if len(buckets) == 0 {
+		return
+	}
+	for i, bucket := range buckets {
+		if bucket <= 0 || (i > 0 && bucket <= buckets[i-1]) {
+			return
+		}
+	}
+	ok = true
+	return
+}
+
 func (cli *Client) newMetrics() (m *Metrics, reg *prometheus.Registry) {
+	buckets := cli.latencyBuckets
+	if len(buckets) == 0 {
+		buckets = defaultSecondsBuckets
+	}
 	reg = prometheus.NewRegistry()
 	m = &Metrics{
 		RequestCount: promauto.With(reg).NewCounterVec(prometheus.CounterOpts{
@@ -29,6 +48,7 @@ func (cli *Client) newMetrics() (m *Metrics, reg *prometheus.Registry) {
 			Subsystem: "requests",
 		}, []string{"service", "method", "success", "errCode", "client_id"}),
 		RequestLatency: promauto.With(reg).NewHistogramVec(prometheus.HistogramOpts{
+			Buckets:   buckets,
 			Help:      "Total duration of requests in seconds",
 			Name:      "latency_seconds",
 			Namespace: "client",

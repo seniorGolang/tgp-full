@@ -10,7 +10,7 @@ import (
 // HTTP — контракт только HTTP: все аспекты сервера (method, path, query, headers, cookies, body, multipart, errors).
 //
 // @tg http-prefix=api/v1
-// @tg http-server log metrics
+// @tg http-server log metrics trace
 type REST interface {
 	// GetByPath — GET с параметром пути (:id).
 	// @tg http-method=GET

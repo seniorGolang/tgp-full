@@ -44,6 +44,13 @@ type OrderEvents interface {
 	// @tg kafka-message=event
 	// @tg kafka-topic=demo.kafka.order-leader
 	OrderLeader(ctx context.Context, event dto.Event) (err error)
+
+	// OrderAllAcks — явный kafka-acks=allISRAcks (default, но зафиксирован на методе).
+	//
+	// @tg kafka-acks=allISRAcks
+	// @tg kafka-message=event
+	// @tg kafka-topic=demo.kafka.order-all-acks
+	OrderAllAcks(ctx context.Context, event dto.Event) (err error)
 }
 
 // PlainEvents — эвристика сообщения (единственный не-ctx аргумент) и nil-ключ.
@@ -143,5 +150,41 @@ type FormBatch interface {
 	// Publish — одно событие на запись; handler получает Batch[Event].
 	//
 	// @tg kafka-topic=demo.kafka.form-batch
+	Publish(ctx context.Context, event dto.Event) (err error)
+}
+
+// CborEvents — встроенный kafka-codec=cbor.
+//
+// @tg kafka
+// @tg kafka-codec=cbor
+type CborEvents interface {
+	// Publish — тело кодируется CBOR.
+	//
+	// @tg kafka-message=event
+	// @tg kafka-topic=demo.kafka.cbor
+	Publish(ctx context.Context, event dto.Event) (err error)
+}
+
+// YamlEvents — встроенный kafka-codec=yaml.
+//
+// @tg kafka
+// @tg kafka-codec=yaml
+type YamlEvents interface {
+	// Publish — тело кодируется YAML.
+	//
+	// @tg kafka-message=event
+	// @tg kafka-topic=demo.kafka.yaml
+	Publish(ctx context.Context, event dto.Event) (err error)
+}
+
+// XmlEvents — встроенный kafka-codec=xml.
+//
+// @tg kafka
+// @tg kafka-codec=xml
+type XmlEvents interface {
+	// Publish — тело кодируется XML.
+	//
+	// @tg kafka-message=event
+	// @tg kafka-topic=demo.kafka.xml
 	Publish(ctx context.Context, event dto.Event) (err error)
 }

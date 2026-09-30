@@ -2,7 +2,7 @@ package kafka
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 )
 
 // Proto — демо-кодек для @tg kafka-codec=proto (JSON stand-in, не protobuf wire).
@@ -13,7 +13,7 @@ type Proto struct{}
 func (Proto) Marshal(value any) (data []byte, err error) {
 
 	if value == nil {
-		return nil, fmt.Errorf("proto codec: value is nil")
+		return nil, errors.New("proto codec: value is nil")
 	}
 	return json.Marshal(value)
 }
@@ -22,7 +22,7 @@ func (Proto) Marshal(value any) (data []byte, err error) {
 func (Proto) Unmarshal(data []byte, value any) (err error) {
 
 	if value == nil {
-		return fmt.Errorf("proto codec: destination is nil")
+		return errors.New("proto codec: destination is nil")
 	}
 	return json.Unmarshal(data, value)
 }

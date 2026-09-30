@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"demo/contracts/dto"
 	"demo/internal/transport/stream"
@@ -24,11 +25,21 @@ func (conn *wsLiveMappingConn) WriteJSON(value any) (err error) {
 	return conn.c.WriteJSON(value)
 }
 
+func (conn *wsLiveMappingConn) SetWriteDeadline(deadline time.Time) (err error) {
+	return conn.c.SetWriteDeadline(deadline)
+}
+
 func (conn *wsLiveMappingConn) Close() (err error) {
 	return conn.c.Close()
 }
 
 func (http *httpLiveMapping) serveWS(conn *websocket.Conn) {
+	if http.srv != nil {
+		defer http.srv.releaseWS()
+		if http.srv.maxWSMessageSize > 0 {
+			conn.SetReadLimit(http.srv.maxWSMessageSize)
+		}
+	}
 	handlers := map[string]stream.Handler{
 		"livemapping.cookiebody":     http.streamCookieBody,
 		"livemapping.cookieexplicit": http.streamCookieExplicit,
@@ -39,6 +50,21 @@ func (http *httpLiveMapping) serveWS(conn *websocket.Conn) {
 		"livemapping.querybody":      http.streamQueryBody,
 		"livemapping.queryexplicit":  http.streamQueryExplicit,
 		"livemapping.queryimplicit":  http.streamQueryImplicit,
+	}
+	baseCtx := context.Background()
+	if userCtx, ok := conn.Locals("wsCtx").(context.Context); ok && userCtx != nil {
+		baseCtx = userCtx
+	}
+	sessionCtx, cancel := context.WithCancel(baseCtx)
+	defer cancel()
+	if http.srv != nil {
+		go func() {
+			select {
+			case <-http.srv.rootCtx.Done():
+				cancel()
+			case <-sessionCtx.Done():
+			}
+		}()
 	}
 	overlay := map[string]string{}
 	overlay["X-Map-Locale"] = strings.Clone(conn.Headers("X-Map-Locale"))
@@ -59,8 +85,19 @@ func (http *httpLiveMapping) serveWS(conn *websocket.Conn) {
 	}
 	overlay["filter"] = strings.Clone(conn.Query("filter"))
 	overlay["room"] = strings.Clone(conn.Params("room"))
-	ctx := context.WithValue(context.Background(), stream.KeyOverlay, overlay)
-	session := stream.NewSession(&wsLiveMappingConn{c: conn}, handlers)
+	ctx := context.WithValue(sessionCtx, stream.KeyOverlay, overlay)
+	maxOpenStreams := 0
+	writeTimeout := time.Duration(0)
+	if http.srv != nil {
+		maxOpenStreams = http.srv.maxOpenStreams
+		writeTimeout = http.srv.streamWriteTimeout
+	}
+	session := stream.NewSession(&wsLiveMappingConn{c: conn}, handlers, maxOpenStreams, writeTimeout)
+	streamID := uint64(0)
+	if http.srv != nil {
+		streamID = http.srv.registerStream(session)
+		defer http.srv.unregisterStream(streamID)
+	}
 	session.Serve(ctx)
 }
 

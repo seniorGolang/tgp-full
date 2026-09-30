@@ -37,9 +37,47 @@ func (adapter *bytesEventsAdapter) Publish(ctx context.Context, body []byte) (er
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
+	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
+	err = outcome.err
+	return
+}
+
+type cborEventsAdapter struct {
+	client *Client
+}
+
+func (client *Client) CborEvents() (service contracts.CborEvents) {
+	return &cborEventsAdapter{client: client}
+}
+
+func (adapter *cborEventsAdapter) Publish(ctx context.Context, event dto.Event) (err error) {
+	if err = ctx.Err(); err != nil {
+		return
+	}
+	codec := adapter.client.codecs["cbor"]
+	var data []byte
+	if data, err = codec.Marshal(event); err != nil {
+		return
+	}
+	var key []byte
+	var headers []kgo.RecordHeader
+	record := &kgo.Record{
+		Headers: headers,
+		Key:     key,
+		Topic:   "demo.kafka.cbor",
+		Value:   data,
+	}
+	var client *kgo.Client
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+		return
+	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -71,9 +109,11 @@ func (adapter *formBatchAdapter) Publish(ctx context.Context, event dto.Event) (
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -108,9 +148,11 @@ func (adapter *formMetaAdapter) Publish(ctx context.Context, id string, event dt
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -142,9 +184,11 @@ func (adapter *formPlainAdapter) Publish(ctx context.Context, event dto.Event) (
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -176,9 +220,11 @@ func (adapter *formSliceAdapter) Publish(ctx context.Context, event dto.Event) (
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -225,9 +271,11 @@ func (adapter *headerDupEventsAdapter) PublishHeaders(ctx context.Context, first
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -277,9 +325,11 @@ func (adapter *orderEventsAdapter) OrderCreated(ctx context.Context, orderID str
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	var finish func(error)
 	ctx, finish = adapter.client.startProduceSpan(ctx, "OrderEvents", "OrderCreated", "demo.kafka.order-created", 1)
 	defer func() {
@@ -292,7 +342,7 @@ func (adapter *orderEventsAdapter) OrderCreated(ctx context.Context, orderID str
 	if err != nil {
 		adapter.client.log.Error("kafka produce failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderCreated", "messaging.destination", "demo.kafka.order-created", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 	} else {
-		adapter.client.log.Info("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderCreated", "messaging.destination", "demo.kafka.order-created", "tgp.records", 1, "tgp.duration", time.Since(started))
+		adapter.client.log.Debug("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderCreated", "messaging.destination", "demo.kafka.order-created", "tgp.records", 1, "tgp.duration", time.Since(started))
 	}
 	return
 }
@@ -331,9 +381,11 @@ func (adapter *orderEventsAdapter) OrderBulk(ctx context.Context, tenantID strin
 		records = append(records, record)
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	var finish func(error)
 	ctx, finish = adapter.client.startProduceSpan(ctx, "OrderEvents", "OrderBulk", "demo.kafka.order-bulk", len(records))
 	defer func() {
@@ -346,7 +398,7 @@ func (adapter *orderEventsAdapter) OrderBulk(ctx context.Context, tenantID strin
 	if err != nil {
 		adapter.client.log.Error("kafka produce failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderBulk", "messaging.destination", "demo.kafka.order-bulk", "tgp.records", len(records), "tgp.duration", time.Since(started), "error", err)
 	} else {
-		adapter.client.log.Info("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderBulk", "messaging.destination", "demo.kafka.order-bulk", "tgp.records", len(records), "tgp.duration", time.Since(started))
+		adapter.client.log.Debug("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderBulk", "messaging.destination", "demo.kafka.order-bulk", "tgp.records", len(records), "tgp.duration", time.Since(started))
 	}
 	return
 }
@@ -380,9 +432,11 @@ func (adapter *orderEventsAdapter) OrderEmpty(ctx context.Context, events []dto.
 		records = append(records, record)
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	var finish func(error)
 	ctx, finish = adapter.client.startProduceSpan(ctx, "OrderEvents", "OrderEmpty", "demo.kafka.order-empty", len(records))
 	defer func() {
@@ -395,7 +449,7 @@ func (adapter *orderEventsAdapter) OrderEmpty(ctx context.Context, events []dto.
 	if err != nil {
 		adapter.client.log.Error("kafka produce failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderEmpty", "messaging.destination", "demo.kafka.order-empty", "tgp.records", len(records), "tgp.duration", time.Since(started), "error", err)
 	} else {
-		adapter.client.log.Info("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderEmpty", "messaging.destination", "demo.kafka.order-empty", "tgp.records", len(records), "tgp.duration", time.Since(started))
+		adapter.client.log.Debug("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderEmpty", "messaging.destination", "demo.kafka.order-empty", "tgp.records", len(records), "tgp.duration", time.Since(started))
 	}
 	return
 }
@@ -421,9 +475,11 @@ func (adapter *orderEventsAdapter) OrderMetric(ctx context.Context, event dto.Ev
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("noAck"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("noAck"); err != nil {
 		return
 	}
+	defer release()
 	var finish func(error)
 	ctx, finish = adapter.client.startProduceSpan(ctx, "OrderEvents", "OrderMetric", "demo.kafka.order-metric", 1)
 	defer func() {
@@ -436,7 +492,7 @@ func (adapter *orderEventsAdapter) OrderMetric(ctx context.Context, event dto.Ev
 	if err != nil {
 		adapter.client.log.Error("kafka produce failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderMetric", "messaging.destination", "demo.kafka.order-metric", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 	} else {
-		adapter.client.log.Info("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderMetric", "messaging.destination", "demo.kafka.order-metric", "tgp.records", 1, "tgp.duration", time.Since(started))
+		adapter.client.log.Debug("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderMetric", "messaging.destination", "demo.kafka.order-metric", "tgp.records", 1, "tgp.duration", time.Since(started))
 	}
 	return
 }
@@ -462,9 +518,11 @@ func (adapter *orderEventsAdapter) OrderLeader(ctx context.Context, event dto.Ev
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("leaderAck"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("leaderAck"); err != nil {
 		return
 	}
+	defer release()
 	var finish func(error)
 	ctx, finish = adapter.client.startProduceSpan(ctx, "OrderEvents", "OrderLeader", "demo.kafka.order-leader", 1)
 	defer func() {
@@ -477,7 +535,50 @@ func (adapter *orderEventsAdapter) OrderLeader(ctx context.Context, event dto.Ev
 	if err != nil {
 		adapter.client.log.Error("kafka produce failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderLeader", "messaging.destination", "demo.kafka.order-leader", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 	} else {
-		adapter.client.log.Info("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderLeader", "messaging.destination", "demo.kafka.order-leader", "tgp.records", 1, "tgp.duration", time.Since(started))
+		adapter.client.log.Debug("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderLeader", "messaging.destination", "demo.kafka.order-leader", "tgp.records", 1, "tgp.duration", time.Since(started))
+	}
+	return
+}
+
+func (adapter *orderEventsAdapter) OrderAllAcks(ctx context.Context, event dto.Event) (err error) {
+	if err = ctx.Err(); err != nil {
+		return
+	}
+	started := time.Now()
+	codec := adapter.client.codecs["json"]
+	var data []byte
+	if data, err = codec.Marshal(event); err != nil {
+		adapter.client.observeProduceCall("OrderEvents", "OrderAllAcks", "demo.kafka.order-all-acks", 1, time.Since(started), err, "encode")
+		adapter.client.log.Error("kafka produce failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderAllAcks", "messaging.destination", "demo.kafka.order-all-acks", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
+		return
+	}
+	var key []byte
+	var headers []kgo.RecordHeader
+	record := &kgo.Record{
+		Headers: headers,
+		Key:     key,
+		Topic:   "demo.kafka.order-all-acks",
+		Value:   data,
+	}
+	var client *kgo.Client
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+		return
+	}
+	defer release()
+	var finish func(error)
+	ctx, finish = adapter.client.startProduceSpan(ctx, "OrderEvents", "OrderAllAcks", "demo.kafka.order-all-acks", 1)
+	defer func() {
+		finish(err)
+	}()
+	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
+	err = outcome.err
+	adapter.client.observeProduceCall("OrderEvents", "OrderAllAcks", "demo.kafka.order-all-acks", 1, time.Since(started), err, "produce")
+	adapter.client.observeProduceRecords("OrderEvents", "OrderAllAcks", "demo.kafka.order-all-acks", []produceOutcome{outcome})
+	if err != nil {
+		adapter.client.log.Error("kafka produce failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderAllAcks", "messaging.destination", "demo.kafka.order-all-acks", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
+	} else {
+		adapter.client.log.Debug("kafka produce completed", "tgp.contract", "OrderEvents", "tgp.method", "OrderAllAcks", "messaging.destination", "demo.kafka.order-all-acks", "tgp.records", 1, "tgp.duration", time.Since(started))
 	}
 	return
 }
@@ -508,9 +609,11 @@ func (adapter *packEventsAdapter) Publish(ctx context.Context, event dto.Event) 
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -542,9 +645,11 @@ func (adapter *plainEventsAdapter) PublishPlain(ctx context.Context, event dto.E
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return
@@ -576,9 +681,83 @@ func (adapter *protoEventsAdapter) PublishProto(ctx context.Context, event dto.E
 		Value:   data,
 	}
 	var client *kgo.Client
-	if client, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
 		return
 	}
+	defer release()
+	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
+	err = outcome.err
+	return
+}
+
+type xmlEventsAdapter struct {
+	client *Client
+}
+
+func (client *Client) XmlEvents() (service contracts.XmlEvents) {
+	return &xmlEventsAdapter{client: client}
+}
+
+func (adapter *xmlEventsAdapter) Publish(ctx context.Context, event dto.Event) (err error) {
+	if err = ctx.Err(); err != nil {
+		return
+	}
+	codec := adapter.client.codecs["xml"]
+	var data []byte
+	if data, err = codec.Marshal(event); err != nil {
+		return
+	}
+	var key []byte
+	var headers []kgo.RecordHeader
+	record := &kgo.Record{
+		Headers: headers,
+		Key:     key,
+		Topic:   "demo.kafka.xml",
+		Value:   data,
+	}
+	var client *kgo.Client
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+		return
+	}
+	defer release()
+	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
+	err = outcome.err
+	return
+}
+
+type yamlEventsAdapter struct {
+	client *Client
+}
+
+func (client *Client) YamlEvents() (service contracts.YamlEvents) {
+	return &yamlEventsAdapter{client: client}
+}
+
+func (adapter *yamlEventsAdapter) Publish(ctx context.Context, event dto.Event) (err error) {
+	if err = ctx.Err(); err != nil {
+		return
+	}
+	codec := adapter.client.codecs["yaml"]
+	var data []byte
+	if data, err = codec.Marshal(event); err != nil {
+		return
+	}
+	var key []byte
+	var headers []kgo.RecordHeader
+	record := &kgo.Record{
+		Headers: headers,
+		Key:     key,
+		Topic:   "demo.kafka.yaml",
+		Value:   data,
+	}
+	var client *kgo.Client
+	var release func()
+	if client, release, err = adapter.client.kafkaClient("allISRAcks"); err != nil {
+		return
+	}
+	defer release()
 	outcome := produceAndWait(ctx, client, record, adapter.client.produceHooks())
 	err = outcome.err
 	return

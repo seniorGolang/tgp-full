@@ -26,7 +26,9 @@ func (cli *ClientOverrides) CustomPing(ctx context.Context) (message string, err
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "overrides", "ping")
+	routePath := path.Join("/", "api", "v1", "overrides", "ping")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -60,7 +62,9 @@ func (cli *ClientOverrides) CustomEcho(ctx context.Context, text string) (echo s
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "overrides", "echo")
+	routePath := path.Join("/", "api", "v1", "overrides", "echo")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
 	queryValues.Set("text", text)

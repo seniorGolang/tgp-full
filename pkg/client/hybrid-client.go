@@ -113,7 +113,9 @@ func (cli *ClientHybrid) HttpEcho(ctx context.Context, msg string) (out string, 
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "hybrid", "echo")
+	routePath := path.Join("/", "api", "v1", "hybrid", "echo")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
 	queryValues.Set("msg", msg)

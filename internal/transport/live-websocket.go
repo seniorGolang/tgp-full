@@ -4,8 +4,10 @@ package transport
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"demo/contracts/dto"
 	"demo/internal/transport/stream"
@@ -24,23 +26,59 @@ func (conn *wsLiveConn) WriteJSON(value any) (err error) {
 	return conn.c.WriteJSON(value)
 }
 
+func (conn *wsLiveConn) SetWriteDeadline(deadline time.Time) (err error) {
+	return conn.c.SetWriteDeadline(deadline)
+}
+
 func (conn *wsLiveConn) Close() (err error) {
 	return conn.c.Close()
 }
 
 func (http *httpLive) serveWS(conn *websocket.Conn) {
+	if http.srv != nil {
+		defer http.srv.releaseWS()
+		if http.srv.maxWSMessageSize > 0 {
+			conn.SetReadLimit(http.srv.maxWSMessageSize)
+		}
+	}
 	handlers := map[string]stream.Handler{
 		"live.chat":      http.streamChat,
 		"live.ingest":    http.streamIngest,
 		"live.subscribe": http.streamSubscribe,
+	}
+	baseCtx := context.Background()
+	if userCtx, ok := conn.Locals("wsCtx").(context.Context); ok && userCtx != nil {
+		baseCtx = userCtx
+	}
+	sessionCtx, cancel := context.WithCancel(baseCtx)
+	defer cancel()
+	if http.srv != nil {
+		go func() {
+			select {
+			case <-http.srv.rootCtx.Done():
+				cancel()
+			case <-sessionCtx.Done():
+			}
+		}()
 	}
 	overlay := map[string]string{}
 	overlay["X-Live-Token"] = strings.Clone(conn.Headers("X-Live-Token"))
 	if overlay["X-Live-Token"] == "" {
 		overlay["X-Live-Token"] = strings.Clone(conn.Query("X-Live-Token"))
 	}
-	ctx := context.WithValue(context.Background(), stream.KeyOverlay, overlay)
-	session := stream.NewSession(&wsLiveConn{c: conn}, handlers)
+	ctx := context.WithValue(sessionCtx, stream.KeyOverlay, overlay)
+	maxOpenStreams := 0
+	writeTimeout := time.Duration(0)
+	if http.srv != nil {
+		maxOpenStreams = http.srv.maxOpenStreams
+		writeTimeout = http.srv.streamWriteTimeout
+	}
+	session := stream.NewSession(&wsLiveConn{c: conn}, handlers, maxOpenStreams, writeTimeout)
+	streamID := uint64(0)
+	if http.srv != nil {
+		streamID = http.srv.registerStream(session)
+		defer http.srv.unregisterStream(streamID)
+	}
 	session.Serve(ctx)
 }
 
@@ -86,12 +124,28 @@ func (http *httpLive) streamIngest(ctx context.Context, requestBase stream.Messa
 	if !ok {
 		return nil, fmt.Errorf("stream input is unavailable")
 	}
+	feedCtx, feedCancel := context.WithCancel(ctx)
 	samples := make(chan dto.Sample)
+	feedErr := make(chan error, 1)
 	go func() {
-		_ = stream.FeedIn[dto.Sample](ctx, rawIn, samples)
+		e := stream.FeedIn[dto.Sample](feedCtx, rawIn, samples)
+		if e != nil {
+			feedCancel()
+		}
+		feedErr <- e
+	}()
+	defer func() {
+		feedCancel()
+		e := <-feedErr
+		if e == nil || errors.Is(e, context.Canceled) {
+			return
+		}
+		if err == nil || errors.Is(err, context.Canceled) {
+			err = e
+		}
 	}()
 	var response responseLiveIngest
-	response.Accepted, response.Rejected, err = http.svc.Ingest(ctx, request.BatchID, samples)
+	response.Accepted, response.Rejected, err = http.svc.Ingest(feedCtx, request.BatchID, samples)
 	if err != nil {
 		return nil, err
 	}
@@ -110,16 +164,32 @@ func (http *httpLive) streamChat(ctx context.Context, requestBase stream.Message
 	if !ok {
 		return nil, fmt.Errorf("stream input is unavailable")
 	}
+	feedCtx, feedCancel := context.WithCancel(ctx)
 	in := make(chan dto.ChatIn)
+	feedErr := make(chan error, 1)
 	go func() {
-		_ = stream.FeedIn[dto.ChatIn](ctx, rawIn, in)
+		e := stream.FeedIn[dto.ChatIn](feedCtx, rawIn, in)
+		if e != nil {
+			feedCancel()
+		}
+		feedErr <- e
+	}()
+	defer func() {
+		feedCancel()
+		e := <-feedErr
+		if e == nil || errors.Is(e, context.Canceled) {
+			return
+		}
+		if err == nil || errors.Is(err, context.Canceled) {
+			err = e
+		}
 	}()
 	var out <-chan dto.ChatOut
-	out, err = http.svc.Chat(ctx, request.Room, in)
+	out, err = http.svc.Chat(feedCtx, request.Room, in)
 	if err != nil {
 		return nil, err
 	}
-	if err = stream.PumpOutTyped[dto.ChatOut](ctx, session, requestBase.ID, out); err != nil {
+	if err = stream.PumpOutTyped[dto.ChatOut](feedCtx, session, requestBase.ID, out); err != nil {
 		return nil, err
 	}
 	return stream.EmptyResult(), nil

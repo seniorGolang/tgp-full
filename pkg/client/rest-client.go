@@ -24,58 +24,28 @@ type ClientREST struct {
 }
 
 type sharedMultipartCloser struct {
-	body   io.Closer
-	count  int
-	mu     sync.Mutex
-	readMu sync.Mutex
+	body io.Closer
+	once sync.Once
 }
 
 func (s *sharedMultipartCloser) Close() (err error) {
-	s.mu.Lock()
-	s.count--
-	c := s.count
-	s.mu.Unlock()
-	if c == 0 {
-		return s.body.Close()
-	}
-	return nil
+	s.once.Do(func() {
+		err = s.body.Close()
+	})
+	return
 }
 
-type streamingPartReader struct {
-	mr       *multipart.Reader
-	wantPart string
-	cur      *multipart.Part
-	shared   *sharedMultipartCloser
+type bufferedPartReader struct {
+	*bytes.Reader
+	shared *sharedMultipartCloser
+	once   sync.Once
 }
 
-func (r *streamingPartReader) Read(p []byte) (n int, err error) {
-	r.shared.readMu.Lock()
-	defer r.shared.readMu.Unlock()
-
-	if r.cur == nil {
-		for {
-			part, partErr := r.mr.NextPart()
-			if partErr == io.EOF {
-				return 0, partErr
-			}
-			if partErr != nil {
-				return 0, partErr
-			}
-			if part.FormName() == r.wantPart {
-				r.cur = part
-				break
-			}
-			_ = part.Close()
-		}
-	}
-	return r.cur.Read(p)
-}
-func (r *streamingPartReader) Close() (err error) {
-	if r.cur != nil {
-		_ = r.cur.Close()
-		r.cur = nil
-	}
-	return r.shared.Close()
+func (r *bufferedPartReader) Close() (err error) {
+	r.once.Do(func() {
+		err = r.shared.Close()
+	})
+	return
 }
 
 // GetByPath performs the GetByPath operation.
@@ -90,7 +60,9 @@ func (cli *ClientREST) GetByPath(ctx context.Context, id string) (item *dto.Item
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "item", url.PathEscape(id))
+	routePath := path.Join("/", "api", "v1", "item", url.PathEscape(id))
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -124,7 +96,9 @@ func (cli *ClientREST) GetByQuery(ctx context.Context, q string) (items []dto.It
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "REST", "getByQuery")
+	routePath := path.Join("/", "api", "v1", "REST", "getByQuery")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
 	queryValues.Set("q", q)
@@ -162,7 +136,9 @@ func (cli *ClientREST) PostBody(ctx context.Context, body dto.Item) (item *dto.I
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "item")
+	routePath := path.Join("/", "api", "v1", "item")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestRESTPostBody{Body: body}
@@ -202,7 +178,9 @@ func (cli *ClientREST) Put(ctx context.Context, id string, body dto.Item) (item 
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "item", url.PathEscape(id))
+	routePath := path.Join("/", "api", "v1", "item", url.PathEscape(id))
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestRESTPut{Body: body}
@@ -242,7 +220,9 @@ func (cli *ClientREST) Patch(ctx context.Context, id string, body dto.Item) (ite
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "REST", "patch")
+	routePath := path.Join("/", "api", "v1", "REST", "patch")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
 	queryValues.Set("id", id)
@@ -286,7 +266,9 @@ func (cli *ClientREST) Delete(ctx context.Context, id string) (err error) {
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "item", url.PathEscape(id))
+	routePath := path.Join("/", "api", "v1", "item", url.PathEscape(id))
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "DELETE", baseURL.String(), nil); err != nil {
@@ -315,7 +297,9 @@ func (cli *ClientREST) GetWithHeader(ctx context.Context, xCustom string) (value
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "with-header")
+	routePath := path.Join("/", "api", "v1", "with-header")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -350,7 +334,9 @@ func (cli *ClientREST) GetWithCookie(ctx context.Context, session string) (value
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "with-cookie")
+	routePath := path.Join("/", "api", "v1", "with-cookie")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -388,7 +374,9 @@ func (cli *ClientREST) Upload(ctx context.Context, file io.Reader) (result strin
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "stream", "upload")
+	routePath := path.Join("/", "api", "v1", "stream", "upload")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "POST", baseURL.String(), io.NopCloser(file)); err != nil {
@@ -423,7 +411,9 @@ func (cli *ClientREST) Download(ctx context.Context) (file io.ReadCloser, err er
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "stream", "download")
+	routePath := path.Join("/", "api", "v1", "stream", "download")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -450,7 +440,9 @@ func (cli *ClientREST) Pipe(ctx context.Context, in io.Reader) (out io.ReadClose
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "stream", "pipe")
+	routePath := path.Join("/", "api", "v1", "stream", "pipe")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "POST", baseURL.String(), io.NopCloser(in)); err != nil {
@@ -478,7 +470,9 @@ func (cli *ClientREST) MultipartUpload(ctx context.Context, file io.Reader) (id 
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "upload")
+	routePath := path.Join("/", "api", "v1", "upload")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	pipeReader, pipeWriter := io.Pipe()
 	mw := multipart.NewWriter(pipeWriter)
@@ -509,6 +503,7 @@ func (cli *ClientREST) MultipartUpload(ctx context.Context, file io.Reader) (id 
 	}()
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "POST", baseURL.String(), pipeReader); err != nil {
+		_ = pipeReader.Close()
 		return
 	}
 	httpReq.Header.Set("Content-Type", "multipart/form-data; boundary="+multipartBoundary)
@@ -540,7 +535,9 @@ func (cli *ClientREST) MultipartUploadMulti(ctx context.Context, partA io.Reader
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "upload-multi")
+	routePath := path.Join("/", "api", "v1", "upload-multi")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	pipeReader, pipeWriter := io.Pipe()
 	mw := multipart.NewWriter(pipeWriter)
@@ -585,6 +582,7 @@ func (cli *ClientREST) MultipartUploadMulti(ctx context.Context, partA io.Reader
 	}()
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "POST", baseURL.String(), pipeReader); err != nil {
+		_ = pipeReader.Close()
 		return
 	}
 	httpReq.Header.Set("Content-Type", "multipart/form-data; boundary="+multipartBoundary)
@@ -616,7 +614,9 @@ func (cli *ClientREST) DownloadMultipart(ctx context.Context) (part1 io.ReadClos
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "download-multi")
+	routePath := path.Join("/", "api", "v1", "download-multi")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -639,19 +639,37 @@ func (cli *ClientREST) DownloadMultipart(ctx context.Context) (part1 io.ReadClos
 		return
 	}
 	mr := multipart.NewReader(httpResp.Body, boundary)
-	sharedCloser := &sharedMultipartCloser{
-		body:  httpResp.Body,
-		count: 2,
+	sharedCloser := &sharedMultipartCloser{body: httpResp.Body}
+	parts := map[string]*bytes.Buffer{}
+	parts["part1"] = &bytes.Buffer{}
+	parts["part2"] = &bytes.Buffer{}
+	for {
+		part, partErr := mr.NextPart()
+		if partErr == io.EOF {
+			break
+		}
+		if partErr != nil {
+			err = partErr
+			_ = sharedCloser.Close()
+			return
+		}
+		if partBuffer := parts[part.FormName()]; partBuffer != nil {
+			if _, copyErr := io.Copy(partBuffer, part); copyErr != nil {
+				err = copyErr
+				_ = part.Close()
+				_ = sharedCloser.Close()
+				return
+			}
+		}
+		_ = part.Close()
 	}
-	part1 = &streamingPartReader{
-		mr:       mr,
-		shared:   sharedCloser,
-		wantPart: "part1",
+	part1 = &bufferedPartReader{
+		Reader: bytes.NewReader(parts["part1"].Bytes()),
+		shared: sharedCloser,
 	}
-	part2 = &streamingPartReader{
-		mr:       mr,
-		shared:   sharedCloser,
-		wantPart: "part2",
+	part2 = &bufferedPartReader{
+		Reader: bytes.NewReader(parts["part2"].Bytes()),
+		shared: sharedCloser,
 	}
 	return
 }
@@ -668,7 +686,9 @@ func (cli *ClientREST) PostWithSuccess(ctx context.Context, body dto.Item) (item
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "created")
+	routePath := path.Join("/", "api", "v1", "created")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestRESTPostWithSuccess{Body: body}
@@ -708,7 +728,9 @@ func (cli *ClientREST) ReturnsError(ctx context.Context) (err error) {
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "error")
+	routePath := path.Join("/", "api", "v1", "error")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
@@ -737,7 +759,9 @@ func (cli *ClientREST) OptionsProbe(ctx context.Context) (err error) {
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "item", "options")
+	routePath := path.Join("/", "api", "v1", "item", "options")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	if httpReq, err = http.NewRequestWithContext(ctx, "OPTIONS", baseURL.String(), nil); err != nil {
@@ -766,7 +790,9 @@ func (cli *ClientREST) XmlRoundTrip(ctx context.Context, payload string) (out st
 		return
 	}
 
-	baseURL.Path = path.Join("/", baseURL.Path, "api", "v1", "xml", "echo")
+	routePath := path.Join("/", "api", "v1", "xml", "echo")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
 	_request_ := requestRESTXmlRoundTrip{Payload: payload}
