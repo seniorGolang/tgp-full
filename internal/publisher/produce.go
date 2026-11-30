@@ -20,7 +20,6 @@ type produceHooks struct {
 	onFinished func()
 }
 
-// produceAndWait ставит Produce и ждёт completion; cancel не маскирует успешную запись.
 func produceAndWait(ctx context.Context, client *kgo.Client, record *kgo.Record, hooks *produceHooks) (outcome produceOutcome) {
 
 	if outcome.err = ctx.Err(); outcome.err != nil {
@@ -48,7 +47,6 @@ func produceAndWait(ctx context.Context, client *kgo.Client, record *kgo.Record,
 	return outcome
 }
 
-// produceAllAndWait ставит все готовые records и ждёт completion каждой записи.
 func produceAllAndWait(ctx context.Context, client *kgo.Client, records []*kgo.Record, hooks *produceHooks) (outcomes []produceOutcome, err error) {
 
 	if err = ctx.Err(); err != nil {

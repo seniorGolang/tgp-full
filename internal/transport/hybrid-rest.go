@@ -2,33 +2,15 @@
 package transport
 
 import (
-	"context"
-	"strconv"
-
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
-func (http *httpHybrid) httpEcho(ctx context.Context, request requestHybridHttpEcho) (response responseHybridHttpEcho, err error) {
+func (http *httpHybrid) serveHttpEcho(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "hybrid", "httpEcho")
-
-	if response.Out, err = http.svc.HttpEcho(ctx, request.Msg); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpHybrid) serveHttpEcho(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestHybridHttpEcho
 
@@ -38,25 +20,18 @@ func (http *httpHybrid) serveHttpEcho(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseHybridHttpEcho
-	response, err = http.httpEcho(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "hybrid", "httpEcho")
+	if response.Out, err = http.svc.httpEcho(ctx, request.Msg); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		return sendResponse(ftx, response)
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }

@@ -3,7 +3,6 @@ package transport
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -13,32 +12,19 @@ import (
 	"mime/multipart"
 	"net/textproto"
 	"strconv"
+	"strings"
 
 	"demo/internal/transport/srvctx"
 	"demo/internal/transport/stream"
-	"github.com/gofiber/fiber/v2"
+	"demo/pkg/token"
+	"github.com/gofiber/fiber/v3"
 )
 
-func (http *httpREST) getByPath(ctx context.Context, request requestRESTGetByPath) (response responseRESTGetByPath, err error) {
+func (http *httpREST) serveGetByPath(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "REST", "getByPath")
-
-	if response.Item, err = http.svc.GetByPath(ctx, request.Id); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpREST) serveGetByPath(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTGetByPath
 
@@ -47,48 +33,26 @@ func (http *httpREST) serveGetByPath(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetByPath
-	response, err = http.getByPath(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) getByQuery(ctx context.Context, request requestRESTGetByQuery) (response responseRESTGetByQuery, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "getByQuery")
-
-	if response.Items, err = http.svc.GetByQuery(ctx, request.Q); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "getByPath")
+	if response.Item, err = http.svc.getByPath(ctx, request.Id); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveGetByQuery(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveGetByQuery(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTGetByQuery
 
@@ -98,129 +62,71 @@ func (http *httpREST) serveGetByQuery(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetByQuery
-	response, err = http.getByQuery(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) postBody(ctx context.Context, request requestRESTPostBody) (response responseRESTPostBody, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "postBody")
-
-	if response.Item, err = http.svc.PostBody(ctx, request.Body); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "getByQuery")
+	if response.Items, err = http.svc.getByQuery(ctx, request.Q); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) servePostBody(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) servePostBody(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTPostBody
 	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	var response responseRESTPostBody
-	response, err = http.postBody(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) put(ctx context.Context, request requestRESTPut) (response responseRESTPut, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "put")
-
-	if response.Item, err = http.svc.Put(ctx, request.Id, request.Body); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "postBody")
+	if response.Item, err = http.svc.postBody(ctx, request.Body); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) servePut(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) servePut(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTPut
 	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	if _id_ := ftx.Params("id"); _id_ != "" {
@@ -228,66 +134,37 @@ func (http *httpREST) servePut(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTPut
-	response, err = http.put(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) patch(ctx context.Context, request requestRESTPatch) (response responseRESTPatch, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "patch")
-
-	if response.Item, err = http.svc.Patch(ctx, request.Id, request.Body); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "put")
+	if response.Item, err = http.svc.put(ctx, request.Id, request.Body); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) servePatch(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) servePatch(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTPatch
 	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	if _id_b := ftx.Request().URI().QueryArgs().Peek("id"); _id_b != nil {
@@ -296,48 +173,26 @@ func (http *httpREST) servePatch(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTPatch
-	response, err = http.patch(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) delete(ctx context.Context, request requestRESTDelete) (response responseRESTDelete, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "delete")
-
-	if err = http.svc.Delete(ctx, request.Id); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "patch")
+	if response.Item, err = http.svc.patch(ctx, request.Id, request.Body); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveDelete(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveDelete(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTDelete
 
@@ -346,48 +201,26 @@ func (http *httpREST) serveDelete(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTDelete
-	response, err = http.delete(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) getWithHeader(ctx context.Context, request requestRESTGetWithHeader) (response responseRESTGetWithHeader, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "getWithHeader")
-
-	if response.Value, err = http.svc.GetWithHeader(ctx, request.XCustom); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "delete")
+	if err = http.svc.delete(ctx, request.Id); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveGetWithHeader(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveGetWithHeader(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTGetWithHeader
 
@@ -397,48 +230,26 @@ func (http *httpREST) serveGetWithHeader(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetWithHeader
-	response, err = http.getWithHeader(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) getWithCookie(ctx context.Context, request requestRESTGetWithCookie) (response responseRESTGetWithCookie, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "getWithCookie")
-
-	if response.Value, err = http.svc.GetWithCookie(ctx, request.Session); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "getWithHeader")
+	if response.Value, err = http.svc.getWithHeader(ctx, request.XCustom); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveGetWithCookie(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveGetWithCookie(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTGetWithCookie
 
@@ -448,212 +259,121 @@ func (http *httpREST) serveGetWithCookie(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTGetWithCookie
-	response, err = http.getWithCookie(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) upload(ctx context.Context, request requestRESTUpload) (response responseRESTUpload, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "upload")
-
-	if response.Result, err = http.svc.Upload(ctx, request.File); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "getWithCookie")
+	if response.Value, err = http.svc.getWithCookie(ctx, request.Session); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveUpload(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveUpload(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTUpload
 
 	if gotMT, _, parseErr := mime.ParseMediaType(ftx.Get("Content-Type")); parseErr != nil || gotMT != "application/octet-stream" {
-		ftx.Status(fiber.StatusUnsupportedMediaType)
-		return sendResponse(ftx, errBadRequestData("unsupported request Content-Type"))
+		return sendUnsupportedMediaType(ftx, clientID)
 	}
 	request.File = streamBodyReader(ftx)
 
 	var response responseRESTUpload
-	response, err = http.upload(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) download(ctx context.Context, request requestRESTDownload) (response responseRESTDownload, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "download")
-
-	if response.File, err = http.svc.Download(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "upload")
+	if response.Result, err = http.svc.upload(ctx, request.File); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveDownload(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestRESTDownload
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveDownload(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseRESTDownload
-	response, err = http.download(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "REST", "download")
+	if response.File, err = http.svc.download(ctx); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if response.File != nil {
 		defer func() {
 			_ = response.File.Close()
 		}()
 	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		ftx.Response().Header.SetContentType("application/octet-stream")
 		_, err = io.Copy(ftx.Response().BodyWriter(), response.File)
 		return
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }
-func (http *httpREST) pipe(ctx context.Context, request requestRESTPipe) (response responseRESTPipe, err error) {
+func (http *httpREST) servePipe(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "REST", "pipe")
-
-	if response.Out, err = http.svc.Pipe(ctx, request.In); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpREST) servePipe(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTPipe
 
 	if gotMT, _, parseErr := mime.ParseMediaType(ftx.Get("Content-Type")); parseErr != nil || gotMT != "application/octet-stream" {
-		ftx.Status(fiber.StatusUnsupportedMediaType)
-		return sendResponse(ftx, errBadRequestData("unsupported request Content-Type"))
+		return sendUnsupportedMediaType(ftx, clientID)
 	}
 	request.In = streamBodyReader(ftx)
 
 	var response responseRESTPipe
-	response, err = http.pipe(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "REST", "pipe")
+	if response.Out, err = http.svc.pipe(ctx, request.In); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if response.Out != nil {
 		defer func() {
 			_ = response.Out.Close()
 		}()
 	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		ftx.Response().Header.SetContentType("application/octet-stream")
 		_, err = io.Copy(ftx.Response().BodyWriter(), response.Out)
 		return
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }
-func (http *httpREST) multipartUpload(ctx context.Context, request requestRESTMultipartUpload) (response responseRESTMultipartUpload, err error) {
+func (http *httpREST) serveMultipartUpload(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "REST", "multipartUpload")
-
-	if response.Id, err = http.svc.MultipartUpload(ctx, request.File); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpREST) serveMultipartUpload(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTMultipartUpload
 
@@ -681,9 +401,9 @@ func (http *httpREST) serveMultipartUpload(ftx *fiber.Ctx) (err error) {
 			ftx.Status(fiber.StatusBadRequest)
 			return sendResponse(ftx, errBadRequestData("multipart read error"))
 		}
-		partName := p.FormName()
+		partHeaderName := p.FormName()
 		partContentType := p.Header.Get("Content-Type")
-		switch partName {
+		switch partHeaderName {
 		case "file":
 			if partContentType != "application/octet-stream" {
 				_ = p.Close()
@@ -700,6 +420,10 @@ func (http *httpREST) serveMultipartUpload(ftx *fiber.Ctx) (err error) {
 			break
 		}
 	}
+	if !found {
+		ftx.Status(fiber.StatusBadRequest)
+		return sendResponse(ftx, errBadRequestData("part "+"file"+": not found"))
+	}
 	if found {
 		defer func() {
 			_ = p.Close()
@@ -707,48 +431,26 @@ func (http *httpREST) serveMultipartUpload(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseRESTMultipartUpload
-	response, err = http.multipartUpload(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) multipartUploadMulti(ctx context.Context, request requestRESTMultipartUploadMulti) (response responseRESTMultipartUploadMulti, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "multipartUploadMulti")
-
-	if response.Id, err = http.svc.MultipartUploadMulti(ctx, request.PartA, request.PartB); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "multipartUpload")
+	if response.Id, err = http.svc.multipartUpload(ctx, request.File); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveMultipartUploadMulti(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveMultipartUploadMulti(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTMultipartUploadMulti
 
@@ -774,53 +476,35 @@ func (http *httpREST) serveMultipartUploadMulti(ftx *fiber.Ctx) (err error) {
 	request.PartB = parts.Reader(1)
 
 	var response responseRESTMultipartUploadMulti
-	response, err = http.multipartUploadMulti(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) downloadMultipart(ctx context.Context, request requestRESTDownloadMultipart) (response responseRESTDownloadMultipart, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "downloadMultipart")
-
-	if response.Part1, response.Part2, err = http.svc.DownloadMultipart(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "multipartUploadMulti")
+	if response.Id, err = http.svc.multipartUploadMulti(ctx, request.PartA, request.PartB); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveDownloadMultipart(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestRESTDownloadMultipart
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveDownloadMultipart(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseRESTDownloadMultipart
-	response, err = http.downloadMultipart(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "REST", "downloadMultipart")
+	if response.Part1, response.Part2, err = http.svc.downloadMultipart(ctx); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 
 	if response.Part1 != nil {
 		defer func() {
@@ -834,9 +518,8 @@ func (http *httpREST) serveDownloadMultipart(ftx *fiber.Ctx) (err error) {
 	}
 
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		mw := multipart.NewWriter(ftx.Response().BodyWriter())
@@ -871,247 +554,315 @@ func (http *httpREST) serveDownloadMultipart(ftx *fiber.Ctx) (err error) {
 		}
 		return
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }
-func (http *httpREST) postWithSuccess(ctx context.Context, request requestRESTPostWithSuccess) (response responseRESTPostWithSuccess, err error) {
+func (http *httpREST) servePostWithSuccess(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "REST", "postWithSuccess")
-
-	if response.Item, err = http.svc.PostWithSuccess(ctx, request.Body); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpREST) servePostWithSuccess(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTPostWithSuccess
 	ftx.Response().SetStatusCode(201)
 	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	var response responseRESTPostWithSuccess
-	response, err = http.postWithSuccess(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) returnsError(ctx context.Context, request requestRESTReturnsError) (response responseRESTReturnsError, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "returnsError")
-
-	if err = http.svc.ReturnsError(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "postWithSuccess")
+	if response.Item, err = http.svc.postWithSuccess(ctx, request.Body); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveReturnsError(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestRESTReturnsError
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveReturnsError(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseRESTReturnsError
-	response, err = http.returnsError(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) optionsProbe(ctx context.Context, request requestRESTOptionsProbe) (response responseRESTOptionsProbe, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "optionsProbe")
-
-	if err = http.svc.OptionsProbe(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "returnsError")
+	if err = http.svc.returnsError(ctx); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveOptionsProbe(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestRESTOptionsProbe
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveReturnsErrorData(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
+	var request requestRESTReturnsErrorData
+
+	if _id_b := ftx.Request().URI().QueryArgs().Peek("id"); _id_b != nil {
+		_id_ := string(_id_b)
+		request.Id = _id_
+	}
+
+	var response responseRESTReturnsErrorData
+	ctx := withMethodLogger(ftx.Context(), "REST", "returnsErrorData")
+	if err = http.svc.returnsErrorData(ctx, request.Id); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
+
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveQueryScalars(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
+	var request requestRESTQueryScalars
+
+	if _count_b := ftx.Request().URI().QueryArgs().Peek("count"); _count_b != nil {
+		_count_ := string(_count_b)
+		var count int
+		if count, err = strconv.Atoi(_count_); err != nil {
+			return sendBadRequest(ftx, clientID, err)
+		}
+		request.Count = &count
+	}
+	if _ratio_b := ftx.Request().URI().QueryArgs().Peek("ratio"); _ratio_b != nil {
+		_ratio_ := string(_ratio_b)
+		var ratio float64
+		if ratio, err = strconv.ParseFloat(_ratio_, 64); err != nil {
+			return sendBadRequest(ftx, clientID, err)
+		}
+		request.Ratio = &ratio
+	}
+	if _enabled_b := ftx.Request().URI().QueryArgs().Peek("enabled"); _enabled_b != nil {
+		_enabled_ := string(_enabled_b)
+		var enabled bool
+		if enabled, err = strconv.ParseBool(_enabled_); err != nil {
+			return sendBadRequest(ftx, clientID, err)
+		}
+		request.Enabled = &enabled
+	}
+
+	var response responseRESTQueryScalars
+	ctx := withMethodLogger(ftx.Context(), "REST", "queryScalars")
+	if response.Out, err = http.svc.queryScalars(ctx, request.Count, request.Ratio, request.Enabled); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
+
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveQuerySlice(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
+	var request requestRESTQuerySlice
+
+	if _ids_b := ftx.Request().URI().QueryArgs().Peek("ids"); _ids_b != nil {
+		_ids_ := string(_ids_b)
+		var ids []int64
+		{
+			parts := strings.Split(_ids_, ",")
+			result := make([]int64, 0, len(parts))
+			for _, elemStr := range parts {
+				elemStr = strings.TrimSpace(elemStr)
+				if elemStr == "" {
+					continue
+				}
+				var elem int64
+				if elem, err = strconv.ParseInt(elemStr, 10, 64); err != nil {
+					return sendBadRequest(ftx, clientID, err)
+				}
+				result = append(result, elem)
+			}
+			ids = result
+		}
+		request.Ids = ids
+	}
+	if _codes_b := ftx.Request().URI().QueryArgs().Peek("codes"); _codes_b != nil {
+		_codes_ := string(_codes_b)
+		{
+			parts := strings.Split(_codes_, ",")
+			result := make([]token.Code, 0, len(parts))
+			for _, elemStr := range parts {
+				elemStr = strings.TrimSpace(elemStr)
+				if elemStr == "" {
+					continue
+				}
+				var elem token.Code
+				if elem, err = token.Parse(elemStr); err != nil {
+					return sendBadRequest(ftx, clientID, err)
+				}
+				result = append(result, elem)
+			}
+			request.Codes = result
+		}
+	}
+
+	var response responseRESTQuerySlice
+	ctx := withMethodLogger(ftx.Context(), "REST", "querySlice")
+	if response.Out, err = http.svc.querySlice(ctx, request.Ids, request.Codes); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
+
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveQueryRequiredMix(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
+	var request requestRESTQueryRequiredMix
+
+	if _id_ := ftx.Params("id"); _id_ != "" {
+		request.Id = _id_
+	}
+
+	if _q_b := ftx.Request().URI().QueryArgs().Peek("q"); _q_b != nil {
+		_q_ := string(_q_b)
+		request.Q = _q_
+	}
+	if _limit_b := ftx.Request().URI().QueryArgs().Peek("lim"); _limit_b != nil {
+		_limit_ := string(_limit_b)
+		var limit int
+		if limit, err = strconv.Atoi(_limit_); err != nil {
+			return sendBadRequest(ftx, clientID, err)
+		}
+		request.Limit = &limit
+	}
+
+	var response responseRESTQueryRequiredMix
+	ctx := withMethodLogger(ftx.Context(), "REST", "queryRequiredMix")
+	if response.Value, err = http.svc.queryRequiredMix(ctx, request.Id, request.Q, request.Limit); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
+
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveOptionsProbe(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseRESTOptionsProbe
-	response, err = http.optionsProbe(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpREST) xmlRoundTrip(ctx context.Context, request requestRESTXmlRoundTrip) (response responseRESTXmlRoundTrip, err error) {
-
-	ctx = withMethodLogger(ctx, "REST", "xmlRoundTrip")
-
-	if response.Out, err = http.svc.XmlRoundTrip(ctx, request.Payload); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "REST", "optionsProbe")
+	if err = http.svc.optionsProbe(ctx); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpREST) serveXmlRoundTrip(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpREST) serveXmlRoundTrip(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestRESTXmlRoundTrip
+	if !contentTypeIs(ftx, "application/xml", "text/xml") {
+		return sendUnsupportedMediaType(ftx, clientID)
+	}
 	bodyStream := decodeBodyReader(ftx)
 	if err = xml.NewDecoder(bodyStream).Decode(&request); err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	var response responseRESTXmlRoundTrip
-	response, err = http.xmlRoundTrip(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "REST", "xmlRoundTrip")
+	if response.Out, err = http.svc.xmlRoundTrip(ctx, request.Payload); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
-		{
-			ftx.Response().Header.SetContentType("application/xml")
-			if err = xml.NewEncoder(ftx.Response().BodyWriter()).Encode(response); err != nil {
-				if err != nil {
-					if logger := srvctx.FromCtx[*slog.Logger](ftx.UserContext()); logger != nil {
-						logger.Error("response encode error", slog.Any("error", err))
-					}
-					ftx.Status(fiber.StatusInternalServerError)
-					return err
-				}
+		ftx.Response().Header.SetContentType("application/xml")
+		if err = xml.NewEncoder(ftx.Response().BodyWriter()).Encode(response); err != nil {
+			if logger := srvctx.FromCtx[*slog.Logger](ftx.Context()); logger != nil {
+				logger.Error("response encode error", slog.Any("error", err))
 			}
-			return nil
+			ftx.Status(fiber.StatusInternalServerError)
+			return err
 		}
+		return nil
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }

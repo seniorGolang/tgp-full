@@ -4,20 +4,14 @@ package transport
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 
 	"demo/internal/transport/srvctx"
-	"demo/internal/transport/stream"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
-func (http *httpShapes) serveEchoEntity(ftx *fiber.Ctx) (err error) {
-	return http._serveMethod(ftx, "echoentity", http.echoEntity)
-}
-func (http *httpShapes) echoEntity(ftx *fiber.Ctx, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-
-	return http.echoEntityWithContext(ftx.UserContext(), requestBase)
+func (http *httpShapes) serveEchoEntity(ftx fiber.Ctx) (err error) {
+	return http.srv.serveMethodJsonRPC(ftx, "echoentity", http.echoEntityWithContext)
 }
 func (http *httpShapes) echoEntityWithContext(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
 
@@ -33,21 +27,12 @@ func (http *httpShapes) echoEntityWithContext(ctx context.Context, requestBase b
 		}
 	}
 
-	response.Out, err = http.svc.EchoEntity(ctx, request.Entity)
+	response.Out, err = http.svc.echoEntity(ctx, request.Entity)
 	if err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
-		code := internalError
-		if errCoder, ok := err.(withErrorCode); ok {
-			code = errCoder.Code()
-		}
-		if code == internalError {
-			if logger := srvctx.FromCtx[*slog.Logger](ctx); logger != nil {
-				logger.Error("JSON-RPC internal error", slog.Any("error", err))
-			}
-		}
-		return makeErrorResponseJsonRPC(requestBase.ID, code, err.Error(), nil)
+		return makeErrorResponseJsonRPCFromError(ctx, requestBase.ID, err)
 	}
 	responseBase = &baseJSONRPC{
 		ID:      requestBase.ID,
@@ -62,12 +47,8 @@ func (http *httpShapes) echoEntityWithContext(ctx context.Context, requestBase b
 
 	return
 }
-func (http *httpShapes) serveParseFilter(ftx *fiber.Ctx) (err error) {
-	return http._serveMethod(ftx, "parsefilter", http.parseFilter)
-}
-func (http *httpShapes) parseFilter(ftx *fiber.Ctx, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-
-	return http.parseFilterWithContext(ftx.UserContext(), requestBase)
+func (http *httpShapes) serveParseFilter(ftx fiber.Ctx) (err error) {
+	return http.srv.serveMethodJsonRPC(ftx, "parsefilter", http.parseFilterWithContext)
 }
 func (http *httpShapes) parseFilterWithContext(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
 
@@ -83,21 +64,12 @@ func (http *httpShapes) parseFilterWithContext(ctx context.Context, requestBase 
 		}
 	}
 
-	response.Ok, err = http.svc.ParseFilter(ctx, request.Filter)
+	response.Ok, err = http.svc.parseFilter(ctx, request.Filter)
 	if err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
-		code := internalError
-		if errCoder, ok := err.(withErrorCode); ok {
-			code = errCoder.Code()
-		}
-		if code == internalError {
-			if logger := srvctx.FromCtx[*slog.Logger](ctx); logger != nil {
-				logger.Error("JSON-RPC internal error", slog.Any("error", err))
-			}
-		}
-		return makeErrorResponseJsonRPC(requestBase.ID, code, err.Error(), nil)
+		return makeErrorResponseJsonRPCFromError(ctx, requestBase.ID, err)
 	}
 	responseBase = &baseJSONRPC{
 		ID:      requestBase.ID,
@@ -112,12 +84,8 @@ func (http *httpShapes) parseFilterWithContext(ctx context.Context, requestBase 
 
 	return
 }
-func (http *httpShapes) serveParseFilterDirect(ftx *fiber.Ctx) (err error) {
-	return http._serveMethod(ftx, "parsefilterdirect", http.parseFilterDirect)
-}
-func (http *httpShapes) parseFilterDirect(ftx *fiber.Ctx, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-
-	return http.parseFilterDirectWithContext(ftx.UserContext(), requestBase)
+func (http *httpShapes) serveParseFilterDirect(ftx fiber.Ctx) (err error) {
+	return http.srv.serveMethodJsonRPC(ftx, "parsefilterdirect", http.parseFilterDirectWithContext)
 }
 func (http *httpShapes) parseFilterDirectWithContext(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
 
@@ -133,21 +101,12 @@ func (http *httpShapes) parseFilterDirectWithContext(ctx context.Context, reques
 		}
 	}
 
-	response.Ok, err = http.svc.ParseFilterDirect(ctx, request.Filter)
+	response.Ok, err = http.svc.parseFilterDirect(ctx, request.Filter)
 	if err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
-		code := internalError
-		if errCoder, ok := err.(withErrorCode); ok {
-			code = errCoder.Code()
-		}
-		if code == internalError {
-			if logger := srvctx.FromCtx[*slog.Logger](ctx); logger != nil {
-				logger.Error("JSON-RPC internal error", slog.Any("error", err))
-			}
-		}
-		return makeErrorResponseJsonRPC(requestBase.ID, code, err.Error(), nil)
+		return makeErrorResponseJsonRPCFromError(ctx, requestBase.ID, err)
 	}
 	responseBase = &baseJSONRPC{
 		ID:      requestBase.ID,
@@ -161,123 +120,4 @@ func (http *httpShapes) parseFilterDirectWithContext(ctx context.Context, reques
 	}
 
 	return
-}
-func (http *httpShapes) _serveMethod(ftx *fiber.Ctx, methodName string, methodHandler methodJsonRPCWithFiber) (err error) {
-
-	methodHTTP := ftx.Method()
-	if methodHTTP != fiber.MethodPost {
-		ftx.Response().SetStatusCode(fiber.StatusMethodNotAllowed)
-		if _, err = ftx.WriteString("only POST method supported"); err != nil {
-			return
-		}
-	}
-	var request baseJSONRPC
-	var response *baseJSONRPC
-	bodyStream := decodeBodyReader(ftx)
-	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
-		if errors.Is(err, errBodyTooLarge) {
-			return sendHTTPError(ftx, fiber.StatusRequestEntityTooLarge, "request body too large")
-		}
-		return sendHTTPError(ftx, fiber.StatusBadRequest, "request body could not be decoded: "+err.Error())
-	}
-	if err = validateJsonRPCRequest(request); err != nil {
-		if request.ID == nil {
-			ftx.Status(fiber.StatusNoContent)
-			return nil
-		}
-		return sendHTTPError(ftx, fiber.StatusBadRequest, "invalid JSON-RPC request: "+err.Error())
-	}
-	if ftx.UserContext().Err() != nil {
-		return sendJSONRPCResponse(ftx, request.ID, makeErrorResponseJsonRPC(request.ID, invalidRequestError, "request context cancelled", nil))
-	}
-	methodNameOrigin := request.Method
-	method := toLowercaseMethod(request.Method)
-	if method != "" && method != methodName {
-		return sendJSONRPCResponse(ftx, request.ID, makeErrorResponseJsonRPC(request.ID, methodNotFoundError, "invalid method "+methodNameOrigin, nil))
-	}
-	response = methodHandler(ftx, request)
-	if response != nil {
-		return sendJSONRPCResponse(ftx, request.ID, response)
-	}
-	return
-}
-func (http *httpShapes) serveBatch(ftx *fiber.Ctx) (err error) {
-
-	var single bool
-	var requests []baseJSONRPC
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	methods := http.srv.jsonRPCMethodMaps["/api/v1/shapes"]
-	methodHTTP := ftx.Method()
-	if methodHTTP != fiber.MethodPost {
-		ftx.Response().SetStatusCode(fiber.StatusMethodNotAllowed)
-		if _, err = ftx.WriteString("only POST method supported"); err != nil {
-			return
-		}
-		if http.srv != nil && http.srv.metrics != nil {
-			http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "method_not_allowed", clientID).Inc()
-		}
-		return
-	}
-	bodyStream := decodeBodyReader(ftx)
-	if requests, single, err = stream.DecodeEnvelope[baseJSONRPC](bodyStream, http.srv.maxBatchSize); err != nil {
-		switch {
-		case errors.Is(err, errBodyTooLarge):
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "body_too_large", clientID).Inc()
-			}
-			return sendHTTPError(ftx, fiber.StatusRequestEntityTooLarge, "request body too large")
-		case errors.Is(err, stream.ErrBatchTooLarge):
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "batch_size_exceeded", clientID).Inc()
-			}
-			return sendHTTPError(ftx, fiber.StatusBadRequest, "batch size exceeded")
-		case errors.Is(err, stream.ErrEmptyBatch):
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
-			}
-			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, invalidRequestError, "empty batch request", nil))
-		case errors.Is(err, stream.ErrEmptyBody):
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "empty_body", clientID).Inc()
-			}
-			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: empty body", nil))
-		case errors.Is(err, stream.ErrBadEnvelope):
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
-			}
-			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: expected { or [", nil))
-		default:
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
-			}
-			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: "+err.Error(), nil))
-		}
-	}
-	if http.srv != nil && http.srv.metrics != nil {
-		http.srv.metrics.BatchSize.WithLabelValues("json-rpc", "/api/v1/shapes", clientID).Observe(float64(len(requests)))
-	}
-	if single {
-		if err = validateJsonRPCRequest(requests[0]); err != nil {
-			if requests[0].ID == nil {
-				ftx.Status(fiber.StatusNoContent)
-				return nil
-			}
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
-			}
-			return sendHTTPError(ftx, fiber.StatusBadRequest, "invalid JSON-RPC request: "+err.Error())
-		}
-		defer func() {
-			if http.srv != nil && http.srv.metrics != nil {
-				http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "ok", clientID).Inc()
-			}
-		}()
-		return sendJSONRPCResponse(ftx, requests[0].ID, http.srv.doSingleBatch(ftx.UserContext(), requests[0], methods))
-	}
-	defer func() {
-		if http.srv != nil && http.srv.metrics != nil {
-			http.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "ok", clientID).Inc()
-		}
-	}()
-	return sendResponse(ftx, http.srv.doBatch(ftx, requests, methods))
 }

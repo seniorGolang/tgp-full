@@ -2,6 +2,7 @@
 package jsonrpc
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 type CurlCommand struct {
 	slice []string
 }
+
+var sensitiveKeyPatterns = []string{"token", "key", "secret", "password", "authorization", "account", "amount", "cookie", "session", "ref"}
 
 func ToCurl(req *http.Request) (command *CurlCommand, err error) {
 	command = &CurlCommand{}
@@ -30,7 +33,8 @@ func ToCurl(req *http.Request) (command *CurlCommand, err error) {
 			if body, err = io.ReadAll(io.LimitReader(bodyReader, 65536)); err != nil {
 				return
 			}
-			command.append("-d", bashEscape(string(body)))
+			bodyText := maskedBodyText(req.Header.Get("Content-Type"), body)
+			command.append("-d", bashEscape(bodyText))
 		}
 	}
 	keys := make([]string, 0, len(req.Header))
@@ -39,14 +43,68 @@ func ToCurl(req *http.Request) (command *CurlCommand, err error) {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		value := strings.Join(req.Header[k], " ")
-		if strings.EqualFold(k, "Authorization") {
-			value = "Bearer ***"
-		}
+		value := maskedHeaderValue(k, strings.Join(req.Header[k], " "))
 		command.append("-H", bashEscape(fmt.Sprintf("%s: %s", k, value)))
 	}
 	command.append(bashEscape(req.URL.String()))
 	return
+}
+
+func maskedHeaderValue(key string, value string) (masked string) {
+	masked = value
+	if isSensitiveKey(key) {
+		masked = "***"
+	}
+	return
+}
+
+func maskedBodyText(contentType string, body []byte) (text string) {
+	text = string(body)
+	if !strings.Contains(strings.ToLower(contentType), "json") {
+		return
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(body, &payload); err != nil {
+		text = "<body masked>"
+		return
+	}
+	maskSensitiveMap(payload)
+	raw, marshalErr := json.Marshal(payload)
+	if marshalErr != nil {
+		text = "<body masked>"
+		return
+	}
+	text = string(raw)
+	return
+}
+
+func isSensitiveKey(key string) (sensitive bool) {
+	var lower = strings.ToLower(key)
+	for _, pattern := range sensitiveKeyPatterns {
+		if strings.Contains(lower, pattern) {
+			sensitive = true
+			return
+		}
+	}
+	return
+}
+
+func maskSensitiveMap(payload map[string]any) {
+	for key, value := range payload {
+		if nested, ok := value.(map[string]any); ok {
+			maskSensitiveMap(nested)
+		}
+		if items, isArray := value.([]any); isArray {
+			for _, item := range items {
+				if nested, ok := item.(map[string]any); ok {
+					maskSensitiveMap(nested)
+				}
+			}
+		}
+		if isSensitiveKey(key) {
+			payload[key] = "***"
+		}
+	}
 }
 
 func (c *CurlCommand) append(newSlice ...string) {

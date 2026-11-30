@@ -9,14 +9,17 @@ import (
 )
 
 type serverRPC struct {
-	svc            contracts.RPC
-	do             RPCDo
-	echo           RPCEcho
-	add            RPCAdd
-	inlineSingle   RPCInlineSingle
-	returnsError   RPCReturnsError
-	echoAnnotated  RPCEchoAnnotated
-	secretGreeting RPCSecretGreeting
+	svc                  contracts.RPC
+	do                   RPCDo
+	echo                 RPCEcho
+	add                  RPCAdd
+	inlineSingle         RPCInlineSingle
+	returnsError         RPCReturnsError
+	echoAnnotated        RPCEchoAnnotated
+	echoComposite        RPCEchoComposite
+	returnsErrorWithData RPCReturnsErrorWithData
+	returnsInternal      RPCReturnsInternal
+	secretGreeting       RPCSecretGreeting
 }
 
 type MiddlewareSetRPC interface {
@@ -27,6 +30,9 @@ type MiddlewareSetRPC interface {
 	WrapInlineSingle(m MiddlewareRPCInlineSingle)
 	WrapReturnsError(m MiddlewareRPCReturnsError)
 	WrapEchoAnnotated(m MiddlewareRPCEchoAnnotated)
+	WrapEchoComposite(m MiddlewareRPCEchoComposite)
+	WrapReturnsErrorWithData(m MiddlewareRPCReturnsErrorWithData)
+	WrapReturnsInternal(m MiddlewareRPCReturnsInternal)
 	WrapSecretGreeting(m MiddlewareRPCSecretGreeting)
 
 	WithTrace()
@@ -36,14 +42,17 @@ type MiddlewareSetRPC interface {
 
 func newServerRPC(svc contracts.RPC) *serverRPC {
 	return &serverRPC{
-		add:            svc.Add,
-		do:             svc.Do,
-		echo:           svc.Echo,
-		echoAnnotated:  svc.EchoAnnotated,
-		inlineSingle:   svc.InlineSingle,
-		returnsError:   svc.ReturnsError,
-		secretGreeting: svc.SecretGreeting,
-		svc:            svc,
+		add:                  svc.Add,
+		do:                   svc.Do,
+		echo:                 svc.Echo,
+		echoAnnotated:        svc.EchoAnnotated,
+		echoComposite:        svc.EchoComposite,
+		inlineSingle:         svc.InlineSingle,
+		returnsError:         svc.ReturnsError,
+		returnsErrorWithData: svc.ReturnsErrorWithData,
+		returnsInternal:      svc.ReturnsInternal,
+		secretGreeting:       svc.SecretGreeting,
+		svc:                  svc,
 	}
 }
 
@@ -55,6 +64,9 @@ func (srv *serverRPC) Wrap(m MiddlewareRPC) {
 	srv.inlineSingle = srv.svc.InlineSingle
 	srv.returnsError = srv.svc.ReturnsError
 	srv.echoAnnotated = srv.svc.EchoAnnotated
+	srv.echoComposite = srv.svc.EchoComposite
+	srv.returnsErrorWithData = srv.svc.ReturnsErrorWithData
+	srv.returnsInternal = srv.svc.ReturnsInternal
 	srv.secretGreeting = srv.svc.SecretGreeting
 }
 
@@ -80,6 +92,18 @@ func (srv *serverRPC) ReturnsError(ctx context.Context) (err error) {
 
 func (srv *serverRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
 	return srv.echoAnnotated(ctx, payload)
+}
+
+func (srv *serverRPC) EchoComposite(ctx context.Context, payload dto.Composite) (out dto.Composite, err error) {
+	return srv.echoComposite(ctx, payload)
+}
+
+func (srv *serverRPC) ReturnsErrorWithData(ctx context.Context, id string) (err error) {
+	return srv.returnsErrorWithData(ctx, id)
+}
+
+func (srv *serverRPC) ReturnsInternal(ctx context.Context) (err error) {
+	return srv.returnsInternal(ctx)
 }
 
 func (srv *serverRPC) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
@@ -108,6 +132,18 @@ func (srv *serverRPC) WrapReturnsError(m MiddlewareRPCReturnsError) {
 
 func (srv *serverRPC) WrapEchoAnnotated(m MiddlewareRPCEchoAnnotated) {
 	srv.echoAnnotated = m(srv.echoAnnotated)
+}
+
+func (srv *serverRPC) WrapEchoComposite(m MiddlewareRPCEchoComposite) {
+	srv.echoComposite = m(srv.echoComposite)
+}
+
+func (srv *serverRPC) WrapReturnsErrorWithData(m MiddlewareRPCReturnsErrorWithData) {
+	srv.returnsErrorWithData = m(srv.returnsErrorWithData)
+}
+
+func (srv *serverRPC) WrapReturnsInternal(m MiddlewareRPCReturnsInternal) {
+	srv.returnsInternal = m(srv.returnsInternal)
 }
 
 func (srv *serverRPC) WrapSecretGreeting(m MiddlewareRPCSecretGreeting) {

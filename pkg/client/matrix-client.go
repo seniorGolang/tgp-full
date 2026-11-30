@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +21,7 @@ type ClientMatrix struct {
 	*Client
 }
 
-// HeaderRequired performs the HeaderRequired operation.
+// HeaderRequired — explicit header и dot-notation required.
 func (cli *ClientMatrix) HeaderRequired(ctx context.Context, token string) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -34,8 +33,10 @@ func (cli *ClientMatrix) HeaderRequired(ctx context.Context, token string) (ok b
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "header-required")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "header-required"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "header-required"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -59,7 +60,7 @@ func (cli *ClientMatrix) HeaderRequired(ctx context.Context, token string) (ok b
 	return
 }
 
-// CookieRequired performs the CookieRequired operation.
+// CookieRequired — explicit cookie и dot-notation required.
 func (cli *ClientMatrix) CookieRequired(ctx context.Context, session string) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -71,8 +72,10 @@ func (cli *ClientMatrix) CookieRequired(ctx context.Context, session string) (ok
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "cookie-required")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "cookie-required"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "cookie-required"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -99,7 +102,7 @@ func (cli *ClientMatrix) CookieRequired(ctx context.Context, session string) (ok
 	return
 }
 
-// QueryOptional performs the QueryOptional operation.
+// QueryOptional — необязательный query-параметр (pointer).
 func (cli *ClientMatrix) QueryOptional(ctx context.Context, filter *string) (value string, err error) {
 
 	defer func(_begin time.Time) {
@@ -111,8 +114,10 @@ func (cli *ClientMatrix) QueryOptional(ctx context.Context, filter *string) (val
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "query-optional")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "query-optional"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "query-optional"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
@@ -141,7 +146,7 @@ func (cli *ClientMatrix) QueryOptional(ctx context.Context, filter *string) (val
 	return
 }
 
-// QueryRequired performs the QueryRequired operation.
+// QueryRequired — обязательный query-параметр (value type).
 func (cli *ClientMatrix) QueryRequired(ctx context.Context, q string) (value string, err error) {
 
 	defer func(_begin time.Time) {
@@ -153,8 +158,10 @@ func (cli *ClientMatrix) QueryRequired(ctx context.Context, q string) (value str
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "query-required")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "query-required"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "query-required"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
@@ -181,7 +188,7 @@ func (cli *ClientMatrix) QueryRequired(ctx context.Context, q string) (value str
 	return
 }
 
-// FormBody performs the FormBody operation.
+// FormBody — application/x-www-form-urlencoded и form: тег.
 func (cli *ClientMatrix) FormBody(ctx context.Context, name string, optionalNote *string) (displayName string, err error) {
 
 	defer func(_begin time.Time) {
@@ -193,8 +200,10 @@ func (cli *ClientMatrix) FormBody(ctx context.Context, name string, optionalNote
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "form")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "form"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "form"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -229,7 +238,7 @@ func (cli *ClientMatrix) FormBody(ctx context.Context, name string, optionalNote
 	return
 }
 
-// FormRoundTrip performs the FormRoundTrip operation.
+// FormRoundTrip — form request и form response.
 func (cli *ClientMatrix) FormRoundTrip(ctx context.Context, name string, note *string) (displayName string, err error) {
 
 	defer func(_begin time.Time) {
@@ -241,8 +250,10 @@ func (cli *ClientMatrix) FormRoundTrip(ctx context.Context, name string, note *s
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "form-roundtrip")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "form-roundtrip"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "form-roundtrip"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -288,7 +299,7 @@ func (cli *ClientMatrix) FormRoundTrip(ctx context.Context, name string, note *s
 	return
 }
 
-// PostAnnotated performs the PostAnnotated operation.
+// PostAnnotated — JSON body с аннотированным DTO.
 func (cli *ClientMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) (result dto.Annotated, err error) {
 
 	defer func(_begin time.Time) {
@@ -300,8 +311,10 @@ func (cli *ClientMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) 
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "dto")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "dto"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "dto"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -330,7 +343,7 @@ func (cli *ClientMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) 
 	return
 }
 
-// InlineStructResult performs the InlineStructResult operation.
+// InlineStructResult — json:inline для результата-структуры.
 func (cli *ClientMatrix) InlineStructResult(ctx context.Context) (result dto.AnnotatedInline, err error) {
 
 	defer func(_begin time.Time) {
@@ -342,8 +355,10 @@ func (cli *ClientMatrix) InlineStructResult(ctx context.Context) (result dto.Ann
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "inline-struct")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "inline-struct"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "inline-struct"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -366,7 +381,7 @@ func (cli *ClientMatrix) InlineStructResult(ctx context.Context) (result dto.Ann
 	return
 }
 
-// DeprecatedOp performs the DeprecatedOp operation.
+// DeprecatedOp — устаревшая операция.
 func (cli *ClientMatrix) DeprecatedOp(ctx context.Context) (err error) {
 
 	defer func(_begin time.Time) {
@@ -378,8 +393,10 @@ func (cli *ClientMatrix) DeprecatedOp(ctx context.Context) (err error) {
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "deprecated")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "deprecated"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "deprecated"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -397,7 +414,7 @@ func (cli *ClientMatrix) DeprecatedOp(ctx context.Context) (err error) {
 	return
 }
 
-// ArgDesc performs the ArgDesc operation.
+// ArgDesc — dot-notation desc на аргументе.
 func (cli *ClientMatrix) ArgDesc(ctx context.Context, token string) (message string, err error) {
 
 	defer func(_begin time.Time) {
@@ -409,8 +426,10 @@ func (cli *ClientMatrix) ArgDesc(ctx context.Context, token string) (message str
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "arg-desc")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "arg-desc"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "arg-desc"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -434,7 +453,7 @@ func (cli *ClientMatrix) ArgDesc(ctx context.Context, token string) (message str
 	return
 }
 
-// MethodSwaggerTags performs the MethodSwaggerTags operation.
+// MethodSwaggerTags — переопределение swaggerTags на уровне метода.
 func (cli *ClientMatrix) MethodSwaggerTags(ctx context.Context) (tag string, err error) {
 
 	defer func(_begin time.Time) {
@@ -446,8 +465,10 @@ func (cli *ClientMatrix) MethodSwaggerTags(ctx context.Context) (tag string, err
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "method-tags")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "method-tags"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "method-tags"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -470,7 +491,7 @@ func (cli *ClientMatrix) MethodSwaggerTags(ctx context.Context) (tag string, err
 	return
 }
 
-// InlineStatus performs the InlineStatus operation.
+// InlineStatus — enableInlineSingle для HTTP-ответа.
 func (cli *ClientMatrix) InlineStatus(ctx context.Context) (status string, err error) {
 
 	defer func(_begin time.Time) {
@@ -482,8 +503,10 @@ func (cli *ClientMatrix) InlineStatus(ctx context.Context) (status string, err e
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "inline-status")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "inline-status"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "inline-status"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -504,7 +527,7 @@ func (cli *ClientMatrix) InlineStatus(ctx context.Context) (status string, err e
 	return
 }
 
-// ResultHeader performs the ResultHeader operation.
+// ResultHeader — результат метода маппится в response header.
 func (cli *ClientMatrix) ResultHeader(ctx context.Context) (correlationId string, err error) {
 
 	defer func(_begin time.Time) {
@@ -516,8 +539,10 @@ func (cli *ClientMatrix) ResultHeader(ctx context.Context) (correlationId string
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "result-header")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "result-header"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "result-header"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -541,7 +566,7 @@ func (cli *ClientMatrix) ResultHeader(ctx context.Context) (correlationId string
 	return
 }
 
-// ResultIDsHeader performs the ResultIDsHeader operation.
+// ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).
 func (cli *ClientMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err error) {
 
 	defer func(_begin time.Time) {
@@ -553,8 +578,10 @@ func (cli *ClientMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err 
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "result-ids-header")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "result-ids-header"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "result-ids-header"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -582,12 +609,9 @@ func (cli *ClientMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err 
 				continue
 			}
 			var elem int64
-			{
-				var _v int64
-				var _e error
-				if _v, _e = strconv.ParseInt(elemStr, 10, 64); _e == nil {
-					elem = _v
-				}
+			if elem, err = strconv.ParseInt(elemStr, 10, 64); err != nil {
+				err = fmt.Errorf("invalid element %q: %w", elemStr, err)
+				return
 			}
 			result = append(result, elem)
 		}
@@ -597,7 +621,7 @@ func (cli *ClientMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err 
 	return
 }
 
-// ParseHeader performs the ParseHeader operation.
+// ParseHeader — header со строгим token.Parse.
 func (cli *ClientMatrix) ParseHeader(ctx context.Context, code dto.Code) (value string, err error) {
 
 	defer func(_begin time.Time) {
@@ -609,8 +633,10 @@ func (cli *ClientMatrix) ParseHeader(ctx context.Context, code dto.Code) (value 
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "annotations", "parse-header")
+	routePath := "/" + strings.Join([]string{"api", "v1", "annotations", "parse-header"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "annotations", "parse-header"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request

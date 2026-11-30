@@ -11,6 +11,7 @@ import (
 //
 // @tg http-prefix=api/v1
 // @tg http-server log metrics trace
+// @tg log-skip=token,session
 // @tg swaggerTags=Annotations,demo
 // @tg tagDesc.Annotations=`Демонстрация форматов аннотаций`
 // @tg tagDesc.demo=`Дополнительный тег группировки`

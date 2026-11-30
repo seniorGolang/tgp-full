@@ -4,18 +4,14 @@ package transport
 import (
 	"demo/internal/fiberhooks"
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
-func (http *httpOverrides) serveCustomEcho(ftx *fiber.Ctx) (err error) {
+func (http *httpOverrides) serveCustomEcho(ftx fiber.Ctx) (err error) {
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestOverridesCustomEcho
 
@@ -24,5 +20,5 @@ func (http *httpOverrides) serveCustomEcho(ftx *fiber.Ctx) (err error) {
 		request.Text = _text_
 	}
 
-	return fiberhooks.EchoResponseHandler(ftx, http.base, request.Text)
+	return fiberhooks.EchoResponseHandler(ftx, http.svc, request.Text)
 }

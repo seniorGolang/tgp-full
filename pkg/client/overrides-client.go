@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"path"
+	"strings"
 	"time"
 )
 
@@ -14,7 +14,7 @@ type ClientOverrides struct {
 	*Client
 }
 
-// CustomPing performs the CustomPing operation.
+// CustomPing — полностью свой обработчик маршрута.
 func (cli *ClientOverrides) CustomPing(ctx context.Context) (message string, err error) {
 
 	defer func(_begin time.Time) {
@@ -26,8 +26,10 @@ func (cli *ClientOverrides) CustomPing(ctx context.Context) (message string, err
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "overrides", "ping")
+	routePath := "/" + strings.Join([]string{"api", "v1", "overrides", "ping"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "overrides", "ping"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -50,7 +52,7 @@ func (cli *ClientOverrides) CustomPing(ctx context.Context) (message string, err
 	return
 }
 
-// CustomEcho performs the CustomEcho operation.
+// CustomEcho — кастомная запись HTTP-ответа через http-response.
 func (cli *ClientOverrides) CustomEcho(ctx context.Context, text string) (echo string, err error) {
 
 	defer func(_begin time.Time) {
@@ -62,8 +64,10 @@ func (cli *ClientOverrides) CustomEcho(ctx context.Context, text string) (echo s
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "overrides", "echo")
+	routePath := "/" + strings.Join([]string{"api", "v1", "overrides", "echo"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "overrides", "echo"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}

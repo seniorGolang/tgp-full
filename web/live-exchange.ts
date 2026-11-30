@@ -20,6 +20,21 @@ export namespace dto {
     echo:boolean;
     text:string;
 }
+    export interface Composite {
+    child:Item;
+    items:dto.Item[];
+    maybe?:Item;
+    name:string;
+    tags?:string[];
+}
+    export interface ContentBlock {
+    data:string;
+    mimeType:string;
+    name:string;
+    text:string;
+    type:string;
+    uri:string;
+}
     export type Count =number;
     export interface Entity {
     count:dto.Count;
@@ -31,7 +46,7 @@ export namespace dto {
     optional?:dto.Role;
     priority:dto.Priority;
     role:dto.Role;
-    roles?:dto.Role[];
+    roles:dto.Role[];
 }
     export interface Event {
     id:string;
@@ -43,15 +58,38 @@ export namespace dto {
     name:string;
 }
     export type Priority =2 | 0 | 1;
+    export interface PromptContent {
+    text:string;
+    type:string;
+}
+    export interface PromptMsg {
+    content:PromptContent;
+    role:string;
+}
+    export interface Resource {
+    description:string;
+    mimeType:string;
+    name:string;
+    title:string;
+    uri:string;
+}
     export type Role ="admin" | "guest" | "user" | "hidden";
     export interface Sample {
     name:string;
     value:number;
 }
+    export interface ServiceStatus {
+    status:string;
+}
     export interface Tick {
     meta:string;
     price:number;
     symbol:string;
+}
+    export interface ToolIn {
+    id:string;
+    name:string;
+    region:string;
 }
 }
 export type Annotated =dto.Annotated;
@@ -59,6 +97,8 @@ export type AnnotatedInline =dto.AnnotatedInline;
 export type AttrFilter =dto.AttrFilter;
 export type ChatIn =dto.ChatIn;
 export type ChatOut =dto.ChatOut;
+export type Composite =dto.Composite;
+export type ContentBlock =dto.ContentBlock;
 export type Count =dto.Count;
 export type Entity =dto.Entity;
 export type EnumPayload =dto.EnumPayload;
@@ -66,9 +106,14 @@ export type Event =dto.Event;
 export type ID =dto.ID;
 export type Item =dto.Item;
 export type Priority =dto.Priority;
+export type PromptContent =dto.PromptContent;
+export type PromptMsg =dto.PromptMsg;
+export type Resource =dto.Resource;
 export type Role =dto.Role;
 export type Sample =dto.Sample;
+export type ServiceStatus =dto.ServiceStatus;
 export type Tick =dto.Tick;
+export type ToolIn =dto.ToolIn;
 export namespace filters {
     export interface AttrFilter {
     objects?:string[];
@@ -76,33 +121,27 @@ export namespace filters {
     subjects?:string[];
 }
 }
-// Request type for Live.Subscribe
-// Subscribe — server-stream: params + explicit header + out chan + final count.
+// Subscribe — server-stream: params + header overlay + out chan + final count.
 export interface RequestLiveSubscribe {
     symbol:string;
+    token:string;
 }
-// Response type for Live.Subscribe
-// Subscribe — server-stream: params + explicit header + out chan + final count.
+// Subscribe — server-stream: params + header overlay + out chan + final count.
 export interface ResponseLiveSubscribe {
     count:number;
 }
-// Request type for Live.Ingest
 // Ingest — client-stream: params + in chan + multi result.
 export interface RequestLiveIngest {
     batchID:string;
 }
-// Response type for Live.Ingest
 // Ingest — client-stream: params + in chan + multi result.
 export interface ResponseLiveIngest {
     accepted:number;
     rejected:number;
 }
-// Request type for Live.Chat
 // Chat — bidi-stream: params + in/out chan.
 export interface RequestLiveChat {
     room:string;
 }
-// Response type for Live.Chat
 // Chat — bidi-stream: params + in/out chan.
-// Formal exchange type, please do not delete.
 export type ResponseLiveChat =void;

@@ -17,6 +17,8 @@ type ModesBodyCookie func(ctx context.Context, ref string, body dto.Item) (ok bo
 type ModesExplicitArgs func(ctx context.Context, q string) (value string, err error)
 type ModesImplicitArgs func(ctx context.Context, filter string) (value string, err error)
 type ModesBodyArgs func(ctx context.Context, q string, body dto.Item) (ok bool, err error)
+type ModesCombined func(ctx context.Context, token string, session string, q string) (value string, err error)
+type ModesCombinedBody func(ctx context.Context, token string, session string, q string, body dto.Item) (ok bool, err error)
 
 type MiddlewareModes func(next contracts.Modes) contracts.Modes
 
@@ -29,3 +31,5 @@ type MiddlewareModesBodyCookie func(next ModesBodyCookie) ModesBodyCookie
 type MiddlewareModesExplicitArgs func(next ModesExplicitArgs) ModesExplicitArgs
 type MiddlewareModesImplicitArgs func(next ModesImplicitArgs) ModesImplicitArgs
 type MiddlewareModesBodyArgs func(next ModesBodyArgs) ModesBodyArgs
+type MiddlewareModesCombined func(next ModesCombined) ModesCombined
+type MiddlewareModesCombinedBody func(next ModesCombinedBody) ModesCombinedBody

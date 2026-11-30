@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"demo/contracts/dto"
+	"demo/pkg/token"
 )
 
 type requestRESTGetByPath struct {
@@ -157,6 +158,41 @@ type responseRESTPostWithSuccess struct {
 type requestRESTReturnsError struct{}
 
 type responseRESTReturnsError struct{}
+
+type requestRESTReturnsErrorData struct {
+	Id string `json:"id"`
+}
+
+type responseRESTReturnsErrorData struct{}
+
+type requestRESTQueryScalars struct {
+	Count   *int     `json:"count"`
+	Ratio   *float64 `json:"ratio"`
+	Enabled *bool    `json:"enabled"`
+}
+
+type responseRESTQueryScalars struct {
+	Out string `json:"out"`
+}
+
+type requestRESTQuerySlice struct {
+	Ids   []int64      `json:"ids"`
+	Codes []token.Code `json:"codes"`
+}
+
+type responseRESTQuerySlice struct {
+	Out string `json:"out"`
+}
+
+type requestRESTQueryRequiredMix struct {
+	Id    string `json:"-"`
+	Q     string `json:"q"`
+	Limit *int   `json:"limit"`
+}
+
+type responseRESTQueryRequiredMix struct {
+	Value string `json:"value"`
+}
 
 type requestRESTOptionsProbe struct{}
 

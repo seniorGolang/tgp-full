@@ -3,7 +3,6 @@ import {Client} from './client';
 import {type ResponseEnumsEchoPayload, type ResponseEnumsEchoRole, type ResponseEnumsEchoBare} from './enums-exchange';
 import * as dto from './enums-exchange';
 
-// HTTP клиент для сервиса Enums
 export class EnumsHTTPClient {
     private baseClient:Client;
 
@@ -12,7 +11,7 @@ export class EnumsHTTPClient {
 }
 
     // EchoPayload — DTO с Role/Priority, *Role и []Role.
-    public async echoPayload(body:dto.EnumPayload): Promise<dto.EnumPayload> {
+    public async echoPayload(body:dto.EnumPayload, signal?:AbortSignal): Promise<dto.EnumPayload> {
     const _params_ =  {body:body
  };
     let _path_ = "/api/v1/enums/payload";
@@ -30,6 +29,7 @@ export class EnumsHTTPClient {
     const _response_ = await fetch(_url_,  {method:"POST"
 ,headers:_headers_
 ,body:_body_
+,signal:signal
  });
     if (_response_.status != 200) {
         const _errorBody_ = await _response_.text();
@@ -41,7 +41,7 @@ export class EnumsHTTPClient {
 }
 
     // EchoRole — arg и result именованного string enum.
-    public async echoRole(role:dto.Role): Promise<dto.Role> {
+    public async echoRole(role:dto.Role, signal?:AbortSignal): Promise<dto.Role> {
     const _params_ =  {role:role
  };
     let _path_ = "/api/v1/enums/role";
@@ -59,6 +59,7 @@ export class EnumsHTTPClient {
     const _response_ = await fetch(_url_,  {method:"POST"
 ,headers:_headers_
 ,body:_body_
+,signal:signal
  });
     if (_response_.status != 200) {
         const _errorBody_ = await _response_.text();
@@ -70,7 +71,7 @@ export class EnumsHTTPClient {
 }
 
     // EchoBare — голый string + sub-annotation enums (без named type).
-    public async echoBare(kind:string): Promise<string> {
+    public async echoBare(kind:string, signal?:AbortSignal): Promise<string> {
     const _params_ =  {kind:kind
  };
     let _path_ = "/api/v1/enums/bare";
@@ -88,6 +89,7 @@ export class EnumsHTTPClient {
     const _response_ = await fetch(_url_,  {method:"POST"
 ,headers:_headers_
 ,body:_body_
+,signal:signal
  });
     if (_response_.status != 200) {
         const _errorBody_ = await _response_.text();

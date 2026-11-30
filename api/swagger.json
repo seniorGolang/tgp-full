@@ -3,7 +3,7 @@
     "info": {
         "title": "tgp-full demo API",
         "description": "Demonstration of tgp-go plugin capabilities and annotation formats",
-        "version": "v1.1.0"
+        "version": "v1.1.1"
     },
     "servers": [
         {
@@ -547,6 +547,109 @@
                 }
             }
         },
+        "/api/v1/RPC/echoComposite": {
+            "post": {
+                "tags": [
+                    "RPC"
+                ],
+                "summary": "Echo composite DTO",
+                "description": "Проверяет desc в variableToSchema, allOf-обёртку на $ref и desc на массиве",
+                "operationId": "RPCEchoComposite",
+                "requestBody": {
+                    "description": "Проверяет desc в variableToSchema, allOf-обёртку на $ref и desc на массиве",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RPCEchoCompositeRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RPCEchoCompositeResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/RPC/inlineSingle": {
             "post": {
                 "tags": [
@@ -705,6 +808,230 @@
                                                 },
                                                 "result": {
                                                     "$ref": "#/components/schemas/RPCReturnsErrorResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/RPC/returnsErrorWithData": {
+            "post": {
+                "tags": [
+                    "RPC"
+                ],
+                "description": "ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).",
+                "operationId": "RPCReturnsErrorWithData",
+                "requestBody": {
+                    "description": "ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RPCReturnsErrorWithDataRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RPCReturnsErrorWithDataResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/RPC/returnsInternal": {
+            "post": {
+                "tags": [
+                    "RPC"
+                ],
+                "description": "ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data  \nвнутренней формы на wire не идут, код подставляется из Code().",
+                "operationId": "RPCReturnsInternal",
+                "requestBody": {
+                    "description": "ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data  \nвнутренней формы на wire не идут, код подставляется из Code().",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RPCReturnsInternalRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RPCReturnsInternalResponse"
                                                 }
                                             }
                                         },
@@ -1176,7 +1503,9 @@
                         "in": "header",
                         "name": "X-Parse-Code",
                         "required": true,
-                        "schema": {}
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -1507,6 +1836,47 @@
                 }
             }
         },
+        "/api/v1/error-data": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "ReturnsErrorData — ошибка с data (trKey/data passthrough в HTTP-ответе).",
+                "operationId": "RESTReturnsErrorData",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTReturnsErrorDataResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/hybrid/echo": {
             "get": {
                 "tags": [
@@ -1792,6 +2162,59 @@
                 }
             }
         },
+        "/api/v1/item/{id}/details": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "QueryRequiredMix — path-параметр в середине пути + required и optional query.",
+                "operationId": "RESTQueryRequiredMix",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "lim",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTQueryRequiredMixResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/modes/body-cookie": {
             "post": {
                 "tags": [
@@ -1911,6 +2334,110 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ModesBodyArgsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/combined": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Header, cookie and query together",
+                "description": "Combined — header, cookie и query в одном методе (все explicit).",
+                "operationId": "ModesCombined",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesCombinedResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/combined-body": {
+            "post": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Header, cookie and query overlay on body",
+                "description": "CombinedBody — header, cookie и query в body-режиме поверх JSON body.",
+                "operationId": "ModesCombinedBody",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "CombinedBody — header, cookie и query в body-режиме поверх JSON body.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ModesCombinedBodyRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesCombinedBodyResponse"
                                 }
                             }
                         }
@@ -2146,6 +2673,116 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/OverridesCustomPingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/query/scalars": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "QueryScalars — указательные не-строковые скаляры в query (deref внутри fmt.Sprint).",
+                "operationId": "RESTQueryScalars",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "count",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "ratio",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "enabled",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "boolean"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTQueryScalarsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/query/slice": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "QuerySlice — CSV-слайсы в query, включая внешний именованный тип элемента.",
+                "operationId": "RESTQuerySlice",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "ids",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "codes",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTQuerySliceResponse"
                                 }
                             }
                         }
@@ -2491,18 +3128,28 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/cookie": {
+        "/api/v1/sse/live-mapping/{room}/combined": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
                 ],
-                "description": "CookieExplicit — session только из cookie.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
-                "operationId": "LiveMappingCookieExplicitSSE",
+                "description": "Combined — header, cookie и query в одном стриме (overlay с приоритетом).\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
+                "operationId": "LiveMappingCombinedSSE",
                 "requestBody": {
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/LiveMappingCookieExplicitRequest"
+                                "$ref": "#/components/schemas/LiveMappingCombinedRequest"
                             }
                         }
                     }
@@ -2521,12 +3168,22 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/cookie-body": {
+        "/api/v1/sse/live-mapping/{room}/cookie-body": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
                 ],
-                "description": "CookieBody — ref в params + cookie overlay.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
+                "description": "CookieBody — ref в params и может быть переопределён cookie overlay.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
                 "operationId": "LiveMappingCookieBodySSE",
                 "requestBody": {
                     "content": {
@@ -2551,7 +3208,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/cookie-implicit": {
+        "/api/v1/sse/live-mapping/{room}/cookie-implicit": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -2581,37 +3248,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/header": {
-            "post": {
-                "tags": [
-                    "LiveMapping"
-                ],
-                "description": "HeaderExplicit — token только из header (json:\"-\").\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
-                "operationId": "LiveMappingHeaderExplicitSSE",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/LiveMappingHeaderExplicitRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Event stream",
-                        "content": {
-                            "text/event-stream": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
+        "/api/v1/sse/live-mapping/{room}/header-body": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
                     }
                 }
-            }
-        },
-        "/api/v1/sse/live-mapping/:room/header-body": {
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -2641,7 +3288,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/header-implicit": {
+        "/api/v1/sse/live-mapping/{room}/header-implicit": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -2671,7 +3328,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/query": {
+        "/api/v1/sse/live-mapping/{room}/query": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -2701,7 +3368,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/query-body": {
+        "/api/v1/sse/live-mapping/{room}/query-body": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -2731,7 +3408,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/query-implicit": {
+        "/api/v1/sse/live-mapping/{room}/query-implicit": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -2766,7 +3453,7 @@
                 "tags": [
                     "Live"
                 ],
-                "description": "Subscribe — server-stream: params + explicit header + out chan + final count.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
+                "description": "Subscribe — server-stream: params + header overlay + out chan + final count.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
                 "operationId": "LiveSubscribeSSE",
                 "requestBody": {
                     "content": {
@@ -3034,7 +3721,7 @@
                 "tags": [
                     "Live"
                 ],
-                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nSubscribe (`live.subscribe`): Subscribe — server-stream: params + explicit header + out chan + final count.\n\nIngest (`live.ingest`): Ingest — client-stream: params + in chan + multi result.\n\nChat (`live.chat`): Chat — bidi-stream: params + in/out chan.",
+                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nSubscribe (`live.subscribe`): Subscribe — server-stream: params + header overlay + out chan + final count.\n\nIngest (`live.ingest`): Ingest — client-stream: params + in chan + multi result.\n\nChat (`live.chat`): Chat — bidi-stream: params + in/out chan.",
                 "operationId": "LiveWebSocket",
                 "responses": {
                     "101": {
@@ -3044,12 +3731,22 @@
                 "x-websocket": true
             }
         },
-        "/api/v1/ws/live-mapping/:room": {
+        "/api/v1/ws/live-mapping/{room}": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "get": {
                 "tags": [
                     "LiveMapping"
                 ],
-                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nHeaderExplicit (`liveMapping.headerExplicit`): HeaderExplicit — token только из header (json:\"-\").\n\nHeaderBody (`liveMapping.headerBody`): HeaderBody — token в params и может быть переопределён header overlay.\n\nHeaderImplicit (`liveMapping.headerImplicit`): HeaderImplicit — locale скрыт от клиентского exchange.\n\nCookieExplicit (`liveMapping.cookieExplicit`): CookieExplicit — session только из cookie.\n\nCookieBody (`liveMapping.cookieBody`): CookieBody — ref в params + cookie overlay.\n\nCookieImplicit (`liveMapping.cookieImplicit`): CookieImplicit — session скрыт от клиентского exchange.\n\nQueryExplicit (`liveMapping.queryExplicit`): QueryExplicit — filter из query.\n\nQueryBody (`liveMapping.queryBody`): QueryBody — filter в params и может быть переопределён query overlay.\n\nQueryImplicit (`liveMapping.queryImplicit`): QueryImplicit — filter скрыт от клиентского exchange.",
+                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nHeaderBody (`liveMapping.headerBody`): HeaderBody — token в params и может быть переопределён header overlay.\n\nHeaderImplicit (`liveMapping.headerImplicit`): HeaderImplicit — locale скрыт от клиентского exchange.\n\nCookieBody (`liveMapping.cookieBody`): CookieBody — ref в params и может быть переопределён cookie overlay.\n\nCookieImplicit (`liveMapping.cookieImplicit`): CookieImplicit — session скрыт от клиентского exchange.\n\nQueryExplicit (`liveMapping.queryExplicit`): QueryExplicit — filter из query.\n\nQueryBody (`liveMapping.queryBody`): QueryBody — filter в params и может быть переопределён query overlay.\n\nQueryImplicit (`liveMapping.queryImplicit`): QueryImplicit — filter скрыт от клиентского exchange.\n\nCombined (`liveMapping.combined`): Combined — header, cookie и query в одном стриме (overlay с приоритетом).",
                 "operationId": "LiveMappingWebSocket",
                 "responses": {
                     "101": {
@@ -3251,6 +3948,29 @@
                     }
                 }
             },
+            "LiveMappingCombinedRequest": {
+                "type": "object",
+                "required": [
+                    "room",
+                    "token",
+                    "session",
+                    "filter"
+                ],
+                "properties": {
+                    "filter": {
+                        "type": "string"
+                    },
+                    "room": {
+                        "type": "string"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
             "LiveMappingCookieBodyRequest": {
                 "type": "object",
                 "required": [
@@ -3263,25 +3983,6 @@
                         "type": "string"
                     },
                     "room": {
-                        "type": "string"
-                    },
-                    "symbol": {
-                        "type": "string"
-                    }
-                }
-            },
-            "LiveMappingCookieExplicitRequest": {
-                "type": "object",
-                "required": [
-                    "room",
-                    "session",
-                    "symbol"
-                ],
-                "properties": {
-                    "room": {
-                        "type": "string"
-                    },
-                    "session": {
                         "type": "string"
                     },
                     "symbol": {
@@ -3309,25 +4010,6 @@
                 }
             },
             "LiveMappingHeaderBodyRequest": {
-                "type": "object",
-                "required": [
-                    "room",
-                    "token",
-                    "symbol"
-                ],
-                "properties": {
-                    "room": {
-                        "type": "string"
-                    },
-                    "symbol": {
-                        "type": "string"
-                    },
-                    "token": {
-                        "type": "string"
-                    }
-                }
-            },
-            "LiveMappingHeaderExplicitRequest": {
                 "type": "object",
                 "required": [
                     "room",
@@ -3664,7 +4346,9 @@
                     "code"
                 ],
                 "properties": {
-                    "code": {}
+                    "code": {
+                        "type": "string"
+                    }
                 }
             },
             "MatrixParseHeaderResponse": {
@@ -3906,6 +4590,89 @@
                 "properties": {
                     "ok": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "ModesCombinedBodyRequest": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "session",
+                    "q",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "q": {
+                        "type": "string"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesCombinedBodyRequestBody": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "session",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesCombinedBodyResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesCombinedRequest": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "session",
+                    "q"
+                ],
+                "properties": {
+                    "q": {
+                        "type": "string"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesCombinedResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
                     }
                 }
             },
@@ -4473,6 +5240,134 @@
                     }
                 }
             },
+            "RESTQueryRequiredMixRequest": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "q"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "limit": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "q": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTQueryRequiredMixResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTQueryScalarsRequest": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "enabled": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "ratio": {
+                        "oneOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "RESTQueryScalarsResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTQuerySliceRequest": {
+                "type": "object",
+                "required": [
+                    "ids",
+                    "codes"
+                ],
+                "properties": {
+                    "codes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                }
+            },
+            "RESTQuerySliceResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTReturnsErrorDataRequest": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTReturnsErrorDataResponse": {
+                "type": "object"
+            },
             "RESTReturnsErrorRequest": {
                 "type": "object"
             },
@@ -4589,6 +5484,28 @@
                     }
                 }
             },
+            "RPCEchoCompositeRequest": {
+                "type": "object",
+                "required": [
+                    "payload"
+                ],
+                "properties": {
+                    "payload": {
+                        "$ref": "#/components/schemas/dto.Composite"
+                    }
+                }
+            },
+            "RPCEchoCompositeResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "$ref": "#/components/schemas/dto.Composite"
+                    }
+                }
+            },
             "RPCEchoRequest": {
                 "type": "object",
                 "required": [
@@ -4629,6 +5546,26 @@
                 "type": "object"
             },
             "RPCReturnsErrorResponse": {
+                "type": "object"
+            },
+            "RPCReturnsErrorWithDataRequest": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RPCReturnsErrorWithDataResponse": {
+                "type": "object"
+            },
+            "RPCReturnsInternalRequest": {
+                "type": "object"
+            },
+            "RPCReturnsInternalResponse": {
                 "type": "object"
             },
             "RPCSecretGreetingRequest": {
@@ -4818,14 +5755,67 @@
                     }
                 ]
             },
+            "dto.Composite": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "child"
+                ],
+                "properties": {
+                    "child": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "description": "Struct field carried by $ref"
+                            }
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dto.Item"
+                        },
+                        "description": "Array field with description"
+                    },
+                    "maybe": {
+                        "description": "Pointer field — oneOf with null",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Scalar field with description"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "External element pointers"
+                    }
+                },
+                "description": "Composite — матрица схем OpenAPI: desc на скаляре, $ref (allOf), массиве и pointer (oneOf nullable)."
+            },
             "dto.Entity": {
                 "type": "object",
                 "required": [
                     "id",
+                    "count",
                     "filter",
                     "tags"
                 ],
                 "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
                     "filter": {
                         "$ref": "#/components/schemas/dto.AttrFilter"
                     },
@@ -4834,7 +5824,9 @@
                     },
                     "tags": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "description": "Entity — struct с полями-алиасами и внешними типами."
@@ -4847,6 +5839,7 @@
                 ],
                 "properties": {
                     "optional": {
+                        "description": "Optional role",
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/dto.Role"
@@ -4880,7 +5873,8 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/dto.Role"
-                        }
+                        },
+                        "description": "Assigned roles"
                     }
                 },
                 "description": "EnumPayload — DTO с полями typed enum: scalar, pointer, slice."
@@ -4931,7 +5925,8 @@
                     "trKey": {
                         "type": "string"
                     }
-                }
+                },
+                "description": "Error — ошибка домена с wire-формой (trKey, data, cause) и кодом.  \nТранспортный контракт извлечения, одинаковый для любого транспорта:  \n1. ошибка, реализующая ExternalError(), разделяется на внешнюю и внутреннюю  \nформы — клиенту уходит внешняя; при отсутствии разделения внешняя форма —  \nсама ошибка;  \n2. код из Code() подставляется вторым шагом, просто заменяя код ошибки  \n(REST — HTTP-статус, JSON-RPC и стримы — код ошибки); отличается только  \nдефолтный код для ошибок без Code().  \nВнутренняя форма (Internal) на wire не идёт: она видна в тексте Error(),  \nдоступна по цепочке Unwrap и остаётся в call-логе."
             },
             "filters.AttrFilter": {
                 "type": "object",
@@ -4943,14 +5938,18 @@
                 "properties": {
                     "objects": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "scope": {
                         "type": "string"
                     },
                     "subjects": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "description": "AttrFilter — внешний struct, используется через алиас в dto."

@@ -76,8 +76,9 @@ func tokenExpired(tok *oauth2.Token, skew time.Duration, now time.Time) (expired
 	if tok == nil {
 		return true
 	}
+	
 	if tok.Expiry.IsZero() {
-		return false
+		return true
 	}
 	return now.After(tok.Expiry.Add(-skew))
 }

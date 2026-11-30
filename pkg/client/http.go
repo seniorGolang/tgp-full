@@ -3,6 +3,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -70,10 +71,17 @@ func (cli *Client) doRoundTrip(ctx context.Context, methodName string, httpReq *
 	}
 	if httpResp.StatusCode != successCode {
 		var respBodyBytes []byte
-		if respBodyBytes, err = io.ReadAll(httpResp.Body); err != nil {
-			err = fmt.Errorf("HTTP error: %d. URL: %s, Method: %s", httpResp.StatusCode, httpReq.URL.String(), httpReq.Method)
+		if respBodyBytes, err = io.ReadAll(io.LimitReader(httpResp.Body, maxErrorBodySize)); err != nil {
+			err = fmt.Errorf("HTTP error: %d. URL: %s, Method: %s: %w", httpResp.StatusCode, httpReq.URL.String(), httpReq.Method, err)
 		} else {
 			err = cli.httpErrorDecoder(httpResp.StatusCode, httpResp.Header.Get("Content-Type"), respBodyBytes)
+			if err == nil {
+				err = &ResponseError{
+					Body:        respBodyBytes,
+					ContentType: httpResp.Header.Get("Content-Type"),
+					StatusCode:  httpResp.StatusCode,
+				}
+			}
 		}
 		_ = httpResp.Body.Close()
 		return nil, err
@@ -91,8 +99,8 @@ func (cli *Client) recordHTTPMetrics(serviceLabel string, method string, _begin 
 	)
 	if err != nil {
 		success = false
-		ec, ok := err.(withErrorCode)
-		if ok {
+		var ec withErrorCode
+		if errors.As(err, &ec) {
 			errCode = ec.Code()
 		}
 	}

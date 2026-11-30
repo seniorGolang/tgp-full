@@ -38,10 +38,7 @@ func (m loggerLive) Subscribe(ctx context.Context, symbol string, token string) 
 		}
 		_attrs_ := make([]any, 0, 4)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveSubscribe{
-			Symbol: symbol,
-			Token:  token,
-		}))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveSubscribe{Symbol: symbol}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseLiveSubscribe{Count: count}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))

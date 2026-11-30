@@ -3,13 +3,13 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
 	"demo/contracts"
 	"demo/contracts/dto"
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
 )
 
 const (
@@ -43,9 +43,9 @@ func (m metricsEnums) EchoPayload(ctx context.Context, body dto.EnumPayload) (ou
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -75,9 +75,9 @@ func (m metricsEnums) EchoRole(ctx context.Context, role dto.Role) (out dto.Role
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -107,9 +107,9 @@ func (m metricsEnums) EchoBare(ctx context.Context, kind string) (out string, er
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}

@@ -3,8 +3,10 @@
 package bearer
 
 import (
+	"container/list"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -14,7 +16,12 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-const jwksNegativeTTL = 30 * time.Second
+var (
+	jwksNegativeTTL   = 30 * time.Second
+	jwksPositiveTTL   = 10 * time.Minute
+	jwksCacheSize     = 1024
+	jwksFlightTimeout = 30 * time.Second
+)
 
 var validJWTMethods = []string{
 	"EdDSA",
@@ -34,7 +41,8 @@ type Verifier struct {
 	cfg Config
 
 	mu       sync.Mutex
-	cache    map[string]subjectKeys
+	cache    map[string]*list.Element
+	order    *list.List
 	inflight map[string]*jwksLoad
 }
 
@@ -43,6 +51,12 @@ type subjectKeys struct {
 	keys      map[string]any
 	negative  bool
 	expiresAt time.Time
+	retryAt   time.Time
+}
+
+type jwksEntry struct {
+	key  string
+	keys subjectKeys
 }
 
 type jwksLoad struct {
@@ -61,7 +75,8 @@ func NewVerifier(cfg Config) (verifier *Verifier) {
 
 	verifier = &Verifier{
 		cfg:      cfg,
-		cache:    make(map[string]subjectKeys),
+		cache:    make(map[string]*list.Element),
+		order:    list.New(),
 		inflight: make(map[string]*jwksLoad),
 	}
 	return
@@ -160,16 +175,24 @@ func (verifier *Verifier) keyFor(ctx context.Context, claims jwt.MapClaims, kid 
 
 	now := time.Now()
 	verifier.mu.Lock()
-	if cached, ok := verifier.cache[cacheKey]; ok {
-		if cached.negative {
-			if now.Before(cached.expiresAt) {
+	if el, ok := verifier.cache[cacheKey]; ok {
+		entry := el.Value.(*jwksEntry).keys
+		if entry.negative {
+			if now.Before(entry.expiresAt) {
 				verifier.mu.Unlock()
 				err = fmt.Errorf("bearer: jwks temporarily unavailable")
 				return
 			}
-		} else if key, found := cached.keys[kid]; found {
+		} else if key, found := entry.keys[kid]; found {
+			if now.Before(entry.expiresAt) || verifier.inflight[cacheKey] != nil || now.Before(entry.retryAt) {
+				verifier.order.MoveToFront(el)
+				verifier.mu.Unlock()
+				return key, entry.issuer, nil
+			}
+		} else if now.Before(entry.retryAt) {
 			verifier.mu.Unlock()
-			return key, cached.issuer, nil
+			err = fmt.Errorf("bearer: key %q not found", kid)
+			return
 		}
 	}
 	if load, ok := verifier.inflight[cacheKey]; ok {
@@ -195,19 +218,26 @@ func (verifier *Verifier) keyFor(ctx context.Context, claims jwt.MapClaims, kid 
 	verifier.inflight[cacheKey] = load
 	verifier.mu.Unlock()
 
-	var keys subjectKeys
-	keys, err = verifier.fetchKeysFor(ctx, path)
+	flightCtx, cancelFlight := context.WithTimeout(context.WithoutCancel(ctx), jwksFlightTimeout)
+	defer cancelFlight()
+	var loaded subjectKeys
+	loaded, err = verifier.fetchKeysFor(flightCtx, path)
+	now = time.Now()
 
 	verifier.mu.Lock()
-	if err == nil {
-		verifier.cache[cacheKey] = keys
-	} else {
-		verifier.cache[cacheKey] = subjectKeys{
-			negative:  true,
-			expiresAt: now.Add(jwksNegativeTTL),
+	switch {
+	case err == nil:
+		loaded.expiresAt = now.Add(jwksPositiveTTL)
+		if _, found := loaded.keys[kid]; !found {
+			loaded.retryAt = now.Add(jwksNegativeTTL)
 		}
+		verifier.putJWKS(cacheKey, loaded)
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
+
+	default:
+		verifier.failJWKS(cacheKey, now)
 	}
-	load.keys = keys
+	load.keys = loaded
 	load.err = err
 	delete(verifier.inflight, cacheKey)
 	close(load.done)
@@ -215,10 +245,41 @@ func (verifier *Verifier) keyFor(ctx context.Context, claims jwt.MapClaims, kid 
 	if err != nil {
 		return
 	}
-	key, found := keys.keys[kid]
+	key, found := loaded.keys[kid]
 	if !found {
 		err = fmt.Errorf("bearer: key %q not found", kid)
 		return
 	}
-	return key, keys.issuer, nil
+	return key, loaded.issuer, nil
+}
+
+func (verifier *Verifier) putJWKS(cacheKey string, keys subjectKeys) {
+
+	if el, ok := verifier.cache[cacheKey]; ok {
+		el.Value.(*jwksEntry).keys = keys
+		verifier.order.MoveToFront(el)
+		return
+	}
+	verifier.cache[cacheKey] = verifier.order.PushFront(&jwksEntry{key: cacheKey, keys: keys})
+	for verifier.order.Len() > jwksCacheSize {
+		oldest := verifier.order.Back()
+		delete(verifier.cache, oldest.Value.(*jwksEntry).key)
+		verifier.order.Remove(oldest)
+	}
+}
+
+func (verifier *Verifier) failJWKS(cacheKey string, now time.Time) {
+
+	if el, ok := verifier.cache[cacheKey]; ok {
+		entry := &el.Value.(*jwksEntry).keys
+		if !entry.negative {
+			entry.retryAt = now.Add(jwksNegativeTTL)
+			verifier.order.MoveToFront(el)
+			return
+		}
+	}
+	verifier.putJWKS(cacheKey, subjectKeys{
+		negative:  true,
+		expiresAt: now.Add(jwksNegativeTTL),
+	})
 }

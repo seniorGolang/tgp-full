@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 
 	"demo/pkg/errs"
 
@@ -33,7 +34,22 @@ func (svc *Service) ReturnsError(_ctx context.Context) (err error) {
 	return errs.NotFound
 }
 
+func (svc *Service) ReturnsErrorWithData(_ctx context.Context, id string) (err error) {
+
+	return errs.NotFound.WithData(map[string]string{"id": id})
+}
+
+func (svc *Service) ReturnsInternal(_ctx context.Context) (err error) {
+
+	return errs.Internal.SetInternal(errors.New("reason: boom"))
+}
+
 func (svc *Service) EchoAnnotated(_ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error) {
+
+	return payload, nil
+}
+
+func (svc *Service) EchoComposite(_ctx context.Context, payload dto.Composite) (out dto.Composite, err error) {
 
 	return payload, nil
 }

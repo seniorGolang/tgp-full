@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"path"
+	"strings"
 	"time"
 
 	"demo/pkg/client/dto"
@@ -17,7 +17,7 @@ type ClientModes struct {
 	*Client
 }
 
-// BodyHeader performs the BodyHeader operation.
+// BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
 func (cli *ClientModes) BodyHeader(ctx context.Context, token string, body dto.Item) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -29,8 +29,10 @@ func (cli *ClientModes) BodyHeader(ctx context.Context, token string, body dto.I
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "body-header")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "body-header"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "body-header"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -62,7 +64,7 @@ func (cli *ClientModes) BodyHeader(ctx context.Context, token string, body dto.I
 	return
 }
 
-// ExplicitHeader performs the ExplicitHeader operation.
+// ExplicitHeader — header в режиме explicit.
 func (cli *ClientModes) ExplicitHeader(ctx context.Context, token string) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -74,8 +76,10 @@ func (cli *ClientModes) ExplicitHeader(ctx context.Context, token string) (ok bo
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "explicit-header")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "explicit-header"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "explicit-header"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -99,7 +103,7 @@ func (cli *ClientModes) ExplicitHeader(ctx context.Context, token string) (ok bo
 	return
 }
 
-// ImplicitHeader performs the ImplicitHeader operation.
+// ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
 func (cli *ClientModes) ImplicitHeader(ctx context.Context) (value string, err error) {
 
 	defer func(_begin time.Time) {
@@ -111,8 +115,10 @@ func (cli *ClientModes) ImplicitHeader(ctx context.Context) (value string, err e
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "implicit-header")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "implicit-header"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "implicit-header"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -135,7 +141,7 @@ func (cli *ClientModes) ImplicitHeader(ctx context.Context) (value string, err e
 	return
 }
 
-// ExplicitCookie performs the ExplicitCookie operation.
+// ExplicitCookie — cookie в режиме explicit.
 func (cli *ClientModes) ExplicitCookie(ctx context.Context, session string) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -147,8 +153,10 @@ func (cli *ClientModes) ExplicitCookie(ctx context.Context, session string) (ok 
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "explicit-cookie")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "explicit-cookie"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "explicit-cookie"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -175,7 +183,7 @@ func (cli *ClientModes) ExplicitCookie(ctx context.Context, session string) (ok 
 	return
 }
 
-// ImplicitCookie performs the ImplicitCookie operation.
+// ImplicitCookie — cookie в режиме implicit.
 func (cli *ClientModes) ImplicitCookie(ctx context.Context) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -187,8 +195,10 @@ func (cli *ClientModes) ImplicitCookie(ctx context.Context) (ok bool, err error)
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "implicit-cookie")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "implicit-cookie"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "implicit-cookie"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -211,7 +221,7 @@ func (cli *ClientModes) ImplicitCookie(ctx context.Context) (ok bool, err error)
 	return
 }
 
-// BodyCookie performs the BodyCookie operation.
+// BodyCookie — cookie в режиме body (overlay в JSON body).
 func (cli *ClientModes) BodyCookie(ctx context.Context, ref string, body dto.Item) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -223,8 +233,10 @@ func (cli *ClientModes) BodyCookie(ctx context.Context, ref string, body dto.Ite
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "body-cookie")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "body-cookie"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "body-cookie"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -256,7 +268,7 @@ func (cli *ClientModes) BodyCookie(ctx context.Context, ref string, body dto.Ite
 	return
 }
 
-// ExplicitArgs performs the ExplicitArgs operation.
+// ExplicitArgs — query в режиме explicit.
 func (cli *ClientModes) ExplicitArgs(ctx context.Context, q string) (value string, err error) {
 
 	defer func(_begin time.Time) {
@@ -268,8 +280,10 @@ func (cli *ClientModes) ExplicitArgs(ctx context.Context, q string) (value strin
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "explicit-query")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "explicit-query"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "explicit-query"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
@@ -296,7 +310,7 @@ func (cli *ClientModes) ExplicitArgs(ctx context.Context, q string) (value strin
 	return
 }
 
-// ImplicitArgs performs the ImplicitArgs operation.
+// ImplicitArgs — query в режиме implicit.
 func (cli *ClientModes) ImplicitArgs(ctx context.Context) (value string, err error) {
 
 	defer func(_begin time.Time) {
@@ -308,8 +322,10 @@ func (cli *ClientModes) ImplicitArgs(ctx context.Context) (value string, err err
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "implicit-query")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "implicit-query"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "implicit-query"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -332,7 +348,7 @@ func (cli *ClientModes) ImplicitArgs(ctx context.Context) (value string, err err
 	return
 }
 
-// BodyArgs performs the BodyArgs operation.
+// BodyArgs — query/arg в режиме body (overlay).
 func (cli *ClientModes) BodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error) {
 
 	defer func(_begin time.Time) {
@@ -344,8 +360,10 @@ func (cli *ClientModes) BodyArgs(ctx context.Context, q string, body dto.Item) (
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "modes", "body-query")
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "body-query"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "body-query"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}
@@ -371,6 +389,105 @@ func (cli *ClientModes) BodyArgs(ctx context.Context, q string, body dto.Item) (
 		_ = httpResp.Body.Close()
 	}()
 	var _response_ responseModesBodyArgs
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	ok = _response_.Ok
+	return
+}
+
+// Combined — header, cookie и query в одном методе (все explicit).
+func (cli *ClientModes) Combined(ctx context.Context, token string, session string, q string) (value string, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("modes", "combined", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "combined"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "combined"}, "/")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
+	baseURL.RawQuery = ""
+
+	queryValues := url.Values{}
+	queryValues.Set("q", q)
+	baseURL.RawQuery = queryValues.Encode()
+
+	var httpReq *http.Request
+	if httpReq, err = http.NewRequestWithContext(ctx, "GET", baseURL.String(), nil); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("X-Token", token)
+	httpReq.AddCookie(&http.Cookie{
+		Name:  "SessionRef",
+		Value: session,
+	})
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "combined", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseModesCombined
+	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
+		return
+	}
+	value = _response_.Value
+	return
+}
+
+// CombinedBody — header, cookie и query в body-режиме поверх JSON body.
+func (cli *ClientModes) CombinedBody(ctx context.Context, token string, session string, q string, body dto.Item) (ok bool, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordHTTPMetrics("modes", "combinedBody", _begin, err)
+	}(time.Now())
+
+	var baseURL *url.URL
+	if baseURL, err = url.Parse(cli.endpoint); err != nil {
+		return
+	}
+
+	routePath := "/" + strings.Join([]string{"api", "v1", "modes", "combined-body"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "modes", "combined-body"}, "/")
+	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
+	baseURL.RawQuery = ""
+
+	queryValues := url.Values{}
+	queryValues.Set("q", q)
+	baseURL.RawQuery = queryValues.Encode()
+
+	var httpReq *http.Request
+	_request_ := requestModesCombinedBody{
+		Body:    body,
+		Session: session,
+		Token:   token,
+	}
+	var bodyBytes []byte
+	if bodyBytes, err = json.Marshal(_request_); err != nil {
+		return
+	}
+	if httpReq, err = http.NewRequestWithContext(ctx, "POST", baseURL.String(), bytes.NewReader(bodyBytes)); err != nil {
+		return
+	}
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("Content-Type", "application/json")
+	var httpResp *http.Response
+	if httpResp, err = cli.doRoundTrip(ctx, "combinedBody", httpReq, 200); err != nil {
+		return
+	}
+	defer func() {
+		_ = httpResp.Body.Close()
+	}()
+	var _response_ responseModesCombinedBody
 	if err = json.NewDecoder(httpResp.Body).Decode(&_response_); err != nil {
 		return
 	}

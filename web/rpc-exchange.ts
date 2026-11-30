@@ -20,6 +20,21 @@ export namespace dto {
     echo:boolean;
     text:string;
 }
+    export interface Composite {
+    child:Item;
+    items:dto.Item[];
+    maybe?:Item;
+    name:string;
+    tags?:string[];
+}
+    export interface ContentBlock {
+    data:string;
+    mimeType:string;
+    name:string;
+    text:string;
+    type:string;
+    uri:string;
+}
     export type Count =number;
     export interface Entity {
     count:dto.Count;
@@ -31,7 +46,7 @@ export namespace dto {
     optional?:dto.Role;
     priority:dto.Priority;
     role:dto.Role;
-    roles?:dto.Role[];
+    roles:dto.Role[];
 }
     export interface Event {
     id:string;
@@ -43,15 +58,38 @@ export namespace dto {
     name:string;
 }
     export type Priority =2 | 0 | 1;
+    export interface PromptContent {
+    text:string;
+    type:string;
+}
+    export interface PromptMsg {
+    content:PromptContent;
+    role:string;
+}
+    export interface Resource {
+    description:string;
+    mimeType:string;
+    name:string;
+    title:string;
+    uri:string;
+}
     export type Role ="admin" | "guest" | "user" | "hidden";
     export interface Sample {
     name:string;
     value:number;
 }
+    export interface ServiceStatus {
+    status:string;
+}
     export interface Tick {
     meta:string;
     price:number;
     symbol:string;
+}
+    export interface ToolIn {
+    id:string;
+    name:string;
+    region:string;
 }
 }
 export type Annotated =dto.Annotated;
@@ -59,6 +97,8 @@ export type AnnotatedInline =dto.AnnotatedInline;
 export type AttrFilter =dto.AttrFilter;
 export type ChatIn =dto.ChatIn;
 export type ChatOut =dto.ChatOut;
+export type Composite =dto.Composite;
+export type ContentBlock =dto.ContentBlock;
 export type Count =dto.Count;
 export type Entity =dto.Entity;
 export type EnumPayload =dto.EnumPayload;
@@ -66,9 +106,14 @@ export type Event =dto.Event;
 export type ID =dto.ID;
 export type Item =dto.Item;
 export type Priority =dto.Priority;
+export type PromptContent =dto.PromptContent;
+export type PromptMsg =dto.PromptMsg;
+export type Resource =dto.Resource;
 export type Role =dto.Role;
 export type Sample =dto.Sample;
+export type ServiceStatus =dto.ServiceStatus;
 export type Tick =dto.Tick;
+export type ToolIn =dto.ToolIn;
 export namespace filters {
     export interface AttrFilter {
     objects?:string[];
@@ -76,67 +121,68 @@ export namespace filters {
     subjects?:string[];
 }
 }
-// Request type for RPC.Do
 // Do — метод без параметров.
-// Formal exchange type, please do not delete.
 export type RequestRPCDo =Record<string, never>;
-// Response type for RPC.Do
 // Do — метод без параметров.
-// Formal exchange type, please do not delete.
 export type ResponseRPCDo =void;
-// Request type for RPC.Echo
 // Echo — один параметр.
 export interface RequestRPCEcho {
     msg:string;
 }
-// Response type for RPC.Echo
 // Echo — один параметр.
 export interface ResponseRPCEcho {
     out:string;
 }
-// Request type for RPC.Add
 // Add — несколько параметров.
 export interface RequestRPCAdd {
     a:number;
     b:number;
 }
-// Response type for RPC.Add
 // Add — несколько параметров.
 export interface ResponseRPCAdd {
     sum:number;
 }
-// Request type for RPC.InlineSingle
 // InlineSingle — один результат, enableInlineSingle (result без обёртки).
-// Formal exchange type, please do not delete.
 export type RequestRPCInlineSingle =Record<string, never>;
-// Response type for RPC.InlineSingle
 // InlineSingle — один результат, enableInlineSingle (result без обёртки).
 export type ResponseRPCInlineSingle =string;
-// Request type for RPC.ReturnsError
 // ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
-// Formal exchange type, please do not delete.
 export type RequestRPCReturnsError =Record<string, never>;
-// Response type for RPC.ReturnsError
 // ReturnsError — возвращает errs.NotFound (проверка JSON-RPC error).
-// Formal exchange type, please do not delete.
 export type ResponseRPCReturnsError =void;
-// Request type for RPC.EchoAnnotated
 // EchoAnnotated — JSON-RPC с аннотированным DTO.
 export interface RequestRPCEchoAnnotated {
     payload:dto.Annotated;
 }
-// Response type for RPC.EchoAnnotated
 // EchoAnnotated — JSON-RPC с аннотированным DTO.
 export interface ResponseRPCEchoAnnotated {
     out:dto.Annotated;
 }
-// Request type for RPC.SecretGreeting
+// EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+export interface RequestRPCEchoComposite {
+    payload:dto.Composite;
+}
+// EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+export interface ResponseRPCEchoComposite {
+    out:dto.Composite;
+}
+// ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+export interface RequestRPCReturnsErrorWithData {
+    id:string;
+}
+// ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+export type ResponseRPCReturnsErrorWithData =void;
+// ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data
+// внутренней формы на wire не идут, код подставляется из Code().
+export type RequestRPCReturnsInternal =Record<string, never>;
+// ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data
+// внутренней формы на wire не идут, код подставляется из Code().
+export type ResponseRPCReturnsInternal =void;
 // SecretGreeting — log-skip на аргументе метода.
 export interface RequestRPCSecretGreeting {
     secret:string;
     name:string;
 }
-// Response type for RPC.SecretGreeting
 // SecretGreeting — log-skip на аргументе метода.
 export interface ResponseRPCSecretGreeting {
     greeting:string;

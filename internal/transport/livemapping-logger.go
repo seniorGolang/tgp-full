@@ -22,39 +22,6 @@ func loggerMiddlewareLiveMapping() MiddlewareLiveMapping {
 	}
 }
 
-func (m loggerLiveMapping) HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
-	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
-	if sLogger == nil {
-		sLogger = slog.Default()
-	}
-	_begin_ := time.Now()
-	defer func() {
-		r := recover()
-		if r != nil {
-			panic(r)
-		}
-		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
-			return
-		}
-		_attrs_ := make([]any, 0, 3)
-		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingHeaderExplicit{
-			Room:   room,
-			Symbol: symbol,
-			Token:  token,
-		}))
-		if err != nil {
-			_attrs_ = append(_attrs_, slog.Any("error", err))
-		}
-		if err != nil {
-			sLogger.Error("call headerExplicit", _attrs_...)
-			return
-		}
-		sLogger.Info("call headerExplicit", _attrs_...)
-	}()
-	return m.next.HeaderExplicit(ctx, room, token, symbol)
-}
-
 func (m loggerLiveMapping) HeaderBody(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
@@ -74,7 +41,6 @@ func (m loggerLiveMapping) HeaderBody(ctx context.Context, room string, token st
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingHeaderBody{
 			Room:   room,
 			Symbol: symbol,
-			Token:  token,
 		}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -121,39 +87,6 @@ func (m loggerLiveMapping) HeaderImplicit(ctx context.Context, room string, loca
 	return m.next.HeaderImplicit(ctx, room, locale, symbol)
 }
 
-func (m loggerLiveMapping) CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error) {
-	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
-	if sLogger == nil {
-		sLogger = slog.Default()
-	}
-	_begin_ := time.Now()
-	defer func() {
-		r := recover()
-		if r != nil {
-			panic(r)
-		}
-		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
-			return
-		}
-		_attrs_ := make([]any, 0, 3)
-		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingCookieExplicit{
-			Room:    room,
-			Session: session,
-			Symbol:  symbol,
-		}))
-		if err != nil {
-			_attrs_ = append(_attrs_, slog.Any("error", err))
-		}
-		if err != nil {
-			sLogger.Error("call cookieExplicit", _attrs_...)
-			return
-		}
-		sLogger.Info("call cookieExplicit", _attrs_...)
-	}()
-	return m.next.CookieExplicit(ctx, room, session, symbol)
-}
-
 func (m loggerLiveMapping) CookieBody(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
@@ -171,7 +104,6 @@ func (m loggerLiveMapping) CookieBody(ctx context.Context, room string, ref stri
 		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingCookieBody{
-			Ref:    ref,
 			Room:   room,
 			Symbol: symbol,
 		}))
@@ -204,9 +136,8 @@ func (m loggerLiveMapping) CookieImplicit(ctx context.Context, room string, sess
 		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
 		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingCookieImplicit{
-			Room:    room,
-			Session: session,
-			Symbol:  symbol,
+			Room:   room,
+			Symbol: symbol,
 		}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -317,4 +248,36 @@ func (m loggerLiveMapping) QueryImplicit(ctx context.Context, room string, filte
 		sLogger.Info("call queryImplicit", _attrs_...)
 	}()
 	return m.next.QueryImplicit(ctx, room, filter, symbol)
+}
+
+func (m loggerLiveMapping) Combined(ctx context.Context, room string, token string, session string, filter string) (ticks <-chan dto.Tick, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 3)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestLiveMappingCombined{
+			Filter: filter,
+			Room:   room,
+		}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call combined", _attrs_...)
+			return
+		}
+		sLogger.Info("call combined", _attrs_...)
+	}()
+	return m.next.Combined(ctx, room, token, session, filter)
 }

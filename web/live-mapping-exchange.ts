@@ -20,6 +20,21 @@ export namespace dto {
     echo:boolean;
     text:string;
 }
+    export interface Composite {
+    child:Item;
+    items:dto.Item[];
+    maybe?:Item;
+    name:string;
+    tags?:string[];
+}
+    export interface ContentBlock {
+    data:string;
+    mimeType:string;
+    name:string;
+    text:string;
+    type:string;
+    uri:string;
+}
     export type Count =number;
     export interface Entity {
     count:dto.Count;
@@ -31,7 +46,7 @@ export namespace dto {
     optional?:dto.Role;
     priority:dto.Priority;
     role:dto.Role;
-    roles?:dto.Role[];
+    roles:dto.Role[];
 }
     export interface Event {
     id:string;
@@ -43,15 +58,38 @@ export namespace dto {
     name:string;
 }
     export type Priority =2 | 0 | 1;
+    export interface PromptContent {
+    text:string;
+    type:string;
+}
+    export interface PromptMsg {
+    content:PromptContent;
+    role:string;
+}
+    export interface Resource {
+    description:string;
+    mimeType:string;
+    name:string;
+    title:string;
+    uri:string;
+}
     export type Role ="admin" | "guest" | "user" | "hidden";
     export interface Sample {
     name:string;
     value:number;
 }
+    export interface ServiceStatus {
+    status:string;
+}
     export interface Tick {
     meta:string;
     price:number;
     symbol:string;
+}
+    export interface ToolIn {
+    id:string;
+    name:string;
+    region:string;
 }
 }
 export type Annotated =dto.Annotated;
@@ -59,6 +97,8 @@ export type AnnotatedInline =dto.AnnotatedInline;
 export type AttrFilter =dto.AttrFilter;
 export type ChatIn =dto.ChatIn;
 export type ChatOut =dto.ChatOut;
+export type Composite =dto.Composite;
+export type ContentBlock =dto.ContentBlock;
 export type Count =dto.Count;
 export type Entity =dto.Entity;
 export type EnumPayload =dto.EnumPayload;
@@ -66,9 +106,14 @@ export type Event =dto.Event;
 export type ID =dto.ID;
 export type Item =dto.Item;
 export type Priority =dto.Priority;
+export type PromptContent =dto.PromptContent;
+export type PromptMsg =dto.PromptMsg;
+export type Resource =dto.Resource;
 export type Role =dto.Role;
 export type Sample =dto.Sample;
+export type ServiceStatus =dto.ServiceStatus;
 export type Tick =dto.Tick;
+export type ToolIn =dto.ToolIn;
 export namespace filters {
     export interface AttrFilter {
     objects?:string[];
@@ -76,87 +121,56 @@ export namespace filters {
     subjects?:string[];
 }
 }
-// Request type for LiveMapping.HeaderExplicit
-// HeaderExplicit — token только из header (json:"-").
-export interface RequestLiveMappingHeaderExplicit {
-    symbol:string;
-}
-// Response type for LiveMapping.HeaderExplicit
-// HeaderExplicit — token только из header (json:"-").
-// Formal exchange type, please do not delete.
-export type ResponseLiveMappingHeaderExplicit =void;
-// Request type for LiveMapping.HeaderBody
 // HeaderBody — token в params и может быть переопределён header overlay.
 export interface RequestLiveMappingHeaderBody {
     token:string;
     symbol:string;
 }
-// Response type for LiveMapping.HeaderBody
 // HeaderBody — token в params и может быть переопределён header overlay.
-// Formal exchange type, please do not delete.
 export type ResponseLiveMappingHeaderBody =void;
-// Request type for LiveMapping.HeaderImplicit
 // HeaderImplicit — locale скрыт от клиентского exchange.
 export interface RequestLiveMappingHeaderImplicit {
     symbol:string;
 }
-// Response type for LiveMapping.HeaderImplicit
 // HeaderImplicit — locale скрыт от клиентского exchange.
-// Formal exchange type, please do not delete.
 export type ResponseLiveMappingHeaderImplicit =void;
-// Request type for LiveMapping.CookieExplicit
-// CookieExplicit — session только из cookie.
-export interface RequestLiveMappingCookieExplicit {
-    symbol:string;
-}
-// Response type for LiveMapping.CookieExplicit
-// CookieExplicit — session только из cookie.
-// Formal exchange type, please do not delete.
-export type ResponseLiveMappingCookieExplicit =void;
-// Request type for LiveMapping.CookieBody
-// CookieBody — ref в params + cookie overlay.
+// CookieBody — ref в params и может быть переопределён cookie overlay.
 export interface RequestLiveMappingCookieBody {
     ref:string;
     symbol:string;
 }
-// Response type for LiveMapping.CookieBody
-// CookieBody — ref в params + cookie overlay.
-// Formal exchange type, please do not delete.
+// CookieBody — ref в params и может быть переопределён cookie overlay.
 export type ResponseLiveMappingCookieBody =void;
-// Request type for LiveMapping.CookieImplicit
 // CookieImplicit — session скрыт от клиентского exchange.
 export interface RequestLiveMappingCookieImplicit {
     symbol:string;
 }
-// Response type for LiveMapping.CookieImplicit
 // CookieImplicit — session скрыт от клиентского exchange.
-// Formal exchange type, please do not delete.
 export type ResponseLiveMappingCookieImplicit =void;
-// Request type for LiveMapping.QueryExplicit
 // QueryExplicit — filter из query.
 export interface RequestLiveMappingQueryExplicit {
     symbol:string;
 }
-// Response type for LiveMapping.QueryExplicit
 // QueryExplicit — filter из query.
-// Formal exchange type, please do not delete.
 export type ResponseLiveMappingQueryExplicit =void;
-// Request type for LiveMapping.QueryBody
 // QueryBody — filter в params и может быть переопределён query overlay.
 export interface RequestLiveMappingQueryBody {
     filter:string;
     symbol:string;
 }
-// Response type for LiveMapping.QueryBody
 // QueryBody — filter в params и может быть переопределён query overlay.
-// Formal exchange type, please do not delete.
 export type ResponseLiveMappingQueryBody =void;
-// Request type for LiveMapping.QueryImplicit
 // QueryImplicit — filter скрыт от клиентского exchange.
 export interface RequestLiveMappingQueryImplicit {
     symbol:string;
 }
-// Response type for LiveMapping.QueryImplicit
 // QueryImplicit — filter скрыт от клиентского exchange.
-// Formal exchange type, please do not delete.
 export type ResponseLiveMappingQueryImplicit =void;
+// Combined — header, cookie и query в одном стриме (overlay с приоритетом).
+export interface RequestLiveMappingCombined {
+    token:string;
+    session:string;
+    filter:string;
+}
+// Combined — header, cookie и query в одном стриме (overlay с приоритетом).
+export type ResponseLiveMappingCombined =void;

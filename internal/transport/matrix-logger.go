@@ -37,9 +37,8 @@ func (m loggerMatrix) HeaderRequired(ctx context.Context, token string) (ok bool
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixHeaderRequired{Token: token}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixHeaderRequired{Ok: ok}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -67,9 +66,8 @@ func (m loggerMatrix) CookieRequired(ctx context.Context, session string) (ok bo
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixCookieRequired{Session: session}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixCookieRequired{Ok: ok}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))
@@ -310,9 +308,8 @@ func (m loggerMatrix) ArgDesc(ctx context.Context, token string) (message string
 		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
 			return
 		}
-		_attrs_ := make([]any, 0, 4)
+		_attrs_ := make([]any, 0, 3)
 		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
-		_attrs_ = append(_attrs_, viewer.Any("request", requestMatrixArgDesc{Token: token}))
 		_attrs_ = append(_attrs_, viewer.Any("response", responseMatrixArgDesc{Message: message}))
 		if err != nil {
 			_attrs_ = append(_attrs_, slog.Any("error", err))

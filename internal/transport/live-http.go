@@ -3,38 +3,24 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/contrib/websocket"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/contrib/v3/websocket"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpLive struct {
 	errorHandler ErrorHandler
 	svc          *serverLive
-	base         contracts.Live
 	srv          *Server
 }
 
 func newLive(svcLive contracts.Live) (srv *httpLive) {
 
-	srv = &httpLive{
-		base: svcLive,
-		svc:  newServerLive(svcLive),
-	}
+	srv = &httpLive{svc: newServerLive(svcLive)}
 	return
 }
 
 func (http *httpLive) Service() *serverLive {
 	return http.svc
-}
-
-func (http *httpLive) WithLog() *httpLive {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpLive) WithMetrics(metrics *Metrics) *httpLive {
-	http.svc.WithMetrics(metrics)
-	return http
 }
 
 func (http *httpLive) WithErrorHandler(handler ErrorHandler) *httpLive {
@@ -43,16 +29,23 @@ func (http *httpLive) WithErrorHandler(handler ErrorHandler) *httpLive {
 }
 
 func (http *httpLive) SetRoutes(route *fiber.App) {
-	route.Use("/api/v1/ws/live", func(ftx *fiber.Ctx) (err error) {
+	inFlight := http.srv.inFlightMiddleware
+	route.Use("/api/v1/ws/live", func(ftx fiber.Ctx) (err error) {
 		if !websocket.IsWebSocketUpgrade(ftx) {
 			return fiber.ErrUpgradeRequired
+		}
+		if http.srv != nil && http.srv.wsOriginSame {
+			origin := ftx.Get("Origin")
+			if origin != "" && !wsOriginMatches(origin, ftx.Hostname()) {
+				return fiber.ErrForbidden
+			}
 		}
 		if http.srv != nil {
 			if !http.srv.acquireWS() {
 				return fiber.NewError(fiber.StatusServiceUnavailable, "too many WS connections")
 			}
 		}
-		ftx.Locals("wsCtx", ftx.UserContext())
+		ftx.Locals("wsCtx", ftx.Context())
 		if err = ftx.Next(); err != nil {
 			if http.srv != nil {
 				http.srv.releaseWS()
@@ -61,6 +54,6 @@ func (http *httpLive) SetRoutes(route *fiber.App) {
 		}
 		return
 	})
-	route.Get("/api/v1/ws/live", websocket.New(http.serveWS))
-	route.Post("/api/v1/sse/live/subscribe", http.serveSSESubscribe)
+	route.Get("/api/v1/ws/live", inFlight, websocket.New(http.serveWS))
+	route.Post("/api/v1/sse/live/subscribe", inFlight, http.serveSSESubscribe)
 }

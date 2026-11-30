@@ -2,10 +2,11 @@
 package transport
 
 import (
+	"fmt"
 	"hash/maphash"
 	"strings"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 const (
@@ -32,6 +33,18 @@ func normalizeClientID(raw string) (id string) {
 			return
 		}
 	}
+	return
+}
+
+func subjectClientID(subject string) (id string) {
+
+	if id = normalizeClientID(subject); id != "invalid" {
+		return
+	}
+	if strings.TrimSpace(subject) == "" {
+		return
+	}
+	id = fmt.Sprintf("sub:%08x", hashClientID(subject))
 	return
 }
 
@@ -89,7 +102,7 @@ func clipString(value string, maxLen int) (out string) {
 	return
 }
 
-func metricRoutePath(ftx *fiber.Ctx) (path string) {
+func metricRoutePath(ftx fiber.Ctx) (path string) {
 
 	path = ftx.Route().Path
 	if path == "" {

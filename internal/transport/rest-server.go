@@ -7,6 +7,7 @@ import (
 
 	"demo/contracts"
 	"demo/contracts/dto"
+	"demo/pkg/token"
 )
 
 type serverREST struct {
@@ -27,6 +28,10 @@ type serverREST struct {
 	downloadMultipart    RESTDownloadMultipart
 	postWithSuccess      RESTPostWithSuccess
 	returnsError         RESTReturnsError
+	returnsErrorData     RESTReturnsErrorData
+	queryScalars         RESTQueryScalars
+	querySlice           RESTQuerySlice
+	queryRequiredMix     RESTQueryRequiredMix
 	optionsProbe         RESTOptionsProbe
 	xmlRoundTrip         RESTXmlRoundTrip
 }
@@ -49,6 +54,10 @@ type MiddlewareSetREST interface {
 	WrapDownloadMultipart(m MiddlewareRESTDownloadMultipart)
 	WrapPostWithSuccess(m MiddlewareRESTPostWithSuccess)
 	WrapReturnsError(m MiddlewareRESTReturnsError)
+	WrapReturnsErrorData(m MiddlewareRESTReturnsErrorData)
+	WrapQueryScalars(m MiddlewareRESTQueryScalars)
+	WrapQuerySlice(m MiddlewareRESTQuerySlice)
+	WrapQueryRequiredMix(m MiddlewareRESTQueryRequiredMix)
 	WrapOptionsProbe(m MiddlewareRESTOptionsProbe)
 	WrapXmlRoundTrip(m MiddlewareRESTXmlRoundTrip)
 
@@ -74,7 +83,11 @@ func newServerREST(svc contracts.REST) *serverREST {
 		postBody:             svc.PostBody,
 		postWithSuccess:      svc.PostWithSuccess,
 		put:                  svc.Put,
+		queryRequiredMix:     svc.QueryRequiredMix,
+		queryScalars:         svc.QueryScalars,
+		querySlice:           svc.QuerySlice,
 		returnsError:         svc.ReturnsError,
+		returnsErrorData:     svc.ReturnsErrorData,
 		svc:                  svc,
 		upload:               svc.Upload,
 		xmlRoundTrip:         svc.XmlRoundTrip,
@@ -99,6 +112,10 @@ func (srv *serverREST) Wrap(m MiddlewareREST) {
 	srv.downloadMultipart = srv.svc.DownloadMultipart
 	srv.postWithSuccess = srv.svc.PostWithSuccess
 	srv.returnsError = srv.svc.ReturnsError
+	srv.returnsErrorData = srv.svc.ReturnsErrorData
+	srv.queryScalars = srv.svc.QueryScalars
+	srv.querySlice = srv.svc.QuerySlice
+	srv.queryRequiredMix = srv.svc.QueryRequiredMix
 	srv.optionsProbe = srv.svc.OptionsProbe
 	srv.xmlRoundTrip = srv.svc.XmlRoundTrip
 }
@@ -165,6 +182,22 @@ func (srv *serverREST) PostWithSuccess(ctx context.Context, body dto.Item) (item
 
 func (srv *serverREST) ReturnsError(ctx context.Context) (err error) {
 	return srv.returnsError(ctx)
+}
+
+func (srv *serverREST) ReturnsErrorData(ctx context.Context, id string) (err error) {
+	return srv.returnsErrorData(ctx, id)
+}
+
+func (srv *serverREST) QueryScalars(ctx context.Context, count *int, ratio *float64, enabled *bool) (out string, err error) {
+	return srv.queryScalars(ctx, count, ratio, enabled)
+}
+
+func (srv *serverREST) QuerySlice(ctx context.Context, ids []int64, codes []token.Code) (out string, err error) {
+	return srv.querySlice(ctx, ids, codes)
+}
+
+func (srv *serverREST) QueryRequiredMix(ctx context.Context, id string, q string, limit *int) (value string, err error) {
+	return srv.queryRequiredMix(ctx, id, q, limit)
 }
 
 func (srv *serverREST) OptionsProbe(ctx context.Context) (err error) {
@@ -237,6 +270,22 @@ func (srv *serverREST) WrapPostWithSuccess(m MiddlewareRESTPostWithSuccess) {
 
 func (srv *serverREST) WrapReturnsError(m MiddlewareRESTReturnsError) {
 	srv.returnsError = m(srv.returnsError)
+}
+
+func (srv *serverREST) WrapReturnsErrorData(m MiddlewareRESTReturnsErrorData) {
+	srv.returnsErrorData = m(srv.returnsErrorData)
+}
+
+func (srv *serverREST) WrapQueryScalars(m MiddlewareRESTQueryScalars) {
+	srv.queryScalars = m(srv.queryScalars)
+}
+
+func (srv *serverREST) WrapQuerySlice(m MiddlewareRESTQuerySlice) {
+	srv.querySlice = m(srv.querySlice)
+}
+
+func (srv *serverREST) WrapQueryRequiredMix(m MiddlewareRESTQueryRequiredMix) {
+	srv.queryRequiredMix = m(srv.queryRequiredMix)
 }
 
 func (srv *serverREST) WrapOptionsProbe(m MiddlewareRESTOptionsProbe) {

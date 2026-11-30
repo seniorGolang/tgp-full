@@ -3,6 +3,9 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
+	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"sync"
@@ -21,6 +24,7 @@ type Client struct {
 	endpoint string
 
 	httpClient *http.Client
+	tlsConfig  *tls.Config
 
 	webSocketDialer *websocket.Dialer
 	maxSSEEventSize int
@@ -40,6 +44,7 @@ type Client struct {
 
 	tokenRetry     []token.RetryOption
 	resourceObtain token.ObtainFunc
+	tokenSrc       oauth2.TokenSource
 
 	tokenURL  string
 	assertion token.Assertion
@@ -55,6 +60,8 @@ var (
 	cachedClientHostname string
 )
 
+var wsWriteTimeout = time.Second * 10
+
 func getClientHostname() string {
 	clientHostnameOnce.Do(func() {
 		cachedClientHostname, _ = os.Hostname()
@@ -68,7 +75,12 @@ func New(endpoint string, opts ...Option) (cli *Client) {
 	if name == "_astg_go_"+VersionASTg {
 		name = "astg_go_" + VersionASTg
 	}
+	dialer := &net.Dialer{
+		KeepAlive: time.Second * 30,
+		Timeout:   time.Second * 10,
+	}
 	defaultTransport := &http.Transport{
+		DialContext:           dialer.DialContext,
 		DisableKeepAlives:     false,
 		ExpectContinueTimeout: time.Second * 1,
 		ForceAttemptHTTP2:     true,
@@ -96,11 +108,32 @@ func New(endpoint string, opts ...Option) (cli *Client) {
 	cli.errorDecoder = defaultErrorDecoder
 	cli.httpErrorDecoder = defaultHTTPErrorDecoder
 	cli.applyOpts(opts)
+	cli.applyTLS()
+	if cli.tokenSrc != nil {
+		cli.httpClient.Transport = &oauth2.Transport{
+			Base:   cli.httpClient.Transport,
+			Source: cli.tokenSrc,
+		}
+	}
 	cli.wireResourceAuth()
 	cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ClientHTTP(cli.httpClient))
 	cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ClientID(cli.name))
 	cli.rpc = jsonrpc.NewClient(endpoint, cli.rpcOpts...)
 	return
+}
+
+func (cli *Client) applyTLS() {
+	if cli.tlsConfig == nil || cli.httpClient == nil {
+		return
+	}
+	if cli.httpClient.Transport == http.DefaultTransport {
+		cli.httpClient.Transport = http.DefaultTransport.(*http.Transport).Clone()
+	}
+	if transport, ok := httpTransportOf(cli.httpClient.Transport); ok {
+		transport.TLSClientConfig = cli.tlsConfig
+		return
+	}
+	slog.Warn("client: TLS config skipped: no *http.Transport in transport chain")
 }
 
 func (cli *Client) wireResourceAuth() {
@@ -115,16 +148,18 @@ func (cli *Client) wireResourceAuth() {
 		return
 	}
 	if cli.tokenURL == "" || cli.assertion.Subject == "" || cli.assertion.KeyID == "" || cli.assertion.PrivateKey == "" {
+		slog.Error("client: incomplete app2app auth configuration, bearer transport skipped", slog.Bool("tokenURL", cli.tokenURL == ""), slog.Bool("subject", cli.assertion.Subject == ""), slog.Bool("keyID", cli.assertion.KeyID == ""), slog.Bool("privateKey", cli.assertion.PrivateKey == ""))
 		return
 	}
 	tokenURL := cli.tokenURL
 	assertion := cli.assertion
-	cli.httpClient.Transport = token.Resource(cli.httpClient.Transport, func(ctx context.Context, meta token.Metadata) (src oauth2.TokenSource, err error) {
+	tokenBase := cli.httpClient.Transport
+	cli.httpClient.Transport = token.Resource(tokenBase, func(ctx context.Context, meta token.Metadata) (src oauth2.TokenSource, err error) {
 		var primary oauth2.TokenSource
-		if primary, err = token.JWTBearer(tokenURL, assertion); err != nil {
+		if primary, err = token.JWTBearer(tokenURL, assertion, token.BaseTransport(tokenBase)); err != nil {
 			return
 		}
-		return token.Exchange(tokenURL, primary, meta.Audience)
+		return token.Exchange(tokenURL, primary, meta.Audience, token.BaseTransport(tokenBase))
 	}, cli.tokenRetry...)
 }
 

@@ -7,12 +7,10 @@ import (
 	"log/slog"
 
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type Header struct {
-	SpanKey       string
-	SpanValue     any
 	RequestKey    string
 	RequestValue  any
 	ResponseKey   string
@@ -23,7 +21,7 @@ type Header struct {
 
 type HeaderHandler func(value string) Header
 
-func (srv *Server) headersHandler(ftx *fiber.Ctx) error {
+func (srv *Server) headersHandler(ftx fiber.Ctx) error {
 
 	if len(srv.headerHandlers) == 0 {
 		return ftx.Next()
@@ -31,7 +29,7 @@ func (srv *Server) headersHandler(ftx *fiber.Ctx) error {
 
 	req := ftx.Request()
 	resp := ftx.Response()
-	ctx := ftx.UserContext()
+	ctx := ftx.Context()
 	logger := srvctx.FromCtx[*slog.Logger](ctx)
 
 	var logAttrs []slog.Attr
@@ -61,7 +59,7 @@ func (srv *Server) headersHandler(ftx *fiber.Ctx) error {
 		}
 	}
 	if updatedCtx != ctx {
-		ftx.SetUserContext(updatedCtx)
+		ftx.SetContext(updatedCtx)
 	}
 	return ftx.Next()
 }

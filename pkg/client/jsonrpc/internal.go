@@ -86,8 +86,8 @@ func (client *ClientRPC) doCall(ctx context.Context, request *RequestRPC) (rpcRe
 			errorMsg = httpResponse.Status
 		}
 		return nil, &HTTPError{
-			Code: httpResponse.StatusCode,
-			err:  fmt.Errorf("rpc call %v() on %v status code: %v. %v", request.Method, httpRequest.URL.String(), httpResponse.StatusCode, errorMsg),
+			CodeNum: httpResponse.StatusCode,
+			err:     fmt.Errorf("rpc call %v() on %v status code: %v. %v", request.Method, httpRequest.URL.String(), httpResponse.StatusCode, errorMsg),
 		}
 	}
 	decoder := json.NewDecoder(httpResponse.Body)
@@ -162,8 +162,8 @@ func (client *ClientRPC) doBatchCall(ctx context.Context, rpcRequests []*Request
 			errorMsg = httpResponse.Status
 		}
 		return nil, &HTTPError{
-			Code: httpResponse.StatusCode,
-			err:  fmt.Errorf("rpc batch call on %v status code: %v. %v", httpRequest.URL.String(), httpResponse.StatusCode, errorMsg),
+			CodeNum: httpResponse.StatusCode,
+			err:     fmt.Errorf("rpc batch call on %v status code: %v. %v", httpRequest.URL.String(), httpResponse.StatusCode, errorMsg),
 		}
 	}
 	decoder := json.NewDecoder(httpResponse.Body)

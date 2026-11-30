@@ -3,22 +3,18 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpEnums struct {
 	errorHandler ErrorHandler
 	svc          *serverEnums
-	base         contracts.Enums
 	srv          *Server
 }
 
 func newEnums(svcEnums contracts.Enums) (srv *httpEnums) {
 
-	srv = &httpEnums{
-		base: svcEnums,
-		svc:  newServerEnums(svcEnums),
-	}
+	srv = &httpEnums{svc: newServerEnums(svcEnums)}
 	return
 }
 
@@ -26,28 +22,14 @@ func (http *httpEnums) Service() *serverEnums {
 	return http.svc
 }
 
-func (http *httpEnums) WithLog() *httpEnums {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpEnums) WithMetrics(metrics *Metrics) *httpEnums {
-	http.svc.WithMetrics(metrics)
-	return http
-}
-
 func (http *httpEnums) WithErrorHandler(handler ErrorHandler) *httpEnums {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpEnums) WithRedirect() *httpEnums {
-	return http
-}
-
 func (http *httpEnums) SetRoutes(route *fiber.App) {
-	route.Post("/api/v1/enums", http.serveBatch)
-	route.Post("/api/v1/enums/payload", http.serveEchoPayload)
-	route.Post("/api/v1/enums/role", http.serveEchoRole)
-	route.Post("/api/v1/enums/bare", http.serveEchoBare)
+	inFlight := http.srv.inFlightMiddleware
+	route.Post("/api/v1/enums/payload", inFlight, http.serveEchoPayload)
+	route.Post("/api/v1/enums/role", inFlight, http.serveEchoRole)
+	route.Post("/api/v1/enums/bare", inFlight, http.serveEchoBare)
 }

@@ -33,6 +33,19 @@ type RPC interface {
 	// @tg desc=`Передаёт dto.Annotated в params и result`
 	EchoAnnotated(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error)
 
+	// EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+	//
+	// @tg summary=`Echo composite DTO`
+	// @tg desc=`Проверяет desc в variableToSchema, allOf-обёртку на $ref и desc на массиве`
+	EchoComposite(ctx context.Context, payload dto.Composite) (out dto.Composite, err error)
+
+	// ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+	ReturnsErrorWithData(ctx context.Context, id string) (err error)
+
+	// ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data
+	// внутренней формы на wire не идут, код подставляется из Code().
+	ReturnsInternal(ctx context.Context) (err error)
+
 	// SecretGreeting — log-skip на аргументе метода.
 	//
 	// @tg log-skip=secret

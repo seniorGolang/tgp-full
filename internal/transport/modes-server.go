@@ -19,6 +19,8 @@ type serverModes struct {
 	explicitArgs   ModesExplicitArgs
 	implicitArgs   ModesImplicitArgs
 	bodyArgs       ModesBodyArgs
+	combined       ModesCombined
+	combinedBody   ModesCombinedBody
 }
 
 type MiddlewareSetModes interface {
@@ -32,6 +34,8 @@ type MiddlewareSetModes interface {
 	WrapExplicitArgs(m MiddlewareModesExplicitArgs)
 	WrapImplicitArgs(m MiddlewareModesImplicitArgs)
 	WrapBodyArgs(m MiddlewareModesBodyArgs)
+	WrapCombined(m MiddlewareModesCombined)
+	WrapCombinedBody(m MiddlewareModesCombinedBody)
 
 	WithMetrics(metrics *Metrics)
 	WithLog()
@@ -42,6 +46,8 @@ func newServerModes(svc contracts.Modes) *serverModes {
 		bodyArgs:       svc.BodyArgs,
 		bodyCookie:     svc.BodyCookie,
 		bodyHeader:     svc.BodyHeader,
+		combined:       svc.Combined,
+		combinedBody:   svc.CombinedBody,
 		explicitArgs:   svc.ExplicitArgs,
 		explicitCookie: svc.ExplicitCookie,
 		explicitHeader: svc.ExplicitHeader,
@@ -63,6 +69,8 @@ func (srv *serverModes) Wrap(m MiddlewareModes) {
 	srv.explicitArgs = srv.svc.ExplicitArgs
 	srv.implicitArgs = srv.svc.ImplicitArgs
 	srv.bodyArgs = srv.svc.BodyArgs
+	srv.combined = srv.svc.Combined
+	srv.combinedBody = srv.svc.CombinedBody
 }
 
 func (srv *serverModes) BodyHeader(ctx context.Context, token string, body dto.Item) (ok bool, err error) {
@@ -101,6 +109,14 @@ func (srv *serverModes) BodyArgs(ctx context.Context, q string, body dto.Item) (
 	return srv.bodyArgs(ctx, q, body)
 }
 
+func (srv *serverModes) Combined(ctx context.Context, token string, session string, q string) (value string, err error) {
+	return srv.combined(ctx, token, session, q)
+}
+
+func (srv *serverModes) CombinedBody(ctx context.Context, token string, session string, q string, body dto.Item) (ok bool, err error) {
+	return srv.combinedBody(ctx, token, session, q, body)
+}
+
 func (srv *serverModes) WrapBodyHeader(m MiddlewareModesBodyHeader) {
 	srv.bodyHeader = m(srv.bodyHeader)
 }
@@ -135,6 +151,14 @@ func (srv *serverModes) WrapImplicitArgs(m MiddlewareModesImplicitArgs) {
 
 func (srv *serverModes) WrapBodyArgs(m MiddlewareModesBodyArgs) {
 	srv.bodyArgs = m(srv.bodyArgs)
+}
+
+func (srv *serverModes) WrapCombined(m MiddlewareModesCombined) {
+	srv.combined = m(srv.combined)
+}
+
+func (srv *serverModes) WrapCombinedBody(m MiddlewareModesCombinedBody) {
+	srv.combinedBody = m(srv.combinedBody)
 }
 
 func (srv *serverModes) WithMetrics(metrics *Metrics) {

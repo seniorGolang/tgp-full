@@ -3,22 +3,18 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpShapes struct {
 	errorHandler ErrorHandler
 	svc          *serverShapes
-	base         contracts.Shapes
 	srv          *Server
 }
 
 func newShapes(svcShapes contracts.Shapes) (srv *httpShapes) {
 
-	srv = &httpShapes{
-		base: svcShapes,
-		svc:  newServerShapes(svcShapes),
-	}
+	srv = &httpShapes{svc: newServerShapes(svcShapes)}
 	return
 }
 
@@ -26,29 +22,16 @@ func (http *httpShapes) Service() *serverShapes {
 	return http.svc
 }
 
-func (http *httpShapes) WithLog() *httpShapes {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpShapes) WithMetrics(metrics *Metrics) *httpShapes {
-	http.svc.WithMetrics(metrics)
-	return http
-}
-
 func (http *httpShapes) WithErrorHandler(handler ErrorHandler) *httpShapes {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpShapes) WithRedirect() *httpShapes {
-	return http
-}
-
 func (http *httpShapes) SetRoutes(route *fiber.App) {
-	route.Post("/api/v1/shapes", http.serveBatch)
-	route.Post("/api/v1/shapes/echoEntity", http.serveEchoEntity)
-	route.Post("/api/v1/shapes/parseFilter", http.serveParseFilter)
-	route.Post("/api/v1/shapes/parseFilterDirect", http.serveParseFilterDirect)
-	route.Post("/api/v1/shapes/entity", http.servePostEntity)
+	inFlight := http.srv.inFlightMiddleware
+	route.Post("/api/v1/shapes", inFlight, http.srv.jsonRPCBatch["/api/v1/shapes"].handle)
+	route.Post("/api/v1/shapes/echoEntity", inFlight, http.serveEchoEntity)
+	route.Post("/api/v1/shapes/parseFilter", inFlight, http.serveParseFilter)
+	route.Post("/api/v1/shapes/parseFilterDirect", inFlight, http.serveParseFilterDirect)
+	route.Post("/api/v1/shapes/entity", inFlight, http.servePostEntity)
 }

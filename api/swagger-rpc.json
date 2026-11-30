@@ -3,7 +3,7 @@
     "info": {
         "title": "tgp-full demo API",
         "description": "Demonstration of tgp-go plugin capabilities and annotation formats",
-        "version": "v1.1.0"
+        "version": "v1.1.1"
     },
     "servers": [
         {
@@ -443,6 +443,109 @@
                 }
             }
         },
+        "/api/v1/RPC/echoComposite": {
+            "post": {
+                "tags": [
+                    "RPC"
+                ],
+                "summary": "Echo composite DTO",
+                "description": "Проверяет desc в variableToSchema, allOf-обёртку на $ref и desc на массиве",
+                "operationId": "RPCEchoComposite",
+                "requestBody": {
+                    "description": "Проверяет desc в variableToSchema, allOf-обёртку на $ref и desc на массиве",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RPCEchoCompositeRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RPCEchoCompositeResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/RPC/inlineSingle": {
             "post": {
                 "tags": [
@@ -601,6 +704,230 @@
                                                 },
                                                 "result": {
                                                     "$ref": "#/components/schemas/RPCReturnsErrorResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/RPC/returnsErrorWithData": {
+            "post": {
+                "tags": [
+                    "RPC"
+                ],
+                "description": "ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).",
+                "operationId": "RPCReturnsErrorWithData",
+                "requestBody": {
+                    "description": "ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RPCReturnsErrorWithDataRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RPCReturnsErrorWithDataResponse"
+                                                }
+                                            }
+                                        },
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "error",
+                                                "id"
+                                            ],
+                                            "properties": {
+                                                "error": {
+                                                    "type": "object",
+                                                    "required": [
+                                                        "code",
+                                                        "message"
+                                                    ],
+                                                    "properties": {
+                                                        "code": {
+                                                            "type": "number"
+                                                        },
+                                                        "data": {
+                                                            "type": "object"
+                                                        },
+                                                        "message": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/RPC/returnsInternal": {
+            "post": {
+                "tags": [
+                    "RPC"
+                ],
+                "description": "ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data  \nвнутренней формы на wire не идут, код подставляется из Code().",
+                "operationId": "RPCReturnsInternal",
+                "requestBody": {
+                    "description": "ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data  \nвнутренней формы на wire не идут, код подставляется из Code().",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "required": [
+                                    "jsonrpc",
+                                    "params"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "number"
+                                    },
+                                    "jsonrpc": {
+                                        "type": "string",
+                                        "example": "2.0"
+                                    },
+                                    "params": {
+                                        "$ref": "#/components/schemas/RPCReturnsInternalRequest"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "type": "object",
+                                            "required": [
+                                                "jsonrpc",
+                                                "result"
+                                            ],
+                                            "properties": {
+                                                "id": {
+                                                    "type": "number"
+                                                },
+                                                "jsonrpc": {
+                                                    "type": "string",
+                                                    "example": "2.0"
+                                                },
+                                                "result": {
+                                                    "$ref": "#/components/schemas/RPCReturnsInternalResponse"
                                                 }
                                             }
                                         },
@@ -1510,6 +1837,28 @@
                     }
                 }
             },
+            "RPCEchoCompositeRequest": {
+                "type": "object",
+                "required": [
+                    "payload"
+                ],
+                "properties": {
+                    "payload": {
+                        "$ref": "#/components/schemas/dto.Composite"
+                    }
+                }
+            },
+            "RPCEchoCompositeResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "$ref": "#/components/schemas/dto.Composite"
+                    }
+                }
+            },
             "RPCEchoRequest": {
                 "type": "object",
                 "required": [
@@ -1550,6 +1899,26 @@
                 "type": "object"
             },
             "RPCReturnsErrorResponse": {
+                "type": "object"
+            },
+            "RPCReturnsErrorWithDataRequest": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RPCReturnsErrorWithDataResponse": {
+                "type": "object"
+            },
+            "RPCReturnsInternalRequest": {
+                "type": "object"
+            },
+            "RPCReturnsInternalResponse": {
                 "type": "object"
             },
             "RPCSecretGreetingRequest": {
@@ -1726,14 +2095,67 @@
                     }
                 ]
             },
+            "dto.Composite": {
+                "type": "object",
+                "required": [
+                    "name",
+                    "child"
+                ],
+                "properties": {
+                    "child": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "description": "Struct field carried by $ref"
+                            }
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/dto.Item"
+                        },
+                        "description": "Array field with description"
+                    },
+                    "maybe": {
+                        "description": "Pointer field — oneOf with null",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/dto.Item"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "Scalar field with description"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "External element pointers"
+                    }
+                },
+                "description": "Composite — матрица схем OpenAPI: desc на скаляре, $ref (allOf), массиве и pointer (oneOf nullable)."
+            },
             "dto.Entity": {
                 "type": "object",
                 "required": [
                     "id",
+                    "count",
                     "filter",
                     "tags"
                 ],
                 "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
                     "filter": {
                         "$ref": "#/components/schemas/dto.AttrFilter"
                     },
@@ -1742,7 +2164,9 @@
                     },
                     "tags": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "description": "Entity — struct с полями-алиасами и внешними типами."
@@ -1755,6 +2179,7 @@
                 ],
                 "properties": {
                     "optional": {
+                        "description": "Optional role",
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/dto.Role"
@@ -1788,7 +2213,8 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/dto.Role"
-                        }
+                        },
+                        "description": "Assigned roles"
                     }
                 },
                 "description": "EnumPayload — DTO с полями typed enum: scalar, pointer, slice."
@@ -1796,6 +2222,22 @@
             "dto.ID": {
                 "type": "string",
                 "format": "uuid"
+            },
+            "dto.Item": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "description": "Item — DTO для HTTP-сценариев."
             },
             "dto.Priority": {
                 "type": "integer",
@@ -1823,7 +2265,8 @@
                     "trKey": {
                         "type": "string"
                     }
-                }
+                },
+                "description": "Error — ошибка домена с wire-формой (trKey, data, cause) и кодом.  \nТранспортный контракт извлечения, одинаковый для любого транспорта:  \n1. ошибка, реализующая ExternalError(), разделяется на внешнюю и внутреннюю  \nформы — клиенту уходит внешняя; при отсутствии разделения внешняя форма —  \nсама ошибка;  \n2. код из Code() подставляется вторым шагом, просто заменяя код ошибки  \n(REST — HTTP-статус, JSON-RPC и стримы — код ошибки); отличается только  \nдефолтный код для ошибок без Code().  \nВнутренняя форма (Internal) на wire не идёт: она видна в тексте Error(),  \nдоступна по цепочке Unwrap и остаётся в call-логе."
             },
             "filters.AttrFilter": {
                 "type": "object",
@@ -1835,14 +2278,18 @@
                 "properties": {
                     "objects": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     },
                     "scope": {
                         "type": "string"
                     },
                     "subjects": {
                         "type": "array",
-                        "items": {}
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "description": "AttrFilter — внешний struct, используется через алиас в dto."

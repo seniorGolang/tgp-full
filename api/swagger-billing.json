@@ -1,0 +1,287 @@
+{
+    "openapi": "3.0.0",
+    "info": {
+        "title": "tgp-full demo Billing API",
+        "description": "Взаиморасчёты между сервисами (app2app)",
+        "version": "v1.1.1"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:9094",
+            "description": "local"
+        }
+    ],
+    "tags": [
+        {
+            "name": "Billing",
+            "description": "Взаиморасчёты между сервисами (app2app)"
+        }
+    ],
+    "paths": {
+        "/api/v1/billing/balance": {
+            "get": {
+                "tags": [
+                    "Billing"
+                ],
+                "description": "Balance — остаток счёта.",
+                "operationId": "BillingBalance",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "account",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BillingBalanceResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/billing/charge": {
+            "post": {
+                "tags": [
+                    "Billing"
+                ],
+                "description": "Charge — списание со счёта.",
+                "operationId": "BillingCharge",
+                "requestBody": {
+                    "description": "Charge — списание со счёта.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/BillingChargeRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BillingChargeResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/billing/refund/{id}": {
+            "post": {
+                "tags": [
+                    "Billing"
+                ],
+                "description": "Refund — возврат по идентификатору операции.",
+                "operationId": "BillingRefund",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BillingRefundResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "BillingBalanceRequest": {
+                "type": "object",
+                "required": [
+                    "account"
+                ],
+                "properties": {
+                    "account": {
+                        "type": "string"
+                    }
+                }
+            },
+            "BillingBalanceResponse": {
+                "type": "object",
+                "required": [
+                    "amount"
+                ],
+                "properties": {
+                    "amount": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "BillingChargeRequest": {
+                "type": "object",
+                "required": [
+                    "tx"
+                ],
+                "properties": {
+                    "tx": {
+                        "$ref": "#/components/schemas/dto.Transaction"
+                    }
+                }
+            },
+            "BillingChargeRequestBody": {
+                "type": "object",
+                "required": [
+                    "tx"
+                ],
+                "properties": {
+                    "tx": {
+                        "$ref": "#/components/schemas/dto.Transaction"
+                    }
+                }
+            },
+            "BillingChargeResponse": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "BillingRefundRequest": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "BillingRefundResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "dto.Transaction": {
+                "type": "object",
+                "required": [
+                    "account",
+                    "amount"
+                ],
+                "properties": {
+                    "account": {
+                        "type": "string",
+                        "description": "Счёт списания"
+                    },
+                    "amount": {
+                        "type": "integer",
+                        "description": "Сумма списания"
+                    }
+                },
+                "description": "Transaction — операция взаиморасчёта между сервисами."
+            },
+            "errs.Error": {
+                "type": "object",
+                "required": [
+                    "trKey"
+                ],
+                "properties": {
+                    "trKey": {
+                        "type": "string"
+                    }
+                },
+                "description": "Error — ошибка домена с wire-формой (trKey, data, cause) и кодом.  \nТранспортный контракт извлечения, одинаковый для любого транспорта:  \n1. ошибка, реализующая ExternalError(), разделяется на внешнюю и внутреннюю  \nформы — клиенту уходит внешняя; при отсутствии разделения внешняя форма —  \nсама ошибка;  \n2. код из Code() подставляется вторым шагом, просто заменяя код ошибки  \n(REST — HTTP-статус, JSON-RPC и стримы — код ошибки); отличается только  \nдефолтный код для ошибок без Code().  \nВнутренняя форма (Internal) на wire не идёт: она видна в тексте Error(),  \nдоступна по цепочке Unwrap и остаётся в call-логе."
+            }
+        },
+        "securitySchemes": {
+            "http_bearer": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+                "x-jwks-uri": "/jwks/:sub/.well-known/keys"
+            },
+            "oauth2_clientcredentials": {
+                "type": "oauth2",
+                "flows": {
+                    "clientCredentials": {
+                        "tokenUrl": "{authorizationServer}"
+                    }
+                },
+                "x-grant-type": "urn:ietf:params:oauth:grant-type:jwt-bearer"
+            },
+            "oauth2_tokenexchange": {
+                "type": "oauth2",
+                "flows": {
+                    "clientCredentials": {
+                        "tokenUrl": "{authorizationServer}"
+                    }
+                },
+                "x-grant-type": "urn:ietf:params:oauth:grant-type:token-exchange"
+            }
+        }
+    },
+    "security": [
+        {
+            "http_bearer": []
+        }
+    ]
+}

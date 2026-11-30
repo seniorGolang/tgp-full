@@ -5,6 +5,7 @@ package token
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math/rand/v2"
 	"net"
@@ -40,10 +41,8 @@ func defaultRetry() (cfg retryConfig) {
 	}
 }
 
-// RetryOption настраивает progressive retry получения токена (IdP / metadata).
 type RetryOption func(cfg *retryConfig)
 
-// MaxAttempts задаёт число попыток IdP-операции, включая первую.
 func MaxAttempts(n int) (opt RetryOption) {
 
 	return func(cfg *retryConfig) {
@@ -53,7 +52,6 @@ func MaxAttempts(n int) (opt RetryOption) {
 	}
 }
 
-// Backoff задаёт базовую и максимальную задержку между попытками IdP.
 func Backoff(base time.Duration, cap time.Duration) (opt RetryOption) {
 
 	return func(cfg *retryConfig) {
@@ -66,7 +64,6 @@ func Backoff(base time.Duration, cap time.Duration) (opt RetryOption) {
 	}
 }
 
-// Disabled отключает повторные попытки IdP (ровно одна попытка).
 func Disabled() (opt RetryOption) {
 
 	return func(cfg *retryConfig) {
@@ -74,7 +71,6 @@ func Disabled() (opt RetryOption) {
 	}
 }
 
-// FlightTimeout ограничивает длительность общего получения источника токена.
 func FlightTimeout(timeout time.Duration) (opt RetryOption) {
 
 	return func(cfg *retryConfig) {
@@ -157,8 +153,21 @@ func isTransient(err error) (ok bool) {
 	if errors.As(err, &netErr) {
 		return netErr.Timeout() || netErr.Temporary()
 	}
-	msg := err.Error()
-	return strings.Contains(msg, "metadata status 5") || strings.Contains(msg, "metadata status 429")
+	
+	var statusErr metaStatusError
+	if errors.As(err, &statusErr) {
+		return statusErr.code == http.StatusTooManyRequests || statusErr.code >= 500
+	}
+	return false
+}
+
+type metaStatusError struct {
+	code int
+}
+
+func (e metaStatusError) Error() (s string) {
+
+	return fmt.Sprintf("metadata status %d", e.code)
 }
 
 func retryAfterFrom(err error) (header string) {

@@ -3,7 +3,7 @@
     "info": {
         "title": "tgp-full demo API",
         "description": "Demonstration of tgp-go plugin capabilities and annotation formats",
-        "version": "v1.1.0"
+        "version": "v1.1.1"
     },
     "servers": [
         {
@@ -26,18 +26,28 @@
         }
     ],
     "paths": {
-        "/api/v1/sse/live-mapping/:room/cookie": {
+        "/api/v1/sse/live-mapping/{room}/combined": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
                 ],
-                "description": "CookieExplicit — session только из cookie.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
-                "operationId": "LiveMappingCookieExplicitSSE",
+                "description": "Combined — header, cookie и query в одном стриме (overlay с приоритетом).\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
+                "operationId": "LiveMappingCombinedSSE",
                 "requestBody": {
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/LiveMappingCookieExplicitRequest"
+                                "$ref": "#/components/schemas/LiveMappingCombinedRequest"
                             }
                         }
                     }
@@ -56,12 +66,22 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/cookie-body": {
+        "/api/v1/sse/live-mapping/{room}/cookie-body": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
                 ],
-                "description": "CookieBody — ref в params + cookie overlay.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
+                "description": "CookieBody — ref в params и может быть переопределён cookie overlay.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
                 "operationId": "LiveMappingCookieBodySSE",
                 "requestBody": {
                     "content": {
@@ -86,7 +106,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/cookie-implicit": {
+        "/api/v1/sse/live-mapping/{room}/cookie-implicit": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -116,37 +146,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/header": {
-            "post": {
-                "tags": [
-                    "LiveMapping"
-                ],
-                "description": "HeaderExplicit — token только из header (json:\"-\").\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
-                "operationId": "LiveMappingHeaderExplicitSSE",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/LiveMappingHeaderExplicitRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Event stream",
-                        "content": {
-                            "text/event-stream": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
+        "/api/v1/sse/live-mapping/{room}/header-body": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
                     }
                 }
-            }
-        },
-        "/api/v1/sse/live-mapping/:room/header-body": {
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -176,7 +186,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/header-implicit": {
+        "/api/v1/sse/live-mapping/{room}/header-implicit": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -206,7 +226,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/query": {
+        "/api/v1/sse/live-mapping/{room}/query": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -236,7 +266,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/query-body": {
+        "/api/v1/sse/live-mapping/{room}/query-body": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -266,7 +306,17 @@
                 }
             }
         },
-        "/api/v1/sse/live-mapping/:room/query-implicit": {
+        "/api/v1/sse/live-mapping/{room}/query-implicit": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "post": {
                 "tags": [
                     "LiveMapping"
@@ -301,7 +351,7 @@
                 "tags": [
                     "Live"
                 ],
-                "description": "Subscribe — server-stream: params + explicit header + out chan + final count.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
+                "description": "Subscribe — server-stream: params + header overlay + out chan + final count.\n\nServer-Sent Events JSON-RPC streaming profile: each event contains a $/stream notification; the final event is the JSON-RPC result.",
                 "operationId": "LiveSubscribeSSE",
                 "requestBody": {
                     "content": {
@@ -331,7 +381,7 @@
                 "tags": [
                     "Live"
                 ],
-                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nSubscribe (`live.subscribe`): Subscribe — server-stream: params + explicit header + out chan + final count.\n\nIngest (`live.ingest`): Ingest — client-stream: params + in chan + multi result.\n\nChat (`live.chat`): Chat — bidi-stream: params + in/out chan.",
+                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nSubscribe (`live.subscribe`): Subscribe — server-stream: params + header overlay + out chan + final count.\n\nIngest (`live.ingest`): Ingest — client-stream: params + in chan + multi result.\n\nChat (`live.chat`): Chat — bidi-stream: params + in/out chan.",
                 "operationId": "LiveWebSocket",
                 "responses": {
                     "101": {
@@ -341,12 +391,22 @@
                 "x-websocket": true
             }
         },
-        "/api/v1/ws/live-mapping/:room": {
+        "/api/v1/ws/live-mapping/{room}": {
+            "parameters": [
+                {
+                    "in": "path",
+                    "name": "room",
+                    "required": true,
+                    "schema": {
+                        "type": "string"
+                    }
+                }
+            ],
             "get": {
                 "tags": [
                     "LiveMapping"
                 ],
-                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nHeaderExplicit (`liveMapping.headerExplicit`): HeaderExplicit — token только из header (json:\"-\").\n\nHeaderBody (`liveMapping.headerBody`): HeaderBody — token в params и может быть переопределён header overlay.\n\nHeaderImplicit (`liveMapping.headerImplicit`): HeaderImplicit — locale скрыт от клиентского exchange.\n\nCookieExplicit (`liveMapping.cookieExplicit`): CookieExplicit — session только из cookie.\n\nCookieBody (`liveMapping.cookieBody`): CookieBody — ref в params + cookie overlay.\n\nCookieImplicit (`liveMapping.cookieImplicit`): CookieImplicit — session скрыт от клиентского exchange.\n\nQueryExplicit (`liveMapping.queryExplicit`): QueryExplicit — filter из query.\n\nQueryBody (`liveMapping.queryBody`): QueryBody — filter в params и может быть переопределён query overlay.\n\nQueryImplicit (`liveMapping.queryImplicit`): QueryImplicit — filter скрыт от клиентского exchange.",
+                "description": "WebSocket JSON-RPC 2.0 streaming profile: open with id and params; chunks use $/stream; client ends with $/stream.end; cancellation uses $/cancel.\n\nHeaderBody (`liveMapping.headerBody`): HeaderBody — token в params и может быть переопределён header overlay.\n\nHeaderImplicit (`liveMapping.headerImplicit`): HeaderImplicit — locale скрыт от клиентского exchange.\n\nCookieBody (`liveMapping.cookieBody`): CookieBody — ref в params и может быть переопределён cookie overlay.\n\nCookieImplicit (`liveMapping.cookieImplicit`): CookieImplicit — session скрыт от клиентского exchange.\n\nQueryExplicit (`liveMapping.queryExplicit`): QueryExplicit — filter из query.\n\nQueryBody (`liveMapping.queryBody`): QueryBody — filter в params и может быть переопределён query overlay.\n\nQueryImplicit (`liveMapping.queryImplicit`): QueryImplicit — filter скрыт от клиентского exchange.\n\nCombined (`liveMapping.combined`): Combined — header, cookie и query в одном стриме (overlay с приоритетом).",
                 "operationId": "LiveMappingWebSocket",
                 "responses": {
                     "101": {
@@ -381,6 +441,29 @@
                     }
                 }
             },
+            "LiveMappingCombinedRequest": {
+                "type": "object",
+                "required": [
+                    "room",
+                    "token",
+                    "session",
+                    "filter"
+                ],
+                "properties": {
+                    "filter": {
+                        "type": "string"
+                    },
+                    "room": {
+                        "type": "string"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
             "LiveMappingCookieBodyRequest": {
                 "type": "object",
                 "required": [
@@ -393,25 +476,6 @@
                         "type": "string"
                     },
                     "room": {
-                        "type": "string"
-                    },
-                    "symbol": {
-                        "type": "string"
-                    }
-                }
-            },
-            "LiveMappingCookieExplicitRequest": {
-                "type": "object",
-                "required": [
-                    "room",
-                    "session",
-                    "symbol"
-                ],
-                "properties": {
-                    "room": {
-                        "type": "string"
-                    },
-                    "session": {
                         "type": "string"
                     },
                     "symbol": {
@@ -439,25 +503,6 @@
                 }
             },
             "LiveMappingHeaderBodyRequest": {
-                "type": "object",
-                "required": [
-                    "room",
-                    "token",
-                    "symbol"
-                ],
-                "properties": {
-                    "room": {
-                        "type": "string"
-                    },
-                    "symbol": {
-                        "type": "string"
-                    },
-                    "token": {
-                        "type": "string"
-                    }
-                }
-            },
-            "LiveMappingHeaderExplicitRequest": {
                 "type": "object",
                 "required": [
                     "room",

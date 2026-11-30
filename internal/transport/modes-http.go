@@ -3,21 +3,18 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpModes struct {
 	errorHandler ErrorHandler
 	svc          *serverModes
-	base         contracts.Modes
+	srv          *Server
 }
 
 func newModes(svcModes contracts.Modes) (srv *httpModes) {
 
-	srv = &httpModes{
-		base: svcModes,
-		svc:  newServerModes(svcModes),
-	}
+	srv = &httpModes{svc: newServerModes(svcModes)}
 	return
 }
 
@@ -25,33 +22,22 @@ func (http *httpModes) Service() *serverModes {
 	return http.svc
 }
 
-func (http *httpModes) WithLog() *httpModes {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpModes) WithMetrics(metrics *Metrics) *httpModes {
-	http.svc.WithMetrics(metrics)
-	return http
-}
-
 func (http *httpModes) WithErrorHandler(handler ErrorHandler) *httpModes {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpModes) WithRedirect() *httpModes {
-	return http
-}
-
 func (http *httpModes) SetRoutes(route *fiber.App) {
-	route.Post("/api/v1/modes/body-header", http.serveBodyHeader)
-	route.Get("/api/v1/modes/explicit-header", http.serveExplicitHeader)
-	route.Get("/api/v1/modes/implicit-header", http.serveImplicitHeader)
-	route.Get("/api/v1/modes/explicit-cookie", http.serveExplicitCookie)
-	route.Get("/api/v1/modes/implicit-cookie", http.serveImplicitCookie)
-	route.Post("/api/v1/modes/body-cookie", http.serveBodyCookie)
-	route.Get("/api/v1/modes/explicit-query", http.serveExplicitArgs)
-	route.Get("/api/v1/modes/implicit-query", http.serveImplicitArgs)
-	route.Post("/api/v1/modes/body-query", http.serveBodyArgs)
+	inFlight := http.srv.inFlightMiddleware
+	route.Post("/api/v1/modes/body-header", inFlight, http.serveBodyHeader)
+	route.Get("/api/v1/modes/explicit-header", inFlight, http.serveExplicitHeader)
+	route.Get("/api/v1/modes/implicit-header", inFlight, http.serveImplicitHeader)
+	route.Get("/api/v1/modes/explicit-cookie", inFlight, http.serveExplicitCookie)
+	route.Get("/api/v1/modes/implicit-cookie", inFlight, http.serveImplicitCookie)
+	route.Post("/api/v1/modes/body-cookie", inFlight, http.serveBodyCookie)
+	route.Get("/api/v1/modes/explicit-query", inFlight, http.serveExplicitArgs)
+	route.Get("/api/v1/modes/implicit-query", inFlight, http.serveImplicitArgs)
+	route.Post("/api/v1/modes/body-query", inFlight, http.serveBodyArgs)
+	route.Get("/api/v1/modes/combined", inFlight, http.serveCombined)
+	route.Post("/api/v1/modes/combined-body", inFlight, http.serveCombinedBody)
 }

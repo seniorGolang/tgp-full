@@ -9,8 +9,8 @@ import (
 // Enums — матрица типизированных enum и annotation-path для голых скаляров.
 //
 // @tg http-prefix=api/v1
-// @tg jsonRPC-server http-server log metrics
 // @tg swaggerTags=enums
+// @tg jsonRPC-server http-server log metrics
 // @tg desc=`Проверка typed enum (ASTG Type.Enums) и @tg enums на голом string`
 type Enums interface {
 	// EchoPayload — DTO с Role/Priority, *Role и []Role.

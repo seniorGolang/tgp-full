@@ -2,3 +2,5 @@
 package transport
 
 const VersionASTg = "1.1.0"
+
+const ContractVersion = "v1.1.1"

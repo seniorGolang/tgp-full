@@ -3,6 +3,7 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"io"
 	"strconv"
 	"time"
@@ -10,7 +11,7 @@ import (
 	"demo/contracts"
 	"demo/contracts/dto"
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
+	"demo/pkg/token"
 )
 
 const (
@@ -32,6 +33,10 @@ const metricMethodRESTMultipartUploadMulti = "multipartUploadMulti"
 const metricMethodRESTDownloadMultipart = "downloadMultipart"
 const metricMethodRESTPostWithSuccess = "postWithSuccess"
 const metricMethodRESTReturnsError = "returnsError"
+const metricMethodRESTReturnsErrorData = "returnsErrorData"
+const metricMethodRESTQueryScalars = "queryScalars"
+const metricMethodRESTQuerySlice = "querySlice"
+const metricMethodRESTQueryRequiredMix = "queryRequiredMix"
 const metricMethodRESTOptionsProbe = "optionsProbe"
 const metricMethodRESTXmlRoundTrip = "xmlRoundTrip"
 
@@ -59,9 +64,9 @@ func (m metricsREST) GetByPath(ctx context.Context, id string) (item *dto.Item, 
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -91,9 +96,9 @@ func (m metricsREST) GetByQuery(ctx context.Context, q string) (items []dto.Item
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -123,9 +128,9 @@ func (m metricsREST) PostBody(ctx context.Context, body dto.Item) (item *dto.Ite
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -155,9 +160,9 @@ func (m metricsREST) Put(ctx context.Context, id string, body dto.Item) (item *d
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -187,9 +192,9 @@ func (m metricsREST) Patch(ctx context.Context, id string, body dto.Item) (item 
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -219,9 +224,9 @@ func (m metricsREST) Delete(ctx context.Context, id string) (err error) {
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -251,9 +256,9 @@ func (m metricsREST) GetWithHeader(ctx context.Context, xCustom string) (value s
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -283,9 +288,9 @@ func (m metricsREST) GetWithCookie(ctx context.Context, session string) (value s
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -315,9 +320,9 @@ func (m metricsREST) Upload(ctx context.Context, file io.Reader) (result string,
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -347,9 +352,9 @@ func (m metricsREST) Download(ctx context.Context) (file io.ReadCloser, err erro
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -379,9 +384,9 @@ func (m metricsREST) Pipe(ctx context.Context, in io.Reader) (out io.ReadCloser,
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -411,9 +416,9 @@ func (m metricsREST) MultipartUpload(ctx context.Context, file io.Reader) (id st
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -443,9 +448,9 @@ func (m metricsREST) MultipartUploadMulti(ctx context.Context, partA io.Reader, 
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -475,9 +480,9 @@ func (m metricsREST) DownloadMultipart(ctx context.Context) (part1 io.ReadCloser
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -507,9 +512,9 @@ func (m metricsREST) PostWithSuccess(ctx context.Context, body dto.Item) (item *
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -539,9 +544,9 @@ func (m metricsREST) ReturnsError(ctx context.Context) (err error) {
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -559,6 +564,134 @@ func (m metricsREST) ReturnsError(ctx context.Context) (err error) {
 	return m.next.ReturnsError(ctx)
 }
 
+func (m metricsREST) ReturnsErrorData(ctx context.Context, id string) (err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTReturnsErrorData, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTReturnsErrorData, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTReturnsErrorData, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTReturnsErrorData, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.ReturnsErrorData(ctx, id)
+}
+
+func (m metricsREST) QueryScalars(ctx context.Context, count *int, ratio *float64, enabled *bool) (out string, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTQueryScalars, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTQueryScalars, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTQueryScalars, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTQueryScalars, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.QueryScalars(ctx, count, ratio, enabled)
+}
+
+func (m metricsREST) QuerySlice(ctx context.Context, ids []int64, codes []token.Code) (out string, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTQuerySlice, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTQuerySlice, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTQuerySlice, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTQuerySlice, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.QuerySlice(ctx, ids, codes)
+}
+
+func (m metricsREST) QueryRequiredMix(ctx context.Context, id string, q string, limit *int) (value string, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTQueryRequiredMix, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTQueryRequiredMix, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceREST, metricMethodRESTQueryRequiredMix, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceREST, metricMethodRESTQueryRequiredMix, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.QueryRequiredMix(ctx, id, q, limit)
+}
+
 func (m metricsREST) OptionsProbe(ctx context.Context) (err error) {
 
 	defer func(_begin_ time.Time) {
@@ -571,9 +704,9 @@ func (m metricsREST) OptionsProbe(ctx context.Context) (err error) {
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -603,9 +736,9 @@ func (m metricsREST) XmlRoundTrip(ctx context.Context, payload string) (out stri
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}

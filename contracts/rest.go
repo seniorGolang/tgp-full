@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"demo/contracts/dto"
+	"demo/pkg/token"
 )
 
 // HTTP — контракт только HTTP: все аспекты сервера (method, path, query, headers, cookies, body, multipart, errors).
@@ -104,6 +105,31 @@ type REST interface {
 	// @tg http-method=GET
 	// @tg http-path=/error
 	ReturnsError(ctx context.Context) (err error)
+
+	// ReturnsErrorData — ошибка с data (trKey/data passthrough в HTTP-ответе).
+	// @tg http-method=GET
+	// @tg http-path=/error-data
+	// @tg http-args=id|id
+	ReturnsErrorData(ctx context.Context, id string) (err error)
+
+	// QueryScalars — указательные не-строковые скаляры в query (deref внутри fmt.Sprint).
+	// @tg http-method=GET
+	// @tg http-path=/query/scalars
+	// @tg http-args=count|count,ratio|ratio,enabled|enabled
+	QueryScalars(ctx context.Context, count *int, ratio *float64, enabled *bool) (out string, err error)
+
+	// QuerySlice — CSV-слайсы в query, включая внешний именованный тип элемента.
+	// @tg http-method=GET
+	// @tg http-path=/query/slice
+	// @tg http-args=ids|ids,codes|codes
+	QuerySlice(ctx context.Context, ids []int64, codes []token.Code) (out string, err error)
+
+	// QueryRequiredMix — path-параметр в середине пути + required и optional query.
+	// @tg http-method=GET
+	// @tg http-path=/item/:id/details
+	// @tg http-args=q|q,limit|lim
+	// @tg q.required
+	QueryRequiredMix(ctx context.Context, id string, q string, limit *int) (value string, err error)
 
 	// OptionsProbe — OPTIONS для проверки http-method.
 	// @tg http-method=OPTIONS

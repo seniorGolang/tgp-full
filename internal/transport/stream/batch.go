@@ -10,7 +10,11 @@ import (
 	"io"
 )
 
-const maxEnvelopePeek = 16
+const (
+	maxEnvelopePeek = 16
+
+	maxDecodeCapHint = 1024
+)
 
 var (
 	ErrBatchTooLarge = errors.New("jsonrpc: batch size exceeded")
@@ -19,8 +23,6 @@ var (
 	ErrBadEnvelope   = errors.New("jsonrpc: expected object or array")
 )
 
-// DecodeEnvelope читает JSON-RPC body: один объект или batch-массив.
-// Для массива материализует не больше maxBatch элементов; на следующем — ErrBatchTooLarge.
 func DecodeEnvelope[T any](r io.Reader, maxBatch int) (items []T, single bool, err error) {
 
 	var first byte
@@ -70,7 +72,8 @@ func decodeArray[T any](r io.Reader, maxBatch int) (items []T, err error) {
 		err = ErrBadEnvelope
 		return
 	}
-	capHint := max(0, maxBatch)
+
+	capHint := min(max(maxBatch, 0), maxDecodeCapHint)
 	items = make([]T, 0, capHint)
 	for dec.More() {
 		if len(items) >= maxBatch {

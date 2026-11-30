@@ -11,6 +11,7 @@ import (
 	"demo/contracts/dto"
 	"demo/internal/transport/srvctx"
 	"demo/internal/transport/viewer"
+	"demo/pkg/token"
 )
 
 type loggerREST struct {
@@ -508,6 +509,136 @@ func (m loggerREST) ReturnsError(ctx context.Context) (err error) {
 		sLogger.Info("call returnsError", _attrs_...)
 	}()
 	return m.next.ReturnsError(ctx)
+}
+
+func (m loggerREST) ReturnsErrorData(ctx context.Context, id string) (err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 3)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTReturnsErrorData{Id: id}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call returnsErrorData", _attrs_...)
+			return
+		}
+		sLogger.Info("call returnsErrorData", _attrs_...)
+	}()
+	return m.next.ReturnsErrorData(ctx, id)
+}
+
+func (m loggerREST) QueryScalars(ctx context.Context, count *int, ratio *float64, enabled *bool) (out string, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTQueryScalars{
+			Count:   count,
+			Enabled: enabled,
+			Ratio:   ratio,
+		}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRESTQueryScalars{Out: out}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call queryScalars", _attrs_...)
+			return
+		}
+		sLogger.Info("call queryScalars", _attrs_...)
+	}()
+	return m.next.QueryScalars(ctx, count, ratio, enabled)
+}
+
+func (m loggerREST) QuerySlice(ctx context.Context, ids []int64, codes []token.Code) (out string, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTQuerySlice{
+			Codes: codes,
+			Ids:   ids,
+		}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRESTQuerySlice{Out: out}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call querySlice", _attrs_...)
+			return
+		}
+		sLogger.Info("call querySlice", _attrs_...)
+	}()
+	return m.next.QuerySlice(ctx, ids, codes)
+}
+
+func (m loggerREST) QueryRequiredMix(ctx context.Context, id string, q string, limit *int) (value string, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRESTQueryRequiredMix{
+			Id:    id,
+			Limit: limit,
+			Q:     q,
+		}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRESTQueryRequiredMix{Value: value}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call queryRequiredMix", _attrs_...)
+			return
+		}
+		sLogger.Info("call queryRequiredMix", _attrs_...)
+	}()
+	return m.next.QueryRequiredMix(ctx, id, q, limit)
 }
 
 func (m loggerREST) OptionsProbe(ctx context.Context) (err error) {

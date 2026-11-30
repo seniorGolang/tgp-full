@@ -63,6 +63,18 @@ type responseRESTPostWithSuccess struct {
 	Item *dto.Item `json:"item"`
 }
 
+type responseRESTQueryScalars struct {
+	Out string `json:"out"`
+}
+
+type responseRESTQuerySlice struct {
+	Out string `json:"out"`
+}
+
+type responseRESTQueryRequiredMix struct {
+	Value string `json:"value"`
+}
+
 type requestRESTXmlRoundTrip struct {
 	Payload string `json:"payload" xml:"payload"`
 }

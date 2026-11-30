@@ -20,6 +20,8 @@ type CfgService struct {
 	MetricsBind     string        `envconfig:"BIND_METRICS" default:":9090"`
 	LivenessBind    string        `envconfig:"BIND_LIVENESS" default:":9091"`
 	ReadinessBind   string        `envconfig:"BIND_READINESS" default:":9092"`
+	MCPBind         string        `envconfig:"BIND_MCP" default:":9093"`
+	BillingBind     string        `envconfig:"BIND_BILLING" default:":9094"`
 	ShutdownTimeout time.Duration `envconfig:"SHUTDOWN_TIMEOUT" default:"10s"`
 	OTELEndpoint    string        `envconfig:"OTEL_EXPORTER_OTLP_ENDPOINT"`
 }

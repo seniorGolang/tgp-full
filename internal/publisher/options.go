@@ -43,7 +43,6 @@ func defaultSetup() (result setup) {
 	}
 }
 
-// Brokers задаёт адреса брокеров Kafka (host:port). Хотя бы один обязателен.
 func Brokers(brokers ...string) (option Option) {
 	return func(setup *setup) (err error) {
 		setup.brokers = append(setup.brokers, brokers...)
@@ -51,7 +50,6 @@ func Brokers(brokers ...string) (option Option) {
 	}
 }
 
-// BatchMaxLinger задаёт максимальное время накопления записей перед отправкой.
 func BatchMaxLinger(duration time.Duration) (option Option) {
 	return func(setup *setup) (err error) {
 		setup.batchMaxLinger = duration
@@ -59,7 +57,6 @@ func BatchMaxLinger(duration time.Duration) (option Option) {
 	}
 }
 
-// BatchMaxBytes задаёт максимальный размер пакета на partition.
 func BatchMaxBytes(bytes int32) (option Option) {
 	return func(setup *setup) (err error) {
 		setup.batchMaxBytes = bytes
@@ -67,7 +64,6 @@ func BatchMaxBytes(bytes int32) (option Option) {
 	}
 }
 
-// MaxBufferedRecords задаёт максимум записей в буфере клиента.
 func MaxBufferedRecords(records int) (option Option) {
 	return func(setup *setup) (err error) {
 		setup.maxBufferedRecords = records
@@ -75,7 +71,6 @@ func MaxBufferedRecords(records int) (option Option) {
 	}
 }
 
-// ShutdownTimeout задаёт общий лимит ожидания незавершённых публикаций и сброса буферов при Close. По умолчанию 30s.
 func ShutdownTimeout(duration time.Duration) (option Option) {
 	return func(setup *setup) (err error) {
 		setup.shutdownTimeout = duration
@@ -83,7 +78,6 @@ func ShutdownTimeout(duration time.Duration) (option Option) {
 	}
 }
 
-// Compression задаёт алгоритмы сжатия пакетов Kafka.
 func Compression(codecs ...kgo.CompressionCodec) (option Option) {
 	return func(setup *setup) (err error) {
 		if len(codecs) == 0 {
@@ -94,7 +88,6 @@ func Compression(codecs ...kgo.CompressionCodec) (option Option) {
 	}
 }
 
-// Codec регистрирует или переопределяет кодек тела по имени.
 func Codec(name string, value codec) (option Option) {
 	return func(setup *setup) (err error) {
 		if name == "" {
@@ -105,7 +98,6 @@ func Codec(name string, value codec) (option Option) {
 	}
 }
 
-// TLS включает TLS к брокерам Kafka.
 func TLS(config *tls.Config) (option Option) {
 	return func(setup *setup) (err error) {
 		if config == nil {
@@ -116,7 +108,6 @@ func TLS(config *tls.Config) (option Option) {
 	}
 }
 
-// Auth задаёт учётные данные SASL. Используется вместе с SASL.
 func Auth(user string, password string) (option Option) {
 	return func(setup *setup) (err error) {
 		if user == "" {
@@ -131,7 +122,6 @@ func Auth(user string, password string) (option Option) {
 	}
 }
 
-// SASL задаёт механизм аутентификации: PLAIN, SCRAM-SHA-256 или SCRAM-SHA-512.
 func SASL(mechanism string) (option Option) {
 	return func(setup *setup) (err error) {
 		name := strings.ToUpper(strings.TrimSpace(mechanism))
@@ -145,7 +135,6 @@ func SASL(mechanism string) (option Option) {
 	}
 }
 
-// ClientOpt передаёт дополнительную franz-go опцию всем клиентам отправки. Не для TLS/SASL/Auth.
 func ClientOpt(clientOption kgo.Opt) (option Option) {
 	return func(setup *setup) (err error) {
 		setup.clientOptions = append(setup.clientOptions, clientOption)
@@ -153,7 +142,6 @@ func ClientOpt(clientOption kgo.Opt) (option Option) {
 	}
 }
 
-// Metrics включает сбор Prometheus-метрик в заданном реестре.
 func Metrics(registerer prometheus.Registerer) (option Option) {
 	return func(setup *setup) (err error) {
 		if registerer == nil {
@@ -164,7 +152,6 @@ func Metrics(registerer prometheus.Registerer) (option Option) {
 	}
 }
 
-// Trace включает OpenTelemetry-трейсинг операций публикации.
 func Trace(provider trace.TracerProvider) (option Option) {
 	return func(setup *setup) (err error) {
 		if provider == nil {

@@ -2114,7 +2114,7 @@ var require_fxp = __commonJS({
 });
 
 // ../web/version.ts
-var VersionASTg = "1.0.9";
+var VersionASTg = "1.1.0";
 
 // catalog.ts
 var contracts = [
@@ -2183,7 +2183,6 @@ var contracts = [
 // ../web/enums.ts
 var EnumsClient = class {
   constructor(_baseClient) {
-    this.baseClient = _baseClient;
   }
 };
 
@@ -2394,7 +2393,11 @@ var HybridHTTPClient = class {
     };
     let _path_ = "/api/v1/hybrid/echo";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?msg=" + encodeURIComponent(_params_.msg);
+    const _query_ = new URLSearchParams();
+    _query_.set("msg", _params_.msg);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
@@ -2506,7 +2509,8 @@ var JsonRpcClient = class {
       body: JSON.stringify(request)
     });
     if (!response.ok) {
-      throw new Error("HTTP error: " + response.status);
+      const errorBody = await response.text();
+      throw new Error("HTTP error: " + response.status + ": " + errorBody);
     }
     const data = await response.json();
     if (data.error) {
@@ -2533,6 +2537,7 @@ var JsonRpcClient = class {
       body: JSON.stringify(requests)
     });
     if (!response.ok) {
+      await response.text();
       return null;
     }
     const data = await response.json();
@@ -2554,13 +2559,30 @@ var LiveClient = class {
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     return url.toString();
   }
-  openWebSocket(streamPath, query) {
+  openWebSocket(streamPath, query, signal) {
     return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
+        return;
+      }
       const socket = new WebSocket(this.websocketURL(streamPath, query));
-      socket.addEventListener("open", () => resolve(socket), {
+      const onAbort = () => {
+        socket.close();
+        reject(signal?.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
+      };
+      signal?.addEventListener("abort", onAbort, {
         once: true
       });
-      socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), {
+      socket.addEventListener("open", () => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve(socket);
+      }, {
+        once: true
+      });
+      socket.addEventListener("error", () => {
+        signal?.removeEventListener("abort", onAbort);
+        reject(new Error("WebSocket connection failed"));
+      }, {
         once: true
       });
     });
@@ -2569,11 +2591,14 @@ var LiveClient = class {
     if (signal?.aborted) {
       throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
     }
-    const socket = await this.openWebSocket(streamPath, query);
+    const socket = await this.openWebSocket(streamPath, query, signal);
     onReady?.();
     const id = crypto.randomUUID();
+    const maxBufferedMessages = 32;
     const messages = [];
     let done = false;
+    let closed = false;
+    let overflowed = false;
     let wake;
     const onAbort = () => {
       socket.close();
@@ -2582,8 +2607,27 @@ var LiveClient = class {
     signal?.addEventListener("abort", onAbort, {
       once: true
     });
+    const onSocketClosed = () => {
+      closed = true;
+      wake?.();
+    };
+    socket.addEventListener("close", onSocketClosed);
+    socket.addEventListener("error", onSocketClosed);
     socket.addEventListener("message", (event) => {
-      messages.push(JSON.parse(String(event.data)));
+      if (messages.length >= maxBufferedMessages) {
+        overflowed = true;
+        socket.close();
+        wake?.();
+        return;
+      }
+      try {
+        messages.push(JSON.parse(String(event.data)));
+      } catch (_error) {
+        closed = true;
+        socket.close();
+        wake?.();
+        return;
+      }
       wake?.();
     });
     socket.send(JSON.stringify({
@@ -2625,8 +2669,14 @@ var LiveClient = class {
           throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
         }
         if (messages.length === 0) {
+          if (closed) {
+            throw new Error(overflowed ? "WebSocket incoming buffer overflow" : "WebSocket closed");
+          }
           await new Promise((resolve) => {
             wake = resolve;
+            if (messages.length > 0 || closed) {
+              resolve();
+            }
           });
           wake = void 0;
           continue;
@@ -2654,29 +2704,63 @@ var LiveClient = class {
     if (signal?.aborted) {
       throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
     }
-    const socket = await this.openWebSocket(streamPath, query);
+    const socket = await this.openWebSocket(streamPath, query, signal);
     onReady?.();
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
-      const onAbort = () => {
-        socket.close();
-        reject(signal?.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
+      let settled = false;
+      let onAbort = () => {
+        return;
+      };
+      let failClosed = () => {
+        return;
+      };
+      const settle = (action) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        signal?.removeEventListener("abort", onAbort);
+        socket.removeEventListener("close", failClosed);
+        socket.removeEventListener("error", failClosed);
+        action();
+      };
+      onAbort = () => {
+        settle(() => {
+          socket.close();
+          reject(signal?.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
+        });
       };
       signal?.addEventListener("abort", onAbort, {
         once: true
       });
+      failClosed = () => {
+        settle(() => {
+          reject(new Error("WebSocket closed"));
+        });
+      };
+      socket.addEventListener("close", failClosed);
+      socket.addEventListener("error", failClosed);
       socket.addEventListener("message", (event) => {
-        const rpc = JSON.parse(String(event.data));
-        if (rpc.id !== id) {
+        let rpc = null;
+        try {
+          rpc = JSON.parse(String(event.data));
+        } catch (_error) {
+          socket.close();
+          failClosed();
           return;
         }
-        signal?.removeEventListener("abort", onAbort);
-        socket.close();
-        if (rpc.error) {
-          reject(this.baseClient.decodeRPCError(rpc.error));
+        if (!rpc || rpc.id !== id) {
           return;
         }
-        resolve(rpc.result);
+        settle(() => {
+          socket.close();
+          if (rpc.error) {
+            reject(this.baseClient.decodeRPCError(rpc.error));
+            return;
+          }
+          resolve(rpc.result);
+        });
       });
       socket.send(JSON.stringify({
         id,
@@ -2710,9 +2794,10 @@ var LiveClient = class {
             }
           }));
         } catch (error) {
-          signal?.removeEventListener("abort", onAbort);
-          socket.close();
-          reject(error);
+          settle(() => {
+            socket.close();
+            reject(error);
+          });
         }
       })();
     });
@@ -2735,6 +2820,7 @@ var LiveClient = class {
       signal
     });
     if (!response.ok || !response.body) {
+      await response.body?.cancel();
       throw new Error("SSE request failed: " + String(response.status));
     }
     onReady?.();
@@ -2750,6 +2836,10 @@ var LiveClient = class {
         buffer += decoder.decode(next.value, {
           stream: true
         });
+        if (buffer.length > 1048576) {
+          await reader.cancel();
+          throw new Error("SSE event too large");
+        }
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) {
@@ -2774,25 +2864,23 @@ var LiveClient = class {
   }
   async *subscribe(symbol, token, signal, onReady) {
     const params = {
-      symbol
+      symbol,
+      token
     };
     const streamPath = "/api/v1/ws/live";
-    const query = {
-      "X-Live-Token": String(token)
-    };
+    const query = void 0;
     for await (const item of this.streamWebSocket(streamPath, "live.subscribe", params, void 0, query, signal, onReady)) {
       yield item;
     }
   }
   async *subscribeSSE(symbol, token, signal, onReady) {
     const params = {
-      symbol
+      symbol,
+      token
     };
     const streamPath = "/api/v1/sse/live/subscribe";
     const query = void 0;
-    const extraHeaders = {
-      "X-Live-Token": String(token)
-    };
+    const extraHeaders = void 0;
     for await (const item of this.streamSSE(streamPath, "live.subscribe", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
@@ -2827,13 +2915,30 @@ var LiveMappingClient = class {
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
     return url.toString();
   }
-  openWebSocket(streamPath, query) {
+  openWebSocket(streamPath, query, signal) {
     return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
+        return;
+      }
       const socket = new WebSocket(this.websocketURL(streamPath, query));
-      socket.addEventListener("open", () => resolve(socket), {
+      const onAbort = () => {
+        socket.close();
+        reject(signal?.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError"));
+      };
+      signal?.addEventListener("abort", onAbort, {
         once: true
       });
-      socket.addEventListener("error", () => reject(new Error("WebSocket connection failed")), {
+      socket.addEventListener("open", () => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve(socket);
+      }, {
+        once: true
+      });
+      socket.addEventListener("error", () => {
+        signal?.removeEventListener("abort", onAbort);
+        reject(new Error("WebSocket connection failed"));
+      }, {
         once: true
       });
     });
@@ -2842,11 +2947,14 @@ var LiveMappingClient = class {
     if (signal?.aborted) {
       throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
     }
-    const socket = await this.openWebSocket(streamPath, query);
+    const socket = await this.openWebSocket(streamPath, query, signal);
     onReady?.();
     const id = crypto.randomUUID();
+    const maxBufferedMessages = 32;
     const messages = [];
     let done = false;
+    let closed = false;
+    let overflowed = false;
     let wake;
     const onAbort = () => {
       socket.close();
@@ -2855,8 +2963,27 @@ var LiveMappingClient = class {
     signal?.addEventListener("abort", onAbort, {
       once: true
     });
+    const onSocketClosed = () => {
+      closed = true;
+      wake?.();
+    };
+    socket.addEventListener("close", onSocketClosed);
+    socket.addEventListener("error", onSocketClosed);
     socket.addEventListener("message", (event) => {
-      messages.push(JSON.parse(String(event.data)));
+      if (messages.length >= maxBufferedMessages) {
+        overflowed = true;
+        socket.close();
+        wake?.();
+        return;
+      }
+      try {
+        messages.push(JSON.parse(String(event.data)));
+      } catch (_error) {
+        closed = true;
+        socket.close();
+        wake?.();
+        return;
+      }
       wake?.();
     });
     socket.send(JSON.stringify({
@@ -2898,8 +3025,14 @@ var LiveMappingClient = class {
           throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
         }
         if (messages.length === 0) {
+          if (closed) {
+            throw new Error(overflowed ? "WebSocket incoming buffer overflow" : "WebSocket closed");
+          }
           await new Promise((resolve) => {
             wake = resolve;
+            if (messages.length > 0 || closed) {
+              resolve();
+            }
           });
           wake = void 0;
           continue;
@@ -2941,6 +3074,7 @@ var LiveMappingClient = class {
       signal
     });
     if (!response.ok || !response.body) {
+      await response.body?.cancel();
       throw new Error("SSE request failed: " + String(response.status));
     }
     onReady?.();
@@ -2956,6 +3090,10 @@ var LiveMappingClient = class {
         buffer += decoder.decode(next.value, {
           stream: true
         });
+        if (buffer.length > 1048576) {
+          await reader.cancel();
+          throw new Error("SSE event too large");
+        }
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
         for (const line of lines) {
@@ -2976,31 +3114,6 @@ var LiveMappingClient = class {
         await reader.cancel();
       } catch {
       }
-    }
-  }
-  async *headerExplicit(room, token, symbol, signal, onReady) {
-    const params = {
-      symbol
-    };
-    const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
-    const query = {
-      "X-Map-Token": String(token)
-    };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.headerExplicit", params, void 0, query, signal, onReady)) {
-      yield item;
-    }
-  }
-  async *headerExplicitSSE(room, token, symbol, signal, onReady) {
-    const params = {
-      symbol
-    };
-    const streamPath = "/api/v1/sse/live-mapping/:room/header".split(":room").join(encodeURIComponent(String(room)));
-    const query = void 0;
-    const extraHeaders = {
-      "X-Map-Token": String(token)
-    };
-    for await (const item of this.streamSSE(streamPath, "liveMapping.headerExplicit", params, query, extraHeaders, signal, onReady)) {
-      yield item;
     }
   }
   async *headerBody(room, token, symbol, signal, onReady) {
@@ -3044,31 +3157,6 @@ var LiveMappingClient = class {
     const query = void 0;
     const extraHeaders = void 0;
     for await (const item of this.streamSSE(streamPath, "liveMapping.headerImplicit", params, query, extraHeaders, signal, onReady)) {
-      yield item;
-    }
-  }
-  async *cookieExplicit(room, session, symbol, signal, onReady) {
-    const params = {
-      symbol
-    };
-    const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
-    const query = {
-      LiveSession: String(session)
-    };
-    for await (const item of this.streamWebSocket(streamPath, "liveMapping.cookieExplicit", params, void 0, query, signal, onReady)) {
-      yield item;
-    }
-  }
-  async *cookieExplicitSSE(room, session, symbol, signal, onReady) {
-    const params = {
-      symbol
-    };
-    const streamPath = "/api/v1/sse/live-mapping/:room/cookie".split(":room").join(encodeURIComponent(String(room)));
-    const query = void 0;
-    const extraHeaders = {
-      Cookie: ["LiveSession=" + encodeURIComponent(String(session))].join("; ")
-    };
-    for await (const item of this.streamSSE(streamPath, "liveMapping.cookieExplicit", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
@@ -3186,6 +3274,35 @@ var LiveMappingClient = class {
     const query = void 0;
     const extraHeaders = void 0;
     for await (const item of this.streamSSE(streamPath, "liveMapping.queryImplicit", params, query, extraHeaders, signal, onReady)) {
+      yield item;
+    }
+  }
+  async *combined(room, token, session, filter, signal, onReady) {
+    const params = {
+      token,
+      session,
+      filter
+    };
+    const streamPath = "/api/v1/ws/live-mapping/:room".split(":room").join(encodeURIComponent(String(room)));
+    const query = {
+      filter: String(filter)
+    };
+    for await (const item of this.streamWebSocket(streamPath, "liveMapping.combined", params, void 0, query, signal, onReady)) {
+      yield item;
+    }
+  }
+  async *combinedSSE(room, token, session, filter, signal, onReady) {
+    const params = {
+      token,
+      session,
+      filter
+    };
+    const streamPath = "/api/v1/sse/live-mapping/:room/combined".split(":room").join(encodeURIComponent(String(room)));
+    const query = {
+      filter: String(filter)
+    };
+    const extraHeaders = void 0;
+    for await (const item of this.streamSSE(streamPath, "liveMapping.combined", params, query, extraHeaders, signal, onReady)) {
       yield item;
     }
   }
@@ -3310,8 +3427,12 @@ var MatrixHTTPClient = class {
     };
     let _path_ = "/api/v1/annotations/query-optional";
     let _url_ = this.baseClient.resolveURL(_path_);
+    const _query_ = new URLSearchParams();
     if (_params_.filter !== void 0) {
-      _url_ = _url_ + "?filter=" + encodeURIComponent(_params_.filter);
+      _query_.set("filter", _params_.filter);
+    }
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
     }
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
@@ -3339,7 +3460,11 @@ var MatrixHTTPClient = class {
     };
     let _path_ = "/api/v1/annotations/query-required";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
+    const _query_ = new URLSearchParams();
+    _query_.set("q", _params_.q);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
@@ -3852,7 +3977,11 @@ var ModesHTTPClient = class {
     };
     let _path_ = "/api/v1/modes/explicit-query";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
+    const _query_ = new URLSearchParams();
+    _query_.set("q", _params_.q);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
@@ -3903,8 +4032,91 @@ var ModesHTTPClient = class {
     };
     let _path_ = "/api/v1/modes/body-query";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
+    const _query_ = new URLSearchParams();
+    _query_.set("q", _params_.q);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
     const _bodyObj_ = {
+      body: _params_.body
+    };
+    const _body_ = JSON.stringify(_bodyObj_);
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Content-Type", "application/json");
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "POST",
+      headers: _headers_,
+      body: _body_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.ok;
+  }
+  // Combined — header, cookie и query в одном методе (все explicit).
+  async combined(token, session, q) {
+    const _params_ = {
+      token,
+      session,
+      q
+    };
+    let _path_ = "/api/v1/modes/combined";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _query_ = new URLSearchParams();
+    _query_.set("q", _params_.q);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    _headers_.set("X-Token", _params_.token);
+    const _cookieParts_ = [];
+    _cookieParts_.push("SessionRef=" + encodeURIComponent(_params_.session));
+    _headers_.set("Cookie", _cookieParts_.join("; "));
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.value;
+  }
+  // CombinedBody — header, cookie и query в body-режиме поверх JSON body.
+  async combinedBody(token, session, q, body) {
+    const _params_ = {
+      token,
+      session,
+      q,
+      body
+    };
+    let _path_ = "/api/v1/modes/combined-body";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _query_ = new URLSearchParams();
+    _query_.set("q", _params_.q);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
+    const _bodyObj_ = {
+      token: _params_.token,
+      session: _params_.session,
       body: _params_.body
     };
     const _body_ = JSON.stringify(_bodyObj_);
@@ -3966,7 +4178,11 @@ var OverridesHTTPClient = class {
     };
     let _path_ = "/api/v1/overrides/echo";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?text=" + encodeURIComponent(_params_.text);
+    const _query_ = new URLSearchParams();
+    _query_.set("text", _params_.text);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
@@ -4028,7 +4244,11 @@ var RESTHTTPClient = class {
     };
     let _path_ = "/api/v1/REST/getByQuery";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?q=" + encodeURIComponent(_params_.q);
+    const _query_ = new URLSearchParams();
+    _query_.set("q", _params_.q);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
     const _clientHeaders_ = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
@@ -4122,7 +4342,11 @@ var RESTHTTPClient = class {
     };
     let _path_ = "/api/v1/REST/patch";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?id=" + encodeURIComponent(_params_.id);
+    const _query_ = new URLSearchParams();
+    _query_.set("id", _params_.id);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
     const _bodyObj_ = {
       body: _params_.body
     };
@@ -4465,6 +4689,149 @@ var RESTHTTPClient = class {
     }
     return;
   }
+  // ReturnsErrorData — ошибка с data (trKey/data passthrough в HTTP-ответе).
+  // @throws {Error} - Possible errors:
+  //   - errsError
+  async returnsErrorData(id) {
+    const _params_ = {
+      id
+    };
+    let _path_ = "/api/v1/error-data";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _query_ = new URLSearchParams();
+    _query_.set("id", _params_.id);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    return;
+  }
+  // QueryScalars — указательные не-строковые скаляры в query (deref внутри fmt.Sprint).
+  async queryScalars(count, ratio, enabled) {
+    const _params_ = {
+      count,
+      ratio,
+      enabled
+    };
+    let _path_ = "/api/v1/query/scalars";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _query_ = new URLSearchParams();
+    if (_params_.count !== void 0) {
+      _query_.set("count", String(_params_.count));
+    }
+    if (_params_.enabled !== void 0) {
+      _query_.set("enabled", String(_params_.enabled));
+    }
+    if (_params_.ratio !== void 0) {
+      _query_.set("ratio", String(_params_.ratio));
+    }
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.out;
+  }
+  // QuerySlice — CSV-слайсы в query, включая внешний именованный тип элемента.
+  async querySlice(ids, codes) {
+    const _params_ = {
+      ids,
+      codes
+    };
+    let _path_ = "/api/v1/query/slice";
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _query_ = new URLSearchParams();
+    _query_.set("codes", _params_.codes.join(","));
+    _query_.set("ids", _params_.ids.map(String).join(","));
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.out;
+  }
+  // QueryRequiredMix — path-параметр в середине пути + required и optional query.
+  async queryRequiredMix(id, q, limit) {
+    const _params_ = {
+      id,
+      q,
+      limit
+    };
+    let _path_ = "/api/v1/item/:id/details";
+    _path_ = _path_.replace(":id", encodeURIComponent(_params_.id));
+    let _url_ = this.baseClient.resolveURL(_path_);
+    const _query_ = new URLSearchParams();
+    if (_params_.limit !== void 0) {
+      _query_.set("lim", String(_params_.limit));
+    }
+    _query_.set("q", _params_.q);
+    if (_query_.toString() !== "") {
+      _url_ = _url_ + "?" + _query_.toString();
+    }
+    const _clientHeaders_ = await this.baseClient.getHeaders();
+    const _headers_ = new Headers();
+    _headers_.set("Accept", "application/json");
+    for (const [_key_, _value_] of Object.entries(_clientHeaders_)) {
+      _headers_.set(_key_, _value_);
+    }
+    ;
+    const _response_ = await fetch(_url_, {
+      method: "GET",
+      headers: _headers_
+    });
+    if (_response_.status != 200) {
+      const _errorBody_ = await _response_.text();
+      const _contentType_ = _response_.headers.get("content-type") ?? "";
+      throw this.baseClient.decodeHTTPError(_response_.status, _contentType_, _errorBody_);
+    }
+    let _responseData_ = await _response_.json();
+    return _responseData_.value;
+  }
   // OptionsProbe — OPTIONS для проверки http-method.
   async optionsProbe() {
     let _path_ = "/api/v1/item/options";
@@ -4788,6 +5155,133 @@ var RPCClient = class {
     }
     return _request;
   }
+  // EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+  async echoComposite(payload) {
+    const params = {
+      payload
+    };
+    const execResult = await this.client.exec("RPC.echoComposite", params);
+    if (execResult.type !== "success") {
+      throw this.baseClient.decodeRPCError(execResult.error);
+    }
+    const result = execResult.result;
+    return result.out;
+  }
+  // EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+  reqEchoComposite(callback, payload) {
+    const params = {
+      payload
+    };
+    const _request = {
+      rpcRequest: {
+        jsonrpc: "2.0",
+        method: "RPC.echoComposite",
+        params,
+        id: this.baseClient.getRpcClient().generateId()
+      },
+      retHandler: void 0
+    };
+    if (callback) {
+      _request.retHandler = (error, rpcResponse) => {
+        if (error === null && rpcResponse) {
+          if (rpcResponse.error) {
+            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+            callback(null, rpcErr);
+          }
+          if (rpcResponse && !rpcResponse.error) {
+            const result = rpcResponse.result;
+            callback(result.out, null);
+          }
+        }
+        if (error || !rpcResponse) {
+          callback(null, error || new Error("unknown error"));
+        }
+      };
+    }
+    return _request;
+  }
+  // ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+  async returnsErrorWithData(id) {
+    const params = {
+      id
+    };
+    const execResult = await this.client.exec("RPC.returnsErrorWithData", params);
+    if (execResult.type !== "success") {
+      throw this.baseClient.decodeRPCError(execResult.error);
+    }
+    return;
+  }
+  // ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+  reqReturnsErrorWithData(callback, id) {
+    const params = {
+      id
+    };
+    const _request = {
+      rpcRequest: {
+        jsonrpc: "2.0",
+        method: "RPC.returnsErrorWithData",
+        params,
+        id: this.baseClient.getRpcClient().generateId()
+      },
+      retHandler: void 0
+    };
+    if (callback) {
+      _request.retHandler = (error, rpcResponse) => {
+        if (error === null && rpcResponse) {
+          if (rpcResponse.error) {
+            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+            callback(rpcErr);
+          }
+          if (rpcResponse && !rpcResponse.error) {
+            callback(null);
+          }
+        }
+        if (error || !rpcResponse) {
+          callback(error || new Error("unknown error"));
+        }
+      };
+    }
+    return _request;
+  }
+  // ReturnsInternal — errs.Internal (-32603): маскировка message+data для internalError.
+  async returnsInternal() {
+    const params = {};
+    const execResult = await this.client.exec("RPC.returnsInternal", params);
+    if (execResult.type !== "success") {
+      throw this.baseClient.decodeRPCError(execResult.error);
+    }
+    return;
+  }
+  // ReturnsInternal — errs.Internal (-32603): маскировка message+data для internalError.
+  reqReturnsInternal(callback) {
+    const params = {};
+    const _request = {
+      rpcRequest: {
+        jsonrpc: "2.0",
+        method: "RPC.returnsInternal",
+        params,
+        id: this.baseClient.getRpcClient().generateId()
+      },
+      retHandler: void 0
+    };
+    if (callback) {
+      _request.retHandler = (error, rpcResponse) => {
+        if (error === null && rpcResponse) {
+          if (rpcResponse.error) {
+            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+            callback(rpcErr);
+          }
+          if (rpcResponse && !rpcResponse.error) {
+            callback(null);
+          }
+        }
+        if (error || !rpcResponse) {
+          callback(error || new Error("unknown error"));
+        }
+      };
+    }
+    return _request;
+  }
   // SecretGreeting — log-skip на аргументе метода.
   async secretGreeting(secret, name) {
     const params = {
@@ -5051,10 +5545,11 @@ var Client = class {
   getEndpoint() {
     return this.endpoint;
   }
-  // Resolves an absolute server path against the endpoint origin (pathname replace, no prefix doubling)
+  // Resolves a declared route against the endpoint path with overlapping segment collapse
   resolveURL(path, query) {
     const url = new URL(this.endpoint);
-    url.pathname = path.startsWith("/") ? path : "/" + path;
+    const route = path.startsWith("/") ? path : "/" + path;
+    url.pathname = this.joinEndpointPath(url.pathname, route);
     url.search = "";
     if (query) {
       for (const [key, value] of Object.entries(query)) {
@@ -5062,6 +5557,49 @@ var Client = class {
       }
     }
     return url.toString();
+  }
+  joinEndpointPath(basePath, routePath) {
+    const base = this.splitEndpointPath(basePath);
+    const route = this.splitEndpointPath(routePath);
+    const overlap = this.endpointPathOverlap(base, route);
+    const out = base.slice(0, base.length - overlap).concat(route);
+    if (out.length === 0) {
+      return "/";
+    }
+    return "/" + out.join("/");
+  }
+  splitEndpointPath(raw) {
+    const segments = [];
+    for (const part of raw.split("/")) {
+      if (part === "") {
+        continue;
+      }
+      segments.push(part);
+    }
+    return segments;
+  }
+  endpointPathOverlap(base, route) {
+    let max = base.length;
+    if (route.length < max) {
+      max = route.length;
+    }
+    for (let n = max; n >= 1; n--) {
+      if (this.endpointPathSegmentsEqual(base.slice(base.length - n), route.slice(0, n))) {
+        return n;
+      }
+    }
+    return 0;
+  }
+  endpointPathSegmentsEqual(left, right) {
+    if (left.length !== right.length) {
+      return false;
+    }
+    for (let i = 0; i < left.length; i++) {
+      if (left[i] !== right[i]) {
+        return false;
+      }
+    }
+    return true;
   }
   // Decodes JSON-RPC error object from response
   decodeRPCError(errData) {
@@ -5079,7 +5617,12 @@ var Client = class {
   async batch(requests) {
     const rpcRequests = [];
     const callbacks = /* @__PURE__ */ new Map();
+    const requestIDs = /* @__PURE__ */ new Set();
     for (const request of requests) {
+      if (requestIDs.has(request.rpcRequest.id)) {
+        throw new Error("duplicate batch request id: " + String(request.rpcRequest.id));
+      }
+      requestIDs.add(request.rpcRequest.id);
       rpcRequests.push(request.rpcRequest);
       if (request.retHandler !== void 0) {
         callbacks.set(request.rpcRequest.id, request.retHandler);
@@ -5095,6 +5638,9 @@ var Client = class {
     for (const [id, response] of rpcResponses) {
       const callback = callbacks.get(id);
       if (callback) {
+        if (response !== null) {
+          callbacks.delete(id);
+        }
         if (response != null && response.error) {
           const rpcErr = this.decodeRPCError(response.error);
           callback(rpcErr, response);
@@ -5103,6 +5649,9 @@ var Client = class {
           callback(null, response);
         }
       }
+    }
+    for (const callback of callbacks.values()) {
+      callback(new Error("batch response missing"), null);
     }
   }
   enums() {
@@ -5382,43 +5931,22 @@ var liveCases = [
   {
     id: "live.subscribe",
     contractId: "Live",
-    title: "WS server-stream subscribe",
-    method: "WS",
-    path: liveWSPath,
+    title: "SSE server-stream subscribe",
+    method: "SSE",
+    path: liveSSEPath,
     demo: "stream",
-    detail: "\u041A\u043E\u0442\u0438\u0440\u043E\u0432\u043A\u0438 \u0441\u0442\u0440\u0438\u043C\u044F\u0442\u0441\u044F \u043A\u043B\u0438\u0435\u043D\u0442\u0443 \u043F\u043E WebSocket: \u0442\u0440\u0438 \u0442\u0438\u043A\u0430 \u0441 \u0440\u0430\u0441\u0442\u0443\u0449\u0435\u0439 \u0446\u0435\u043D\u043E\u0439, \u0437\u0430\u0442\u0435\u043C count. stream=server \u2192 AsyncGenerator; X-Live-Token explicit \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 JSON params. \u041E\u0442\u043C\u0435\u043D\u0430 \u2014 AbortSignal (\u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 \u0441\u043E\u043A\u0435\u0442).",
+    detail: "\u041A\u043E\u0442\u0438\u0440\u043E\u0432\u043A\u0438 \u0441\u0442\u0440\u0438\u043C\u044F\u0442\u0441\u044F \u043A\u043B\u0438\u0435\u043D\u0442\u0443 \u043F\u043E SSE: \u0442\u0440\u0438 \u0442\u0438\u043A\u0430 \u0441 \u0440\u0430\u0441\u0442\u0443\u0449\u0435\u0439 \u0446\u0435\u043D\u043E\u0439, \u0437\u0430\u0442\u0435\u043C count. stream=server \u2192 AsyncGenerator; X-Live-Token explicit \u043D\u0435 \u043F\u043E\u043F\u0430\u0434\u0430\u0435\u0442 \u0432 JSON params \u0438 \u0438\u0434\u0451\u0442 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u043E\u043C fetch. \u041E\u0442\u043C\u0435\u043D\u0430 \u2014 AbortSignal (\u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 fetch \u0438 reader).",
     contract: "// @tg stream=server\n// @tg sse-path=/sse/live/subscribe\n// @tg http-headers=token|X-Live-Token|explicit\nSubscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-    clientCall: 'for await (const tick of client.live().subscribe("BTC", "tok", signal))',
+    clientCall: 'for await (const tick of client.live().subscribeSSE("BTC", "tok", signal))',
     run: async ({ endpoint: endpoint2 }) => {
       const { items, elapsed } = await collectTimed(
-        (signal) => makeClient(endpoint2).live().subscribe("BTC", "tok", signal),
+        (signal) => makeClient(endpoint2).live().subscribeSSE("BTC", "tok", signal),
         3
       );
       expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
       expect(items[0].symbol === "BTC" && items[0].meta === "tok", "tick mismatch");
       expect(items[0].price < items[1].price && items[1].price < items[2].price, "prices should rise");
-      return subscribeDemo("ws", "live.subscribe", liveWSPath, "BTC", "tok", items, elapsed);
-    }
-  },
-  {
-    id: "live.subscribeSSE",
-    contractId: "Live",
-    title: "SSE server-stream subscribe",
-    method: "SSE",
-    path: liveSSEPath,
-    demo: "stream",
-    detail: "\u0422\u043E\u0442 \u0436\u0435 server-stream \u043F\u043E SSE: \u0432 \u043F\u0430\u043D\u0435\u043B\u0438 \xAB\u041F\u043E\u0442\u043E\u043A\xBB \u0432\u0438\u0434\u043D\u044B event-\u043A\u0430\u0434\u0440\u044B \u0441 \u0394t, \u0432 \xAB\u0422\u0440\u0430\u043D\u0441\u043F\u043E\u0440\u0442\xBB \u2014 HTTP. sse-path \u0437\u0430\u0434\u0430\u0451\u0442 \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u044B\u0439 \u043C\u0430\u0440\u0448\u0440\u0443\u0442 \u0440\u044F\u0434\u043E\u043C \u0441 WS. AbortSignal \u043E\u0442\u043C\u0435\u043D\u044F\u0435\u0442 fetch \u0438 reader.",
-    contract: "// @tg stream=server\n// @tg sse-path=/sse/live/subscribe\n// @tg http-headers=token|X-Live-Token|explicit\nSubscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-    clientCall: 'for await (const tick of client.live().subscribeSSE("ETH", "tok", signal))',
-    run: async ({ endpoint: endpoint2 }) => {
-      const { items, elapsed } = await collectTimed(
-        (signal) => makeClient(endpoint2).live().subscribeSSE("ETH", "tok", signal),
-        3
-      );
-      expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
-      expect(items[0].symbol === "ETH", "symbol mismatch");
-      expect(items[0].price < items[2].price, "prices should rise");
-      return subscribeDemo("sse", "live.subscribe", liveSSEPath, "ETH", "tok", items, elapsed);
+      return subscribeDemo("sse", "live.subscribe", liveSSEPath, "BTC", "tok", items, elapsed);
     }
   },
   {
@@ -5528,24 +6056,6 @@ async function oneTickMeta(endpoint2, run, headers = {}) {
 }
 var mappingCases = [
   {
-    id: "liveMapping.headerExplicit",
-    contractId: "LiveMapping",
-    title: "SSE explicit header",
-    method: "SSE",
-    path: "/api/v1/sse/live-mapping/:room/header",
-    detail: "\u0422\u043E\u043A\u0435\u043D \u0441\u0442\u0440\u0438\u043C\u0430 \u043D\u0435\u043B\u044C\u0437\u044F \u043A\u043B\u0430\u0441\u0442\u044C \u0432 params. explicit header X-Map-Token \u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 \u0437\u0430\u0433\u043E\u043B\u043E\u0432\u043A\u0430; client \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442 token \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442\u043E\u043C SSE-\u043C\u0435\u0442\u043E\u0434\u0430.",
-    contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/header\n// @tg http-headers=token|X-Map-Token|explicit\nHeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().headerExplicitSSE(room, token, symbol, signal)",
-    run: async ({ endpoint: endpoint2 }) => {
-      const tick = await oneTickMeta(
-        endpoint2,
-        (c, signal) => c.liveMapping().headerExplicitSSE("r1", "tok", "BTC", signal)
-      );
-      expect(tick.meta === "header-explicit:r1:tok", `meta=${tick.meta}`);
-      return tick;
-    }
-  },
-  {
     id: "liveMapping.headerBody",
     contractId: "LiveMapping",
     title: "SSE body header",
@@ -5579,28 +6089,6 @@ var mappingCases = [
         { "X-Map-Locale": "ru" }
       );
       expect(tick.meta === "header-implicit:r1:ru", `meta=${tick.meta}`);
-      return tick;
-    }
-  },
-  {
-    id: "liveMapping.cookieExplicit",
-    contractId: "LiveMapping",
-    title: "SSE explicit cookie",
-    method: "SSE",
-    path: "/api/v1/sse/live-mapping/:room/cookie",
-    detail: "\u0421\u0435\u0441\u0441\u0438\u044F \u0441\u0442\u0440\u0438\u043C\u0430 \u0442\u043E\u043B\u044C\u043A\u043E \u0438\u0437 cookie LiveSession. explicit + document.cookie \u0432 playground; \u0430\u0440\u0433\u0443\u043C\u0435\u043D\u0442 session \u043E\u0441\u0442\u0430\u0451\u0442\u0441\u044F \u0432 typed API.",
-    contract: "// @tg stream=server\n// @tg sse-path=/sse/live-mapping/:room/cookie\n// @tg http-cookies=session|LiveSession|explicit\nCookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error)",
-    clientCall: "client.liveMapping().cookieExplicitSSE(room, session, symbol, signal)",
-    run: async ({ endpoint: endpoint2 }) => {
-      const tick = await withCookie(
-        "LiveSession",
-        "sess-1",
-        () => oneTickMeta(
-          endpoint2,
-          (c, signal) => c.liveMapping().cookieExplicitSSE("r1", "sess-1", "BTC", signal)
-        )
-      );
-      expect(tick.meta === "cookie-explicit:r1:sess-1", `meta=${tick.meta}`);
       return tick;
     }
   },

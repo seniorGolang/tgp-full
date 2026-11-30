@@ -13,7 +13,7 @@ import (
 
 	"demo/internal/transport/srvctx"
 	"demo/internal/transport/stream"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 const (
@@ -26,6 +26,7 @@ const (
 	methodNotFoundError     = -32601
 	invalidParamsError      = -32602
 	internalError           = -32603
+	serverError             = -32000
 )
 
 type idJSONRPC = json.RawMessage
@@ -54,31 +55,28 @@ type batchResult struct {
 	response *baseJSONRPC
 }
 
-func sendResponse(ftx *fiber.Ctx, resp any) (err error) {
-	if responses, ok := resp.([]*baseJSONRPC); ok && len(responses) == 0 {
-		ftx.Status(fiber.StatusNoContent)
-		return nil
-	}
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok {
-		if response, okResp := resp.(*baseJSONRPC); okResp && response.Error != nil {
-			if server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("json-rpc", strconv.Itoa(response.Error.Code), clientID).Inc()
-			}
+func sendResponse(ftx fiber.Ctx, resp any) (err error) {
+	clientID := srvctx.GetClientID(ftx.Context())
+	if responses, okBatch := resp.([]*baseJSONRPC); okBatch {
+		if len(responses) == 0 {
+			ftx.Status(fiber.StatusNoContent)
+			return nil
 		}
-		if responses, okBatch := resp.([]*baseJSONRPC); okBatch {
+		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
 			for _, response := range responses {
 				if response != nil && response.Error != nil {
-					if server.metrics != nil {
-						server.metrics.ErrorResponsesTotal.WithLabelValues("json-rpc", strconv.Itoa(response.Error.Code), clientID).Inc()
-					}
+					server.metrics.ErrorResponsesTotal.WithLabelValues("json-rpc", strconv.Itoa(response.Error.Code), clientID).Inc()
 				}
 			}
+		}
+	} else if response, okResp := resp.(*baseJSONRPC); okResp && response.Error != nil {
+		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
+			server.metrics.ErrorResponsesTotal.WithLabelValues("json-rpc", strconv.Itoa(response.Error.Code), clientID).Inc()
 		}
 	}
 	ftx.Response().Header.SetContentType(contentTypeJson)
 	if err = json.NewEncoder(ftx.Response().BodyWriter()).Encode(resp); err != nil {
-		if logger := srvctx.FromCtx[*slog.Logger](ftx.UserContext()); logger != nil {
+		if logger := srvctx.FromCtx[*slog.Logger](ftx.Context()); logger != nil {
 			logger.Error("response marshal error", slog.Any("error", err))
 		}
 		ftx.Status(fiber.StatusInternalServerError)
@@ -87,7 +85,7 @@ func sendResponse(ftx *fiber.Ctx, resp any) (err error) {
 	return err
 }
 
-func sendJSONRPCResponse(ftx *fiber.Ctx, requestID idJSONRPC, resp *baseJSONRPC) (err error) {
+func sendJSONRPCResponse(ftx fiber.Ctx, requestID idJSONRPC, resp *baseJSONRPC) (err error) {
 	if requestID == nil {
 		ftx.Status(fiber.StatusNoContent)
 		return nil
@@ -97,233 +95,228 @@ func sendJSONRPCResponse(ftx *fiber.Ctx, requestID idJSONRPC, resp *baseJSONRPC)
 
 type methodJsonRPC func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC)
 
-type methodJsonRPCWithFiber func(ftx *fiber.Ctx, requestBase baseJSONRPC) (responseBase *baseJSONRPC)
-
-func initJSONRPCMethodMaps(srv *Server) {
-	srv.jsonRPCMethodMaps = make(map[string]map[string]methodJsonRPC)
-	srv.jsonRPCMethodMaps["/"] = make(map[string]methodJsonRPC)
-	srv.jsonRPCMethodMaps["/api"] = make(map[string]methodJsonRPC)
-	srv.jsonRPCMethodMaps["/api/v1"] = make(map[string]methodJsonRPC)
-	if srv.jsonRPCMethodMaps["/api/v1/enums"] == nil {
-		srv.jsonRPCMethodMaps["/api/v1/enums"] = make(map[string]methodJsonRPC)
+func initJSONRPC(srv *Server) {
+	srv.jsonRPCBatch = make(map[string]*batchDispatcher)
+	srv.jsonRPCBatch["/"] = &batchDispatcher{
+		methods: make(map[string]methodJsonRPC),
+		path:    "/",
+		srv:     srv,
 	}
-	if srv.jsonRPCMethodMaps["/api/v1/hybrid"] == nil {
-		srv.jsonRPCMethodMaps["/api/v1/hybrid"] = make(map[string]methodJsonRPC)
+	srv.jsonRPCBatch["/api"] = &batchDispatcher{
+		methods: make(map[string]methodJsonRPC),
+		path:    "/api",
+		srv:     srv,
 	}
-	if srv.jsonRPCMethodMaps["/api/v1/RPC"] == nil {
-		srv.jsonRPCMethodMaps["/api/v1/RPC"] = make(map[string]methodJsonRPC)
+	srv.jsonRPCBatch["/api/v1"] = &batchDispatcher{
+		methods: make(map[string]methodJsonRPC),
+		path:    "/api/v1",
+		srv:     srv,
 	}
-	if srv.jsonRPCMethodMaps["/api/v1/shapes"] == nil {
-		srv.jsonRPCMethodMaps["/api/v1/shapes"] = make(map[string]methodJsonRPC)
+	srv.jsonRPCBatch["/api/v1/hybrid"] = &batchDispatcher{
+		methods: make(map[string]methodJsonRPC),
+		path:    "/api/v1/hybrid",
+		srv:     srv,
 	}
-	if srv.httpEnums != nil {
+	srv.jsonRPCBatch["/api/v1/RPC"] = &batchDispatcher{
+		methods: make(map[string]methodJsonRPC),
+		path:    "/api/v1/RPC",
+		srv:     srv,
+	}
+	srv.jsonRPCBatch["/api/v1/shapes"] = &batchDispatcher{
+		methods: make(map[string]methodJsonRPC),
+		path:    "/api/v1/shapes",
+		srv:     srv,
 	}
 	if srv.httpHybrid != nil {
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "hybrid", "rpcPing")
-				return srv.httpHybrid.rpcPingWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["hybrid.rpcping"] = handler
-			srv.jsonRPCMethodMaps["/api"]["hybrid.rpcping"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["hybrid.rpcping"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/hybrid"]["rpcping"] = handler
-		}
+		srv.jsonRPCBatch["/"].methods["hybrid.rpcping"] = srv.httpHybrid.rpcPingWithContext
+		srv.jsonRPCBatch["/api"].methods["hybrid.rpcping"] = srv.httpHybrid.rpcPingWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["hybrid.rpcping"] = srv.httpHybrid.rpcPingWithContext
+		srv.jsonRPCBatch["/api/v1/hybrid"].methods["rpcping"] = srv.httpHybrid.rpcPingWithContext
 	}
 	if srv.httpRPC != nil {
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "RPC", "add")
-				return srv.httpRPC.addWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["rpc.add"] = handler
-			srv.jsonRPCMethodMaps["/api"]["rpc.add"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["rpc.add"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/RPC"]["add"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "RPC", "do")
-				return srv.httpRPC.doWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["rpc.do"] = handler
-			srv.jsonRPCMethodMaps["/api"]["rpc.do"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["rpc.do"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/RPC"]["do"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "RPC", "echo")
-				return srv.httpRPC.echoWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["rpc.echo"] = handler
-			srv.jsonRPCMethodMaps["/api"]["rpc.echo"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["rpc.echo"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/RPC"]["echo"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "RPC", "echoAnnotated")
-				return srv.httpRPC.echoAnnotatedWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["rpc.echoannotated"] = handler
-			srv.jsonRPCMethodMaps["/api"]["rpc.echoannotated"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["rpc.echoannotated"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/RPC"]["echoannotated"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "RPC", "inlineSingle")
-				return srv.httpRPC.inlineSingleWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["rpc.inlinesingle"] = handler
-			srv.jsonRPCMethodMaps["/api"]["rpc.inlinesingle"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["rpc.inlinesingle"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/RPC"]["inlinesingle"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "RPC", "returnsError")
-				return srv.httpRPC.returnsErrorWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["rpc.returnserror"] = handler
-			srv.jsonRPCMethodMaps["/api"]["rpc.returnserror"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["rpc.returnserror"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/RPC"]["returnserror"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "RPC", "secretGreeting")
-				return srv.httpRPC.secretGreetingWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["rpc.secretgreeting"] = handler
-			srv.jsonRPCMethodMaps["/api"]["rpc.secretgreeting"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["rpc.secretgreeting"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/RPC"]["secretgreeting"] = handler
-		}
+		srv.jsonRPCBatch["/"].methods["rpc.add"] = srv.httpRPC.addWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.add"] = srv.httpRPC.addWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.add"] = srv.httpRPC.addWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["add"] = srv.httpRPC.addWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.do"] = srv.httpRPC.doWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.do"] = srv.httpRPC.doWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.do"] = srv.httpRPC.doWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["do"] = srv.httpRPC.doWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.echo"] = srv.httpRPC.echoWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.echo"] = srv.httpRPC.echoWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.echo"] = srv.httpRPC.echoWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["echo"] = srv.httpRPC.echoWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.echoannotated"] = srv.httpRPC.echoAnnotatedWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.echoannotated"] = srv.httpRPC.echoAnnotatedWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.echoannotated"] = srv.httpRPC.echoAnnotatedWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["echoannotated"] = srv.httpRPC.echoAnnotatedWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.echocomposite"] = srv.httpRPC.echoCompositeWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.echocomposite"] = srv.httpRPC.echoCompositeWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.echocomposite"] = srv.httpRPC.echoCompositeWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["echocomposite"] = srv.httpRPC.echoCompositeWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.inlinesingle"] = srv.httpRPC.inlineSingleWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.inlinesingle"] = srv.httpRPC.inlineSingleWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.inlinesingle"] = srv.httpRPC.inlineSingleWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["inlinesingle"] = srv.httpRPC.inlineSingleWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.returnserror"] = srv.httpRPC.returnsErrorWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.returnserror"] = srv.httpRPC.returnsErrorWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.returnserror"] = srv.httpRPC.returnsErrorWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["returnserror"] = srv.httpRPC.returnsErrorWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.returnserrorwithdata"] = srv.httpRPC.returnsErrorWithDataWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.returnserrorwithdata"] = srv.httpRPC.returnsErrorWithDataWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.returnserrorwithdata"] = srv.httpRPC.returnsErrorWithDataWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["returnserrorwithdata"] = srv.httpRPC.returnsErrorWithDataWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.returnsinternal"] = srv.httpRPC.returnsInternalWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.returnsinternal"] = srv.httpRPC.returnsInternalWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.returnsinternal"] = srv.httpRPC.returnsInternalWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["returnsinternal"] = srv.httpRPC.returnsInternalWithContext
+		srv.jsonRPCBatch["/"].methods["rpc.secretgreeting"] = srv.httpRPC.secretGreetingWithContext
+		srv.jsonRPCBatch["/api"].methods["rpc.secretgreeting"] = srv.httpRPC.secretGreetingWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["rpc.secretgreeting"] = srv.httpRPC.secretGreetingWithContext
+		srv.jsonRPCBatch["/api/v1/RPC"].methods["secretgreeting"] = srv.httpRPC.secretGreetingWithContext
 	}
 	if srv.httpShapes != nil {
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "shapes", "echoEntity")
-				return srv.httpShapes.echoEntityWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["shapes.echoentity"] = handler
-			srv.jsonRPCMethodMaps["/api"]["shapes.echoentity"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["shapes.echoentity"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/shapes"]["echoentity"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "shapes", "parseFilter")
-				return srv.httpShapes.parseFilterWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["shapes.parsefilter"] = handler
-			srv.jsonRPCMethodMaps["/api"]["shapes.parsefilter"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["shapes.parsefilter"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/shapes"]["parsefilter"] = handler
-		}
-		{
-			handler := func(ctx context.Context, requestBase baseJSONRPC) (responseBase *baseJSONRPC) {
-				ctx = withMethodLogger(ctx, "shapes", "parseFilterDirect")
-				return srv.httpShapes.parseFilterDirectWithContext(ctx, requestBase)
-			}
-			srv.jsonRPCMethodMaps["/"]["shapes.parsefilterdirect"] = handler
-			srv.jsonRPCMethodMaps["/api"]["shapes.parsefilterdirect"] = handler
-			srv.jsonRPCMethodMaps["/api/v1"]["shapes.parsefilterdirect"] = handler
-			srv.jsonRPCMethodMaps["/api/v1/shapes"]["parsefilterdirect"] = handler
-		}
+		srv.jsonRPCBatch["/"].methods["shapes.echoentity"] = srv.httpShapes.echoEntityWithContext
+		srv.jsonRPCBatch["/api"].methods["shapes.echoentity"] = srv.httpShapes.echoEntityWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["shapes.echoentity"] = srv.httpShapes.echoEntityWithContext
+		srv.jsonRPCBatch["/api/v1/shapes"].methods["echoentity"] = srv.httpShapes.echoEntityWithContext
+		srv.jsonRPCBatch["/"].methods["shapes.parsefilter"] = srv.httpShapes.parseFilterWithContext
+		srv.jsonRPCBatch["/api"].methods["shapes.parsefilter"] = srv.httpShapes.parseFilterWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["shapes.parsefilter"] = srv.httpShapes.parseFilterWithContext
+		srv.jsonRPCBatch["/api/v1/shapes"].methods["parsefilter"] = srv.httpShapes.parseFilterWithContext
+		srv.jsonRPCBatch["/"].methods["shapes.parsefilterdirect"] = srv.httpShapes.parseFilterDirectWithContext
+		srv.jsonRPCBatch["/api"].methods["shapes.parsefilterdirect"] = srv.httpShapes.parseFilterDirectWithContext
+		srv.jsonRPCBatch["/api/v1"].methods["shapes.parsefilterdirect"] = srv.httpShapes.parseFilterDirectWithContext
+		srv.jsonRPCBatch["/api/v1/shapes"].methods["parsefilterdirect"] = srv.httpShapes.parseFilterDirectWithContext
 	}
 }
 
-func (srv *Server) batchHandler(batchPath string) fiber.Handler {
-	return func(ftx *fiber.Ctx) (err error) {
-		return srv.serveBatch(ftx, batchPath)
-	}
+type batchDispatcher struct {
+	srv     *Server
+	path    string
+	methods map[string]methodJsonRPC
 }
-func (srv *Server) serveBatch(ftx *fiber.Ctx, batchPath string) (err error) {
+
+func (d *batchDispatcher) handle(ftx fiber.Ctx) (err error) {
 
 	var single bool
 	var requests []baseJSONRPC
-	methods := srv.jsonRPCMethodMaps[batchPath]
-	clientID := srvctx.GetClientID(ftx.UserContext())
+	methods := d.methods
+	clientID := srvctx.GetClientID(ftx.Context())
 	methodHTTP := ftx.Method()
 	if methodHTTP != fiber.MethodPost {
 		ftx.Response().SetStatusCode(fiber.StatusMethodNotAllowed)
 		if _, err = ftx.WriteString("only POST method supported"); err != nil {
 			return
 		}
-		if srv.metrics != nil {
-			srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "method_not_allowed", clientID).Inc()
+		if d.srv.metrics != nil {
+			d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "method_not_allowed", clientID).Inc()
 		}
 		return
 	}
 	bodyStream := decodeBodyReader(ftx)
-	if requests, single, err = stream.DecodeEnvelope[baseJSONRPC](bodyStream, srv.maxBatchSize); err != nil {
+	if requests, single, err = stream.DecodeEnvelope[baseJSONRPC](bodyStream, d.srv.maxBatchSize); err != nil {
 		switch {
 		case errors.Is(err, errBodyTooLarge):
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "body_too_large", clientID).Inc()
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "body_too_large", clientID).Inc()
 			}
 			return sendHTTPError(ftx, fiber.StatusRequestEntityTooLarge, "request body too large")
 		case errors.Is(err, stream.ErrBatchTooLarge):
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "batch_size_exceeded", clientID).Inc()
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "batch_size_exceeded", clientID).Inc()
 			}
 			return sendHTTPError(ftx, fiber.StatusBadRequest, "batch size exceeded")
 		case errors.Is(err, stream.ErrEmptyBatch):
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
 			}
 			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, invalidRequestError, "empty batch request", nil))
 		case errors.Is(err, stream.ErrEmptyBody):
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "empty_body", clientID).Inc()
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "empty_body", clientID).Inc()
 			}
 			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: empty body", nil))
 		case errors.Is(err, stream.ErrBadEnvelope):
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
 			}
 			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: expected { or [", nil))
 		default:
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
+			if logger := srvctx.FromCtx[*slog.Logger](ftx.Context()); logger != nil {
+				logger.Error("json-rpc request body could not be decoded", slog.Any("error", err))
 			}
-			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded: "+err.Error(), nil))
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "parse_error", clientID).Inc()
+			}
+			return sendResponse(ftx, makeErrorResponseJsonRPC(nil, parseError, "request body could not be decoded", nil))
 		}
 	}
-	if srv.metrics != nil {
-		srv.metrics.BatchSize.WithLabelValues("json-rpc", batchPath, clientID).Observe(float64(len(requests)))
+	if d.srv.metrics != nil {
+		d.srv.metrics.BatchSize.WithLabelValues("json-rpc", d.path, clientID).Observe(float64(len(requests)))
 	}
 	if single {
 		if err = validateJsonRPCRequest(requests[0]); err != nil {
-			if requests[0].ID == nil {
-				ftx.Status(fiber.StatusNoContent)
-				return nil
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
 			}
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "invalid_request", clientID).Inc()
-			}
-			return sendHTTPError(ftx, fiber.StatusBadRequest, "invalid JSON-RPC request: "+err.Error())
+			ftx.Status(fiber.StatusBadRequest)
+			return sendResponse(ftx, makeErrorResponseJsonRPC(requests[0].ID, invalidRequestError, "invalid JSON-RPC request: "+err.Error(), nil))
 		}
 		defer func() {
-			if srv.metrics != nil {
-				srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "ok", clientID).Inc()
+			if d.srv.metrics != nil {
+				d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "ok", clientID).Inc()
 			}
 		}()
-		return sendJSONRPCResponse(ftx, requests[0].ID, srv.doSingleBatch(ftx.UserContext(), requests[0], methods))
+		return sendJSONRPCResponse(ftx, requests[0].ID, d.srv.doSingleBatch(ftx.Context(), requests[0], methods))
 	}
 	defer func() {
-		if srv.metrics != nil {
-			srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "ok", clientID).Inc()
+		if d.srv.metrics != nil {
+			d.srv.metrics.EntryRequestsTotal.WithLabelValues("json-rpc", "ok", clientID).Inc()
 		}
 	}()
-	return sendResponse(ftx, srv.doBatch(ftx, requests, methods))
+	return sendResponse(ftx, d.srv.doBatch(ftx, requests, methods))
 }
-func (srv *Server) doBatch(ftx *fiber.Ctx, requests []baseJSONRPC, methods map[string]methodJsonRPC) (responses []*baseJSONRPC) {
+func (srv *Server) serveMethodJsonRPC(ftx fiber.Ctx, methodName string, methodHandler methodJsonRPC) (err error) {
 
-	userCtx := ftx.UserContext()
+	methodHTTP := ftx.Method()
+	if methodHTTP != fiber.MethodPost {
+		ftx.Response().SetStatusCode(fiber.StatusMethodNotAllowed)
+		if _, err = ftx.WriteString("only POST method supported"); err != nil {
+			return
+		}
+		return
+	}
+	var request baseJSONRPC
+	var response *baseJSONRPC
+	bodyStream := decodeBodyReader(ftx)
+	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
+		if errors.Is(err, errBodyTooLarge) {
+			return sendHTTPError(ftx, fiber.StatusRequestEntityTooLarge, "request body too large")
+		}
+		if logger := srvctx.FromCtx[*slog.Logger](ftx.Context()); logger != nil {
+			logger.Error("json-rpc request body could not be decoded", slog.Any("error", err))
+		}
+		return sendHTTPError(ftx, fiber.StatusBadRequest, "request body could not be decoded")
+	}
+	if err = validateJsonRPCRequest(request); err != nil {
+		ftx.Status(fiber.StatusBadRequest)
+		return sendResponse(ftx, makeErrorResponseJsonRPC(request.ID, invalidRequestError, "invalid JSON-RPC request: "+err.Error(), nil))
+	}
+	methodNameOrigin := request.Method
+	method := strings.ToLower(request.Method)
+	if method != methodName {
+		return sendJSONRPCResponse(ftx, request.ID, makeErrorResponseJsonRPC(request.ID, methodNotFoundError, "invalid method "+methodNameOrigin, nil))
+	}
+	response = methodHandler(ftx.Context(), request)
+	if response != nil {
+		return sendJSONRPCResponse(ftx, request.ID, response)
+	}
+	return
+}
+func (srv *Server) doBatch(ftx fiber.Ctx, requests []baseJSONRPC, methods map[string]methodJsonRPC) (responses []*baseJSONRPC) {
+
+	userCtx := ftx.Context()
 	batchTimeout := ftx.App().Config().WriteTimeout
 	var batchCtx context.Context
 	var cancel context.CancelFunc
@@ -337,7 +330,7 @@ func (srv *Server) doBatch(ftx *fiber.Ctx, requests []baseJSONRPC, methods map[s
 		syncResponses := make([]*baseJSONRPC, 0, len(requests))
 		for _, request := range requests {
 			response := srv.doSingleBatch(batchCtx, request, methods)
-			if request.ID != nil {
+			if response != nil {
 				syncResponses = append(syncResponses, response)
 			}
 		}
@@ -382,7 +375,7 @@ func (srv *Server) doBatch(ftx *fiber.Ctx, requests []baseJSONRPC, methods map[s
 					}
 					req := requests[idx]
 					resp := srv.doSingleBatch(batchCtx, req, methods)
-					if req.ID != nil {
+					if resp != nil {
 						resultsCh <- batchResult{
 							idx:      idx,
 							response: resp,
@@ -415,7 +408,7 @@ sendLoop:
 		if results[i] != nil {
 			responses = append(responses, results[i])
 		} else if requests[i].ID != nil {
-			responses = append(responses, makeErrorResponseJsonRPC(requests[i].ID, invalidRequestError, "request context cancelled", nil))
+			responses = append(responses, makeErrorResponseJsonRPC(requests[i].ID, serverError, "request context cancelled", nil))
 		}
 	}
 	return
@@ -427,21 +420,25 @@ func (srv *Server) doSingleBatch(ctx context.Context, request baseJSONRPC, metho
 		return makeErrorResponseJsonRPC(request.ID, invalidRequestError, "invalid JSON-RPC request: "+err.Error(), nil)
 	}
 	if ctx.Err() != nil {
-		return makeErrorResponseJsonRPC(request.ID, invalidRequestError, "request context cancelled", nil)
+		return makeErrorResponseJsonRPC(request.ID, serverError, "request context cancelled", nil)
 	}
 	methodNameOrigin := request.Method
-	method := toLowercaseMethod(methodNameOrigin)
+	method := strings.ToLower(methodNameOrigin)
 	handler, ok := methods[method]
 	if !ok {
 		return makeErrorResponseJsonRPC(request.ID, methodNotFoundError, "invalid method '"+methodNameOrigin+"'", nil)
 	}
 
-	return handler(ctx, request)
+	response = handler(ctx, request)
+	if request.ID != nil {
+		return response
+	}
+	if response != nil && response.Error != nil && response.Error.Code == invalidRequestError {
+		return response
+	}
+	return nil
 }
 
-func toLowercaseMethod(s string) string {
-	return strings.ToLower(s)
-}
 func validateJsonRPCRequest(requestBase baseJSONRPC) (err error) {
 	if requestBase.Version != Version {
 		return fmt.Errorf("incorrect protocol version: %s", requestBase.Version)
@@ -453,6 +450,7 @@ func makeErrorResponseJsonRPC(id idJSONRPC, code int, msg string, data any) *bas
 	responseID := id
 	if code == internalError {
 		msg = "internal error"
+		data = nil
 	}
 	if responseID == nil {
 		responseID = json.RawMessage("null")
@@ -466,4 +464,17 @@ func makeErrorResponseJsonRPC(id idJSONRPC, code int, msg string, data any) *bas
 		ID:      responseID,
 		Version: Version,
 	}
+}
+
+func makeErrorResponseJsonRPCFromError(ctx context.Context, id idJSONRPC, err error) (response *baseJSONRPC) {
+	code := serverError
+	var dual wireExternal
+	if errors.As(err, &dual) {
+		err = dual.ExternalError()
+	}
+	var coder withErrorCode
+	if errors.As(err, &coder) {
+		code = coder.Code()
+	}
+	return makeErrorResponseJsonRPC(id, code, err.Error(), err)
 }

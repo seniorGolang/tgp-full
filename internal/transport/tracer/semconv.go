@@ -3,7 +3,7 @@
 package tracer
 
 import (
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.38.0"
 )
@@ -18,7 +18,7 @@ func clipAttr(value string) (out string) {
 	return value[:maxTraceAttrLength]
 }
 
-func httpServerMetricAttributesFromRequest(c *fiber.Ctx, cfg config) (out []attribute.KeyValue) {
+func httpServerMetricAttributesFromRequest(c fiber.Ctx, cfg config) (out []attribute.KeyValue) {
 
 	flavor := "1.0"
 	if c.Request().Header.IsHTTP11() {
@@ -41,7 +41,7 @@ func httpServerMetricAttributesFromRequest(c *fiber.Ctx, cfg config) (out []attr
 	return
 }
 
-func httpServerTraceAttributesFromRequest(c *fiber.Ctx, cfg config) (out []attribute.KeyValue) {
+func httpServerTraceAttributesFromRequest(c fiber.Ctx, cfg config) (out []attribute.KeyValue) {
 
 	out = []attribute.KeyValue{
 		semconv.HTTPRequestMethodKey.String(c.Method()),

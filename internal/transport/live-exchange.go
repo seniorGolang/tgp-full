@@ -3,7 +3,7 @@ package transport
 
 type requestLiveSubscribe struct {
 	Symbol string `json:"symbol"`
-	Token  string `json:"-"`
+	Token  string `dumper:"hide" json:"token"`
 }
 
 type responseLiveSubscribe struct {

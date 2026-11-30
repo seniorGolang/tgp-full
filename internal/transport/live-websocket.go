@@ -11,34 +11,27 @@ import (
 
 	"demo/contracts/dto"
 	"demo/internal/transport/stream"
-	"github.com/gofiber/contrib/websocket"
+	"github.com/gofiber/contrib/v3/websocket"
 )
-
-type wsLiveConn struct {
-	c *websocket.Conn
-}
-
-func (conn *wsLiveConn) ReadJSON(value any) (err error) {
-	return conn.c.ReadJSON(value)
-}
-
-func (conn *wsLiveConn) WriteJSON(value any) (err error) {
-	return conn.c.WriteJSON(value)
-}
-
-func (conn *wsLiveConn) SetWriteDeadline(deadline time.Time) (err error) {
-	return conn.c.SetWriteDeadline(deadline)
-}
-
-func (conn *wsLiveConn) Close() (err error) {
-	return conn.c.Close()
-}
 
 func (http *httpLive) serveWS(conn *websocket.Conn) {
 	if http.srv != nil {
 		defer http.srv.releaseWS()
 		if http.srv.maxWSMessageSize > 0 {
 			conn.SetReadLimit(http.srv.maxWSMessageSize)
+		}
+	}
+	if http.srv != nil && http.srv.wsOriginSame {
+		origin := conn.Headers("Origin")
+		if origin != "" {
+			host := conn.Headers("X-Forwarded-Host")
+			if host == "" {
+				host = conn.Headers("Host")
+			}
+			if !wsOriginMatches(origin, host) {
+				_ = conn.Close()
+				return
+			}
 		}
 	}
 	handlers := map[string]stream.Handler{
@@ -63,30 +56,30 @@ func (http *httpLive) serveWS(conn *websocket.Conn) {
 	}
 	overlay := map[string]string{}
 	overlay["X-Live-Token"] = strings.Clone(conn.Headers("X-Live-Token"))
-	if overlay["X-Live-Token"] == "" {
-		overlay["X-Live-Token"] = strings.Clone(conn.Query("X-Live-Token"))
-	}
 	ctx := context.WithValue(sessionCtx, stream.KeyOverlay, overlay)
 	maxOpenStreams := 0
 	writeTimeout := time.Duration(0)
 	if http.srv != nil {
 		maxOpenStreams = http.srv.maxOpenStreams
-		writeTimeout = http.srv.streamWriteTimeout
+		writeTimeout = http.srv.effectiveStreamWriteTimeout()
 	}
-	session := stream.NewSession(&wsLiveConn{c: conn}, handlers, maxOpenStreams, writeTimeout)
+	session := stream.NewSession(&wsConn{c: conn}, handlers, maxOpenStreams, writeTimeout)
 	streamID := uint64(0)
 	if http.srv != nil {
 		streamID = http.srv.registerStream(session)
 		defer http.srv.unregisterStream(streamID)
 	}
-	session.Serve(ctx)
+	session.ServeLive(ctx, 0)
 }
 
 func (http *httpLive) streamSubscribe(ctx context.Context, requestBase stream.Message, session *stream.Session) (result json.RawMessage, err error) {
 	var request requestLiveSubscribe
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -102,21 +95,27 @@ func (http *httpLive) streamSubscribe(ctx context.Context, requestBase stream.Me
 	}
 	var response responseLiveSubscribe
 	var ticks <-chan dto.Tick
-	ticks, response.Count, err = http.svc.Subscribe(ctx, request.Symbol, request.Token)
+	ticks, response.Count, err = http.svc.subscribe(ctx, request.Symbol, request.Token)
 	if err != nil {
+		return nil, err
+	}
+	if err = session.WriteResult(requestBase.ID, response); err != nil {
 		return nil, err
 	}
 	if err = stream.PumpOutTyped[dto.Tick](ctx, session, requestBase.ID, ticks); err != nil {
 		return nil, err
 	}
-	return stream.MarshalResult(response)
+	return stream.EmptyResult(), nil
 }
 
 func (http *httpLive) streamIngest(ctx context.Context, requestBase stream.Message, session *stream.Session) (result json.RawMessage, err error) {
 	var request requestLiveIngest
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -145,7 +144,7 @@ func (http *httpLive) streamIngest(ctx context.Context, requestBase stream.Messa
 		}
 	}()
 	var response responseLiveIngest
-	response.Accepted, response.Rejected, err = http.svc.Ingest(feedCtx, request.BatchID, samples)
+	response.Accepted, response.Rejected, err = http.svc.ingest(feedCtx, request.BatchID, samples)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +155,10 @@ func (http *httpLive) streamChat(ctx context.Context, requestBase stream.Message
 	var request requestLiveChat
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -185,7 +187,7 @@ func (http *httpLive) streamChat(ctx context.Context, requestBase stream.Message
 		}
 	}()
 	var out <-chan dto.ChatOut
-	out, err = http.svc.Chat(feedCtx, request.Room, in)
+	out, err = http.svc.chat(feedCtx, request.Room, in)
 	if err != nil {
 		return nil, err
 	}

@@ -10,6 +10,7 @@ import (
 //
 // @tg http-prefix=api/v1
 // @tg http-server log metrics
+// @tg log-skip=token,session,ref
 // @tg tagOmitemptyAll
 // @tg desc=`Демонстрация explicit, implicit и body режимов транспорта`
 type Modes interface {
@@ -84,4 +85,24 @@ type Modes interface {
 	// @tg http-args=q|q
 	// @tg summary=`Body mode query`
 	BodyArgs(ctx context.Context, q string, body dto.Item) (ok bool, err error)
+
+	// Combined — header, cookie и query в одном методе (все explicit).
+	//
+	// @tg http-method=GET
+	// @tg http-path=/modes/combined
+	// @tg http-headers=token|X-Token|explicit
+	// @tg http-cookies=session|SessionRef|explicit
+	// @tg http-args=q|q|explicit
+	// @tg summary=`Header, cookie and query together`
+	Combined(ctx context.Context, token string, session string, q string) (value string, err error)
+
+	// CombinedBody — header, cookie и query в body-режиме поверх JSON body.
+	//
+	// @tg http-method=POST
+	// @tg http-path=/modes/combined-body
+	// @tg http-headers=token|X-Token
+	// @tg http-cookies=session|SessionRef
+	// @tg http-args=q|q
+	// @tg summary=`Header, cookie and query overlay on body`
+	CombinedBody(ctx context.Context, token string, session string, q string, body dto.Item) (ok bool, err error)
 }

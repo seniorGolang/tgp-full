@@ -3,21 +3,18 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpMatrix struct {
 	errorHandler ErrorHandler
 	svc          *serverMatrix
-	base         contracts.Matrix
+	srv          *Server
 }
 
 func newMatrix(svcMatrix contracts.Matrix) (srv *httpMatrix) {
 
-	srv = &httpMatrix{
-		base: svcMatrix,
-		svc:  newServerMatrix(svcMatrix),
-	}
+	srv = &httpMatrix{svc: newServerMatrix(svcMatrix)}
 	return
 }
 
@@ -25,44 +22,26 @@ func (http *httpMatrix) Service() *serverMatrix {
 	return http.svc
 }
 
-func (http *httpMatrix) WithLog() *httpMatrix {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpMatrix) WithTrace() *httpMatrix {
-	http.svc.WithTrace()
-	return http
-}
-
-func (http *httpMatrix) WithMetrics(metrics *Metrics) *httpMatrix {
-	http.svc.WithMetrics(metrics)
-	return http
-}
-
 func (http *httpMatrix) WithErrorHandler(handler ErrorHandler) *httpMatrix {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpMatrix) WithRedirect() *httpMatrix {
-	return http
-}
-
 func (http *httpMatrix) SetRoutes(route *fiber.App) {
-	route.Get("/api/v1/annotations/header-required", http.serveHeaderRequired)
-	route.Get("/api/v1/annotations/cookie-required", http.serveCookieRequired)
-	route.Get("/api/v1/annotations/query-optional", http.serveQueryOptional)
-	route.Get("/api/v1/annotations/query-required", http.serveQueryRequired)
-	route.Post("/api/v1/annotations/form", http.serveFormBody)
-	route.Post("/api/v1/annotations/form-roundtrip", http.serveFormRoundTrip)
-	route.Post("/api/v1/annotations/dto", http.servePostAnnotated)
-	route.Get("/api/v1/annotations/inline-struct", http.serveInlineStructResult)
-	route.Get("/api/v1/annotations/deprecated", http.serveDeprecatedOp)
-	route.Get("/api/v1/annotations/arg-desc", http.serveArgDesc)
-	route.Get("/api/v1/annotations/method-tags", http.serveMethodSwaggerTags)
-	route.Get("/api/v1/annotations/inline-status", http.serveInlineStatus)
-	route.Get("/api/v1/annotations/result-header", http.serveResultHeader)
-	route.Get("/api/v1/annotations/result-ids-header", http.serveResultIDsHeader)
-	route.Get("/api/v1/annotations/parse-header", http.serveParseHeader)
+	inFlight := http.srv.inFlightMiddleware
+	route.Get("/api/v1/annotations/header-required", inFlight, http.serveHeaderRequired)
+	route.Get("/api/v1/annotations/cookie-required", inFlight, http.serveCookieRequired)
+	route.Get("/api/v1/annotations/query-optional", inFlight, http.serveQueryOptional)
+	route.Get("/api/v1/annotations/query-required", inFlight, http.serveQueryRequired)
+	route.Post("/api/v1/annotations/form", inFlight, http.serveFormBody)
+	route.Post("/api/v1/annotations/form-roundtrip", inFlight, http.serveFormRoundTrip)
+	route.Post("/api/v1/annotations/dto", inFlight, http.servePostAnnotated)
+	route.Get("/api/v1/annotations/inline-struct", inFlight, http.serveInlineStructResult)
+	route.Get("/api/v1/annotations/deprecated", inFlight, http.serveDeprecatedOp)
+	route.Get("/api/v1/annotations/arg-desc", inFlight, http.serveArgDesc)
+	route.Get("/api/v1/annotations/method-tags", inFlight, http.serveMethodSwaggerTags)
+	route.Get("/api/v1/annotations/inline-status", inFlight, http.serveInlineStatus)
+	route.Get("/api/v1/annotations/result-header", inFlight, http.serveResultHeader)
+	route.Get("/api/v1/annotations/result-ids-header", inFlight, http.serveResultIDsHeader)
+	route.Get("/api/v1/annotations/parse-header", inFlight, http.serveParseHeader)
 }

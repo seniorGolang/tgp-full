@@ -7,13 +7,11 @@ import (
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
-// Header — одна пара ключ/значение заголовка Kafka; порядок и дубликаты сохраняются.
 type Header struct {
 	Key   string
 	Value []byte
 }
 
-// Meta — метаданные Kafka-записи.
 type Meta struct {
 	Key       []byte
 	Headers   []Header
@@ -23,18 +21,15 @@ type Meta struct {
 	Timestamp time.Time
 }
 
-// Record — типизированная Kafka-запись.
 type Record[T any] struct {
 	Value T
 	Meta  Meta
 }
 
-// Batch — набор типизированных Kafka-записей.
 type Batch[T any] struct {
 	Records []Record[T]
 }
 
-// ResetPosition — стартовая позиция consumer, если у group нет committed offset.
 type ResetPosition int
 
 const (
@@ -42,7 +37,6 @@ const (
 	AtEnd
 )
 
-// HeaderValue возвращает первое значение заголовка с ключом key.
 func HeaderValue(meta Meta, key string) (value []byte, ok bool) {
 
 	for _, header := range meta.Headers {

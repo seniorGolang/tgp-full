@@ -20,6 +20,21 @@ export namespace dto {
     echo:boolean;
     text:string;
 }
+    export interface Composite {
+    child:Item;
+    items:dto.Item[];
+    maybe?:Item;
+    name:string;
+    tags?:string[];
+}
+    export interface ContentBlock {
+    data:string;
+    mimeType:string;
+    name:string;
+    text:string;
+    type:string;
+    uri:string;
+}
     export type Count =number;
     export interface Entity {
     count:dto.Count;
@@ -31,7 +46,7 @@ export namespace dto {
     optional?:dto.Role;
     priority:dto.Priority;
     role:dto.Role;
-    roles?:dto.Role[];
+    roles:dto.Role[];
 }
     export interface Event {
     id:string;
@@ -43,15 +58,38 @@ export namespace dto {
     name:string;
 }
     export type Priority =2 | 0 | 1;
+    export interface PromptContent {
+    text:string;
+    type:string;
+}
+    export interface PromptMsg {
+    content:PromptContent;
+    role:string;
+}
+    export interface Resource {
+    description:string;
+    mimeType:string;
+    name:string;
+    title:string;
+    uri:string;
+}
     export type Role ="admin" | "guest" | "user" | "hidden";
     export interface Sample {
     name:string;
     value:number;
 }
+    export interface ServiceStatus {
+    status:string;
+}
     export interface Tick {
     meta:string;
     price:number;
     symbol:string;
+}
+    export interface ToolIn {
+    id:string;
+    name:string;
+    region:string;
 }
 }
 export type Annotated =dto.Annotated;
@@ -59,6 +97,8 @@ export type AnnotatedInline =dto.AnnotatedInline;
 export type AttrFilter =dto.AttrFilter;
 export type ChatIn =dto.ChatIn;
 export type ChatOut =dto.ChatOut;
+export type Composite =dto.Composite;
+export type ContentBlock =dto.ContentBlock;
 export type Count =dto.Count;
 export type Entity =dto.Entity;
 export type EnumPayload =dto.EnumPayload;
@@ -66,9 +106,14 @@ export type Event =dto.Event;
 export type ID =dto.ID;
 export type Item =dto.Item;
 export type Priority =dto.Priority;
+export type PromptContent =dto.PromptContent;
+export type PromptMsg =dto.PromptMsg;
+export type Resource =dto.Resource;
 export type Role =dto.Role;
 export type Sample =dto.Sample;
+export type ServiceStatus =dto.ServiceStatus;
 export type Tick =dto.Tick;
+export type ToolIn =dto.ToolIn;
 export namespace filters {
     export interface AttrFilter {
     objects?:string[];
@@ -76,90 +121,83 @@ export namespace filters {
     subjects?:string[];
 }
 }
-// Request type for Modes.BodyHeader
 // BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
 export interface RequestModesBodyHeader {
     token:string;
     body:dto.Item;
 }
-// Response type for Modes.BodyHeader
 // BodyHeader — header в режиме body (overlay в JSON body, режим по умолчанию).
 export interface ResponseModesBodyHeader {
     ok:boolean;
 }
-// Request type for Modes.ExplicitHeader
 // ExplicitHeader — header в режиме explicit.
-// Formal exchange type, please do not delete.
 export type RequestModesExplicitHeader =Record<string, never>;
-// Response type for Modes.ExplicitHeader
 // ExplicitHeader — header в режиме explicit.
 export interface ResponseModesExplicitHeader {
     ok:boolean;
 }
-// Request type for Modes.ImplicitHeader
 // ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
-// Formal exchange type, please do not delete.
 export type RequestModesImplicitHeader =Record<string, never>;
-// Response type for Modes.ImplicitHeader
 // ImplicitHeader — header в режиме implicit (скрыт от клиентского exchange).
 export interface ResponseModesImplicitHeader {
     value:string;
 }
-// Request type for Modes.ExplicitCookie
 // ExplicitCookie — cookie в режиме explicit.
-// Formal exchange type, please do not delete.
 export type RequestModesExplicitCookie =Record<string, never>;
-// Response type for Modes.ExplicitCookie
 // ExplicitCookie — cookie в режиме explicit.
 export interface ResponseModesExplicitCookie {
     ok:boolean;
 }
-// Request type for Modes.ImplicitCookie
 // ImplicitCookie — cookie в режиме implicit.
-// Formal exchange type, please do not delete.
 export type RequestModesImplicitCookie =Record<string, never>;
-// Response type for Modes.ImplicitCookie
 // ImplicitCookie — cookie в режиме implicit.
 export interface ResponseModesImplicitCookie {
     ok:boolean;
 }
-// Request type for Modes.BodyCookie
 // BodyCookie — cookie в режиме body (overlay в JSON body).
 export interface RequestModesBodyCookie {
     ref:string;
     body:dto.Item;
 }
-// Response type for Modes.BodyCookie
 // BodyCookie — cookie в режиме body (overlay в JSON body).
 export interface ResponseModesBodyCookie {
     ok:boolean;
 }
-// Request type for Modes.ExplicitArgs
 // ExplicitArgs — query в режиме explicit.
-// Formal exchange type, please do not delete.
 export type RequestModesExplicitArgs =Record<string, never>;
-// Response type for Modes.ExplicitArgs
 // ExplicitArgs — query в режиме explicit.
 export interface ResponseModesExplicitArgs {
     value:string;
 }
-// Request type for Modes.ImplicitArgs
 // ImplicitArgs — query в режиме implicit.
-// Formal exchange type, please do not delete.
 export type RequestModesImplicitArgs =Record<string, never>;
-// Response type for Modes.ImplicitArgs
 // ImplicitArgs — query в режиме implicit.
 export interface ResponseModesImplicitArgs {
     value:string;
 }
-// Request type for Modes.BodyArgs
 // BodyArgs — query/arg в режиме body (overlay).
 export interface RequestModesBodyArgs {
     q:string;
     body:dto.Item;
 }
-// Response type for Modes.BodyArgs
 // BodyArgs — query/arg в режиме body (overlay).
 export interface ResponseModesBodyArgs {
+    ok:boolean;
+}
+// Combined — header, cookie и query в одном методе (все explicit).
+export type RequestModesCombined =Record<string, never>;
+// Combined — header, cookie и query в одном методе (все explicit).
+export interface ResponseModesCombined {
+    value:string;
+}
+// CombinedBody — header, cookie и query в body-режиме поверх JSON body.
+export interface RequestModesCombinedBody {
+    token:string;
+    session:string;
+    q:string;
+    body:dto.Item;
+}
+// CombinedBody — header, cookie и query в body-режиме поверх JSON body.
+export interface ResponseModesCombinedBody {
     ok:boolean;
 }

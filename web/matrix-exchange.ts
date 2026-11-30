@@ -20,6 +20,21 @@ export namespace dto {
     echo:boolean;
     text:string;
 }
+    export interface Composite {
+    child:Item;
+    items:dto.Item[];
+    maybe?:Item;
+    name:string;
+    tags?:string[];
+}
+    export interface ContentBlock {
+    data:string;
+    mimeType:string;
+    name:string;
+    text:string;
+    type:string;
+    uri:string;
+}
     export type Count =number;
     export interface Entity {
     count:dto.Count;
@@ -31,7 +46,7 @@ export namespace dto {
     optional?:dto.Role;
     priority:dto.Priority;
     role:dto.Role;
-    roles?:dto.Role[];
+    roles:dto.Role[];
 }
     export interface Event {
     id:string;
@@ -43,15 +58,38 @@ export namespace dto {
     name:string;
 }
     export type Priority =2 | 0 | 1;
+    export interface PromptContent {
+    text:string;
+    type:string;
+}
+    export interface PromptMsg {
+    content:PromptContent;
+    role:string;
+}
+    export interface Resource {
+    description:string;
+    mimeType:string;
+    name:string;
+    title:string;
+    uri:string;
+}
     export type Role ="admin" | "guest" | "user" | "hidden";
     export interface Sample {
     name:string;
     value:number;
 }
+    export interface ServiceStatus {
+    status:string;
+}
     export interface Tick {
     meta:string;
     price:number;
     symbol:string;
+}
+    export interface ToolIn {
+    id:string;
+    name:string;
+    region:string;
 }
 }
 export type Annotated =dto.Annotated;
@@ -59,6 +97,8 @@ export type AnnotatedInline =dto.AnnotatedInline;
 export type AttrFilter =dto.AttrFilter;
 export type ChatIn =dto.ChatIn;
 export type ChatOut =dto.ChatOut;
+export type Composite =dto.Composite;
+export type ContentBlock =dto.ContentBlock;
 export type Count =dto.Count;
 export type Entity =dto.Entity;
 export type EnumPayload =dto.EnumPayload;
@@ -66,9 +106,14 @@ export type Event =dto.Event;
 export type ID =dto.ID;
 export type Item =dto.Item;
 export type Priority =dto.Priority;
+export type PromptContent =dto.PromptContent;
+export type PromptMsg =dto.PromptMsg;
+export type Resource =dto.Resource;
 export type Role =dto.Role;
 export type Sample =dto.Sample;
+export type ServiceStatus =dto.ServiceStatus;
 export type Tick =dto.Tick;
+export type ToolIn =dto.ToolIn;
 export namespace filters {
     export interface AttrFilter {
     objects?:string[];
@@ -80,139 +125,98 @@ export namespace token {
     export type Code =string;
 }
 export type Code =token.Code;
-// Request type for Matrix.HeaderRequired
 // HeaderRequired — explicit header и dot-notation required.
-// Formal exchange type, please do not delete.
 export type RequestMatrixHeaderRequired =Record<string, never>;
-// Response type for Matrix.HeaderRequired
 // HeaderRequired — explicit header и dot-notation required.
 export interface ResponseMatrixHeaderRequired {
     ok:boolean;
 }
-// Request type for Matrix.CookieRequired
 // CookieRequired — explicit cookie и dot-notation required.
-// Formal exchange type, please do not delete.
 export type RequestMatrixCookieRequired =Record<string, never>;
-// Response type for Matrix.CookieRequired
 // CookieRequired — explicit cookie и dot-notation required.
 export interface ResponseMatrixCookieRequired {
     ok:boolean;
 }
-// Request type for Matrix.QueryOptional
 // QueryOptional — необязательный query-параметр (pointer).
 export interface RequestMatrixQueryOptional {
     filter?:string;
 }
-// Response type for Matrix.QueryOptional
 // QueryOptional — необязательный query-параметр (pointer).
 export interface ResponseMatrixQueryOptional {
     value:string;
 }
-// Request type for Matrix.QueryRequired
 // QueryRequired — обязательный query-параметр (value type).
 export interface RequestMatrixQueryRequired {
     q:string;
 }
-// Response type for Matrix.QueryRequired
 // QueryRequired — обязательный query-параметр (value type).
 export interface ResponseMatrixQueryRequired {
     value:string;
 }
-// Request type for Matrix.FormBody
 // FormBody — application/x-www-form-urlencoded и form: тег.
 export interface RequestMatrixFormBody {
     name:string;
     optionalNote?:string;
 }
-// Response type for Matrix.FormBody
 // FormBody — application/x-www-form-urlencoded и form: тег.
 export interface ResponseMatrixFormBody {
     displayName:string;
 }
-// Request type for Matrix.FormRoundTrip
 // FormRoundTrip — form request и form response.
 export interface RequestMatrixFormRoundTrip {
     name:string;
     note?:string;
 }
-// Response type for Matrix.FormRoundTrip
 // FormRoundTrip — form request и form response.
 export interface ResponseMatrixFormRoundTrip {
     displayName:string;
 }
-// Request type for Matrix.PostAnnotated
 // PostAnnotated — JSON body с аннотированным DTO.
 export interface RequestMatrixPostAnnotated {
     body:dto.Annotated;
 }
-// Response type for Matrix.PostAnnotated
 // PostAnnotated — JSON body с аннотированным DTO.
 export interface ResponseMatrixPostAnnotated {
     result:dto.Annotated;
 }
-// Request type for Matrix.InlineStructResult
 // InlineStructResult — json:inline для результата-структуры.
-// Formal exchange type, please do not delete.
 export type RequestMatrixInlineStructResult =Record<string, never>;
-// Response type for Matrix.InlineStructResult
 // InlineStructResult — json:inline для результата-структуры.
 export type ResponseMatrixInlineStructResult =dto.AnnotatedInline;
-// Request type for Matrix.DeprecatedOp
 // DeprecatedOp — устаревшая операция.
-// Formal exchange type, please do not delete.
 export type RequestMatrixDeprecatedOp =Record<string, never>;
-// Response type for Matrix.DeprecatedOp
 // DeprecatedOp — устаревшая операция.
-// Formal exchange type, please do not delete.
 export type ResponseMatrixDeprecatedOp =void;
-// Request type for Matrix.ArgDesc
 // ArgDesc — dot-notation desc на аргументе.
-// Formal exchange type, please do not delete.
 export type RequestMatrixArgDesc =Record<string, never>;
-// Response type for Matrix.ArgDesc
 // ArgDesc — dot-notation desc на аргументе.
 export interface ResponseMatrixArgDesc {
     message:string;
 }
-// Request type for Matrix.MethodSwaggerTags
 // MethodSwaggerTags — переопределение swaggerTags на уровне метода.
-// Formal exchange type, please do not delete.
 export type RequestMatrixMethodSwaggerTags =Record<string, never>;
-// Response type for Matrix.MethodSwaggerTags
 // MethodSwaggerTags — переопределение swaggerTags на уровне метода.
 export interface ResponseMatrixMethodSwaggerTags {
     tag:string;
 }
-// Request type for Matrix.InlineStatus
 // InlineStatus — enableInlineSingle для HTTP-ответа.
-// Formal exchange type, please do not delete.
 export type RequestMatrixInlineStatus =Record<string, never>;
-// Response type for Matrix.InlineStatus
 // InlineStatus — enableInlineSingle для HTTP-ответа.
 export type ResponseMatrixInlineStatus =string;
-// Request type for Matrix.ResultHeader
 // ResultHeader — результат метода маппится в response header.
-// Formal exchange type, please do not delete.
 export type RequestMatrixResultHeader =Record<string, never>;
-// Response type for Matrix.ResultHeader
 // ResultHeader — результат метода маппится в response header.
 export interface ResponseMatrixResultHeader {
     correlationId:string;
 }
-// Request type for Matrix.ResultIDsHeader
 // ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).
-// Formal exchange type, please do not delete.
 export type RequestMatrixResultIDsHeader =Record<string, never>;
-// Response type for Matrix.ResultIDsHeader
 // ResultIDsHeader — CSV список в response header (client-ts parseCSVFormValue).
 export interface ResponseMatrixResultIDsHeader {
-    ids:number[] | null;
+    ids:number[];
 }
-// Request type for Matrix.ParseHeader
 // ParseHeader — header со строгим token.Parse.
-// Formal exchange type, please do not delete.
 export type RequestMatrixParseHeader =Record<string, never>;
-// Response type for Matrix.ParseHeader
 // ParseHeader — header со строгим token.Parse.
 export interface ResponseMatrixParseHeader {
     value:string;

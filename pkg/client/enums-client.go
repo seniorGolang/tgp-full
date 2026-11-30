@@ -5,10 +5,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
-	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"demo/pkg/client/dto"
@@ -28,8 +29,8 @@ func (cli *ClientEnums) recordRPCMetrics(method string, _begin time.Time, err er
 	)
 	if err != nil {
 		success = false
-		ec, ok := err.(withErrorCode)
-		if ok {
+		var ec withErrorCode
+		if errors.As(err, &ec) {
 			errCode = ec.Code()
 		}
 	}
@@ -45,7 +46,7 @@ func (cli *ClientEnums) recordRPCMetrics(method string, _begin time.Time, err er
 	cli.metrics.RequestLatency.WithLabelValues("enums", method, successStr, errCodeStr, cli.Client.name).Observe(time.Since(_begin).Seconds())
 }
 
-// EchoPayload performs the EchoPayload operation.
+// EchoPayload — DTO с Role/Priority, *Role и []Role.
 func (cli *ClientEnums) EchoPayload(ctx context.Context, body dto.EnumPayload) (out dto.EnumPayload, err error) {
 
 	defer func(_begin time.Time) {
@@ -57,8 +58,10 @@ func (cli *ClientEnums) EchoPayload(ctx context.Context, body dto.EnumPayload) (
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "enums", "payload")
+	routePath := "/" + strings.Join([]string{"api", "v1", "enums", "payload"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "enums", "payload"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -87,7 +90,7 @@ func (cli *ClientEnums) EchoPayload(ctx context.Context, body dto.EnumPayload) (
 	return
 }
 
-// EchoRole performs the EchoRole operation.
+// EchoRole — arg и result именованного string enum.
 func (cli *ClientEnums) EchoRole(ctx context.Context, role dto.Role) (out dto.Role, err error) {
 
 	defer func(_begin time.Time) {
@@ -99,8 +102,10 @@ func (cli *ClientEnums) EchoRole(ctx context.Context, role dto.Role) (out dto.Ro
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "enums", "role")
+	routePath := "/" + strings.Join([]string{"api", "v1", "enums", "role"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "enums", "role"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request
@@ -129,7 +134,7 @@ func (cli *ClientEnums) EchoRole(ctx context.Context, role dto.Role) (out dto.Ro
 	return
 }
 
-// EchoBare performs the EchoBare operation.
+// EchoBare — голый string + sub-annotation enums (без named type).
 func (cli *ClientEnums) EchoBare(ctx context.Context, kind string) (out string, err error) {
 
 	defer func(_begin time.Time) {
@@ -141,8 +146,10 @@ func (cli *ClientEnums) EchoBare(ctx context.Context, kind string) (out string, 
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "enums", "bare")
+	routePath := "/" + strings.Join([]string{"api", "v1", "enums", "bare"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "enums", "bare"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request

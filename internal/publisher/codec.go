@@ -11,7 +11,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// codec кодирует и декодирует тело Kafka-сообщения.
 type codec interface {
 	Marshal(v any) (data []byte, err error)
 	Unmarshal(data []byte, v any) (err error)

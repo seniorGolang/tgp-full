@@ -9,6 +9,8 @@
   
 - [CborEvents](#contract-cborevents)
   
+- [DemoMCP](#contract-demomcp)
+  
 - [Enums](#contract-enums)
   
   - [POST /api/v1/enums/payload](#contract-enums-post-api-v1-enums-payload)
@@ -89,6 +91,10 @@
   
   - [POST /api/v1/modes/body-query](#contract-modes-post-api-v1-modes-body-query)
   
+  - [GET /api/v1/modes/combined](#contract-modes-get-api-v1-modes-combined)
+  
+  - [POST /api/v1/modes/combined-body](#contract-modes-post-api-v1-modes-combined-body)
+  
 - [OrderEvents](#contract-orderevents)
   
 - [Overrides](#contract-overrides)
@@ -137,6 +143,14 @@
   
   - [GET /api/v1/error](#contract-rest-get-api-v1-error)
   
+  - [GET /api/v1/error-data](#contract-rest-get-api-v1-error-data)
+  
+  - [GET /api/v1/query/scalars](#contract-rest-get-api-v1-query-scalars)
+  
+  - [GET /api/v1/query/slice](#contract-rest-get-api-v1-query-slice)
+  
+  - [GET /api/v1/item/:id/details](#contract-rest-get-api-v1-item-id-details)
+  
   - [OPTIONS /api/v1/item/options](#contract-rest-options-api-v1-item-options)
   
   - [POST /api/v1/xml/echo](#contract-rest-post-api-v1-xml-echo)
@@ -154,6 +168,12 @@
   - [ReturnsError](#contract-rpc-returnserror)
   
   - [EchoAnnotated](#contract-rpc-echoannotated)
+  
+  - [EchoComposite](#contract-rpc-echocomposite)
+  
+  - [ReturnsErrorWithData](#contract-rpc-returnserrorwithdata)
+  
+  - [ReturnsInternal](#contract-rpc-returnsinternal)
   
   - [SecretGreeting](#contract-rpc-secretgreeting)
   
@@ -180,6 +200,10 @@
   
   - [AnnotatedInline](#type-annotatedinline)
   
+  - [Composite](#type-composite)
+  
+  - [ContentBlock](#type-contentblock)
+  
   - [Entity](#type-entity)
   
   - [EnumPayload](#type-enumpayload)
@@ -187,6 +211,22 @@
   - [Event](#type-event)
   
   - [Item](#type-item)
+  
+  - [PromptMsg](#type-promptmsg)
+  
+  - [Resource](#type-resource)
+  
+  - [ServiceStatus](#type-servicestatus)
+  
+  - [ToolIn](#type-toolin)
+  
+  - [CompleteArgument](#type-completeargument)
+  
+  - [CompleteContext](#type-completecontext)
+  
+  - [Completion](#type-completion)
+  
+  - [CompletionRef](#type-completionref)
   
   
 **Вспомогательные разделы:**
@@ -537,6 +577,12 @@ BytesEvents — встроенный kafka-codec=bytes (сырое тело, б�
   
 ## CborEvents
 CborEvents — встроенный kafka-codec=cbor.
+  
+---
+<a id="contract-demomcp"></a>
+  
+## DemoMCP
+DemoMCP — полный контракт MCP 2026-07-28: все kinds и аннотации генератора.
   
 ---
 <a id="contract-enums"></a>
@@ -1387,6 +1433,69 @@ func (s *ClientModesHTTP) BodyArgs(ctx context.Context, q string, body dto.Item)
 
   
   
+<a id="contract-modes-get-api-v1-modes-combined"></a>
+  
+### GET /api/v1/modes/combined
+**Описание:** Header, cookie and query together
+  
+Combined — header, cookie и query в одном методе (все explicit).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) Combined(ctx context.Context, token string, session string, q string) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `token` | `string` |  | - |
+| `session` | `string` |  | - |
+| `q` | `string` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-modes-post-api-v1-modes-combined-body"></a>
+  
+### POST /api/v1/modes/combined-body
+**Описание:** Header, cookie and query overlay on body
+  
+CombinedBody — header, cookie и query в body-режиме поверх JSON body.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientModesHTTP) CombinedBody(ctx context.Context, token string, session string, q string, body dto.Item) (ok bool, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `token` | `string` |  | - |
+| `session` | `string` |  | - |
+| `q` | `string` |  | - |
+| `body` | `dto.Item` |  | [dto.Item](#type-item) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ok` | `bool` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
 ---
 <a id="contract-orderevents"></a>
   
@@ -1892,6 +2001,116 @@ func (s *ClientRESTHTTP) ReturnsError(ctx context.Context) (err error)
 - `NotFound`
   
   
+<a id="contract-rest-get-api-v1-error-data"></a>
+  
+### GET /api/v1/error-data
+**Описание:** ReturnsErrorData — ошибка с data (trKey/data passthrough в HTTP-ответе).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRESTHTTP) ReturnsErrorData(ctx context.Context, id string) (err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+
+  
+  
+**Возможные ошибки:**
+  
+- `Error`
+  
+  
+<a id="contract-rest-get-api-v1-query-scalars"></a>
+  
+### GET /api/v1/query/scalars
+**Описание:** QueryScalars — указательные не-строковые скаляры в query (deref внутри fmt.Sprint).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRESTHTTP) QueryScalars(ctx context.Context, count int, ratio float64, enabled bool) (out string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `count` | `int` |  | - |
+| `ratio` | `float64` |  | - |
+| `enabled` | `bool` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-rest-get-api-v1-query-slice"></a>
+  
+### GET /api/v1/query/slice
+**Описание:** QuerySlice — CSV-слайсы в query, включая внешний именованный тип элемента.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRESTHTTP) QuerySlice(ctx context.Context, ids []int64, codes []token.Code) (out string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `ids` | `[]int64` |  | - |
+| `codes` | `[]token.Code` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-rest-get-api-v1-item-id-details"></a>
+  
+### GET /api/v1/item/:id/details
+**Описание:** QueryRequiredMix — path-параметр в середине пути + required и optional query.
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRESTHTTP) QueryRequiredMix(ctx context.Context, id string, q string, limit int) (value string, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+| `q` | `string` |  | - |
+| `limit` | `int` |  | - |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `value` | `string` |  | - |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
 <a id="contract-rest-options-api-v1-item-options"></a>
   
 ### OPTIONS /api/v1/item/options
@@ -2068,6 +2287,76 @@ func (s *ClientRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (o
 | `out` | `dto.Annotated` |  | [dto.Annotated](#type-annotated) |
 | `err` | `error` | Ошибка выполнения запроса | - |
 
+  
+  
+<a id="contract-rpc-echocomposite"></a>
+  
+### EchoComposite
+**Описание:** Echo composite DTO
+  
+EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRPC) EchoComposite(ctx context.Context, payload dto.Composite) (out dto.Composite, err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `payload` | `dto.Composite` |  | [dto.Composite](#type-composite) |
+
+  
+**Возвращаемые значения:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `out` | `dto.Composite` |  | [dto.Composite](#type-composite) |
+| `err` | `error` | Ошибка выполнения запроса | - |
+
+  
+  
+<a id="contract-rpc-returnserrorwithdata"></a>
+  
+### ReturnsErrorWithData
+**Описание:** ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRPC) ReturnsErrorWithData(ctx context.Context, id string) (err error)
+```
+  
+**Параметры:**
+  
+| Имя | Тип | Описание | Ссылка на тип |
+|---------|---------|---------|---------|
+| `id` | `string` |  | - |
+
+  
+  
+**Возможные ошибки:**
+  
+- `Error`
+  
+  
+<a id="contract-rpc-returnsinternal"></a>
+  
+### ReturnsInternal
+**Описание:** ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data
+  
+**Сигнатура:**
+  
+```go
+func (s *ClientRPC) ReturnsInternal(ctx context.Context) (err error)
+```
+  
+  
+**Возможные ошибки:**
+  
+- `Error`
   
   
 <a id="contract-rpc-secretgreeting"></a>
@@ -2253,6 +2542,31 @@ YamlEvents — встроенный kafka-codec=yaml.
 | `value` | `string` | Нет | Нет | Нет | - |
 
   
+<a id="type-composite"></a>
+  
+#### Composite
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `name` | `string` | Нет | Нет | Нет | - |
+| `child` | `dto.Item` | Нет | Нет | Нет | [dto.Item](#type-item) |
+| `items` | `[]dto.Item` | Нет | Нет | Да | [dto.Item](#type-item) |
+| `maybe` | `dto.Item` | Нет | Да | Да | [dto.Item](#type-item) |
+| `tags` | `[]uid.ID` | Нет | Нет | Да | - |
+
+  
+<a id="type-contentblock"></a>
+  
+#### ContentBlock
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `type` | `string` | Нет | Нет | Нет | - |
+| `text` | `string` | Нет | Нет | Да | - |
+| `data` | `string` | Нет | Нет | Да | - |
+| `mimeType` | `string` | Нет | Нет | Да | - |
+| `uri` | `string` | Нет | Нет | Да | - |
+| `name` | `string` | Нет | Нет | Да | - |
+
+  
 <a id="type-entity"></a>
   
 #### Entity
@@ -2291,6 +2605,82 @@ YamlEvents — встроенный kafka-codec=yaml.
 |---------|---------|---------|---------|---------|---------|
 | `id` | `string` | Нет | Нет | Нет | - |
 | `name` | `string` | Нет | Нет | Нет | - |
+
+  
+<a id="type-promptmsg"></a>
+  
+#### PromptMsg
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `role` | `string` | Нет | Нет | Нет | - |
+| `content` | `dto.PromptContent` | Нет | Нет | Нет | - |
+
+  
+<a id="type-resource"></a>
+  
+#### Resource
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `uri` | `string` | Нет | Нет | Нет | - |
+| `name` | `string` | Нет | Нет | Нет | - |
+| `title` | `string` | Нет | Нет | Да | - |
+| `description` | `string` | Нет | Нет | Да | - |
+| `mimeType` | `string` | Нет | Нет | Да | - |
+
+  
+<a id="type-servicestatus"></a>
+  
+#### ServiceStatus
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `status` | `string` | Нет | Нет | Нет | - |
+
+  
+<a id="type-toolin"></a>
+  
+#### ToolIn
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `id` | `string` | Нет | Нет | Нет | - |
+| `name` | `string` | Нет | Нет | Нет | - |
+| `region` | `string` | Нет | Нет | Да | - |
+
+  
+<a id="type-completeargument"></a>
+  
+#### CompleteArgument
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `name` | `string` | Нет | Нет | Нет | - |
+| `value` | `string` | Нет | Нет | Нет | - |
+
+  
+<a id="type-completecontext"></a>
+  
+#### CompleteContext
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `arguments` | `map[string]string` | Нет | Нет | Да | - |
+
+  
+<a id="type-completion"></a>
+  
+#### Completion
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `values` | `[]string` | Нет | Нет | Нет | - |
+| `total` | `int` | Нет | Нет | Да | - |
+| `hasMore` | `bool` | Нет | Нет | Да | - |
+
+  
+<a id="type-completionref"></a>
+  
+#### CompletionRef
+| Поле | Тип | Обязательное | Nullable | Omitempty | Ссылка на тип |
+|---------|---------|---------|---------|---------|---------|
+| `type` | `string` | Нет | Нет | Нет | - |
+| `name` | `string` | Нет | Нет | Да | - |
+| `uri` | `string` | Нет | Нет | Да | - |
 
   
 ---

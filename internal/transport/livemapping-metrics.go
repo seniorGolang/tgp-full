@@ -3,6 +3,7 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -14,15 +15,14 @@ import (
 const (
 	metricServiceLiveMapping = "liveMapping"
 )
-const metricMethodLiveMappingHeaderExplicit = "headerExplicit"
 const metricMethodLiveMappingHeaderBody = "headerBody"
 const metricMethodLiveMappingHeaderImplicit = "headerImplicit"
-const metricMethodLiveMappingCookieExplicit = "cookieExplicit"
 const metricMethodLiveMappingCookieBody = "cookieBody"
 const metricMethodLiveMappingCookieImplicit = "cookieImplicit"
 const metricMethodLiveMappingQueryExplicit = "queryExplicit"
 const metricMethodLiveMappingQueryBody = "queryBody"
 const metricMethodLiveMappingQueryImplicit = "queryImplicit"
+const metricMethodLiveMappingCombined = "combined"
 
 type metricsLiveMapping struct {
 	next    contracts.LiveMapping
@@ -34,38 +34,6 @@ func metricsMiddlewareLiveMapping(next contracts.LiveMapping, metrics *Metrics) 
 		metrics: metrics,
 		next:    next,
 	}
-}
-
-func (m metricsLiveMapping) HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
-
-	defer func(_begin_ time.Time) {
-		if m.metrics == nil {
-			return
-		}
-		var (
-			success = true
-			errCode int
-		)
-		if err != nil {
-			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
-				errCode = ec.Code()
-			}
-		}
-		clientID := srvctx.GetClientID(ctx)
-		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingHeaderExplicit, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingHeaderExplicit, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
-		} else {
-			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingHeaderExplicit, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingHeaderExplicit, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
-		}
-	}(time.Now())
-
-	return m.next.HeaderExplicit(ctx, room, token, symbol)
 }
 
 func (m metricsLiveMapping) HeaderBody(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
@@ -80,9 +48,9 @@ func (m metricsLiveMapping) HeaderBody(ctx context.Context, room string, token s
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -112,9 +80,9 @@ func (m metricsLiveMapping) HeaderImplicit(ctx context.Context, room string, loc
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -132,38 +100,6 @@ func (m metricsLiveMapping) HeaderImplicit(ctx context.Context, room string, loc
 	return m.next.HeaderImplicit(ctx, room, locale, symbol)
 }
 
-func (m metricsLiveMapping) CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error) {
-
-	defer func(_begin_ time.Time) {
-		if m.metrics == nil {
-			return
-		}
-		var (
-			success = true
-			errCode int
-		)
-		if err != nil {
-			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
-				errCode = ec.Code()
-			}
-		}
-		clientID := srvctx.GetClientID(ctx)
-		if success {
-			m.metrics.RequestCount.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCookieExplicit, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCookieExplicit, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
-		} else {
-			errCodeStr := strconv.Itoa(errCode)
-			m.metrics.RequestCount.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCookieExplicit, metricSuccessFalse, errCodeStr, clientID).Add(1)
-			m.metrics.RequestLatency.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCookieExplicit, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
-		}
-	}(time.Now())
-
-	return m.next.CookieExplicit(ctx, room, session, symbol)
-}
-
 func (m metricsLiveMapping) CookieBody(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, err error) {
 
 	defer func(_begin_ time.Time) {
@@ -176,9 +112,9 @@ func (m metricsLiveMapping) CookieBody(ctx context.Context, room string, ref str
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -208,9 +144,9 @@ func (m metricsLiveMapping) CookieImplicit(ctx context.Context, room string, ses
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -240,9 +176,9 @@ func (m metricsLiveMapping) QueryExplicit(ctx context.Context, room string, filt
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -272,9 +208,9 @@ func (m metricsLiveMapping) QueryBody(ctx context.Context, room string, filter s
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -304,9 +240,9 @@ func (m metricsLiveMapping) QueryImplicit(ctx context.Context, room string, filt
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -322,4 +258,36 @@ func (m metricsLiveMapping) QueryImplicit(ctx context.Context, room string, filt
 	}(time.Now())
 
 	return m.next.QueryImplicit(ctx, room, filter, symbol)
+}
+
+func (m metricsLiveMapping) Combined(ctx context.Context, room string, token string, session string, filter string) (ticks <-chan dto.Tick, err error) {
+
+	defer func(_begin_ time.Time) {
+		if m.metrics == nil {
+			return
+		}
+		var (
+			success = true
+			errCode int
+		)
+		if err != nil {
+			success = false
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
+				errCode = ec.Code()
+			}
+		}
+		clientID := srvctx.GetClientID(ctx)
+		if success {
+			m.metrics.RequestCount.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCombined, metricSuccessTrue, metricErrCodeSuccess, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCombined, metricSuccessTrue, metricErrCodeSuccess, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		} else {
+			errCodeStr := strconv.Itoa(errCode)
+			m.metrics.RequestCount.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCombined, metricSuccessFalse, errCodeStr, clientID).Add(1)
+			m.metrics.RequestLatency.WithLabelValues(metricServiceLiveMapping, metricMethodLiveMappingCombined, metricSuccessFalse, errCodeStr, clientID).Observe(float64(time.Since(_begin_).Seconds()))
+		}
+	}(time.Now())
+
+	return m.next.Combined(ctx, room, token, session, filter)
 }

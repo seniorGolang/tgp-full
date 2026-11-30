@@ -4,34 +4,13 @@ package transport
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"time"
 
 	"demo/contracts/dto"
 	"demo/internal/transport/stream"
-	"github.com/gofiber/contrib/websocket"
+	"github.com/gofiber/contrib/v3/websocket"
 )
-
-type wsLiveMappingConn struct {
-	c *websocket.Conn
-}
-
-func (conn *wsLiveMappingConn) ReadJSON(value any) (err error) {
-	return conn.c.ReadJSON(value)
-}
-
-func (conn *wsLiveMappingConn) WriteJSON(value any) (err error) {
-	return conn.c.WriteJSON(value)
-}
-
-func (conn *wsLiveMappingConn) SetWriteDeadline(deadline time.Time) (err error) {
-	return conn.c.SetWriteDeadline(deadline)
-}
-
-func (conn *wsLiveMappingConn) Close() (err error) {
-	return conn.c.Close()
-}
 
 func (http *httpLiveMapping) serveWS(conn *websocket.Conn) {
 	if http.srv != nil {
@@ -40,12 +19,24 @@ func (http *httpLiveMapping) serveWS(conn *websocket.Conn) {
 			conn.SetReadLimit(http.srv.maxWSMessageSize)
 		}
 	}
+	if http.srv != nil && http.srv.wsOriginSame {
+		origin := conn.Headers("Origin")
+		if origin != "" {
+			host := conn.Headers("X-Forwarded-Host")
+			if host == "" {
+				host = conn.Headers("Host")
+			}
+			if !wsOriginMatches(origin, host) {
+				_ = conn.Close()
+				return
+			}
+		}
+	}
 	handlers := map[string]stream.Handler{
+		"livemapping.combined":       http.streamCombined,
 		"livemapping.cookiebody":     http.streamCookieBody,
-		"livemapping.cookieexplicit": http.streamCookieExplicit,
 		"livemapping.cookieimplicit": http.streamCookieImplicit,
 		"livemapping.headerbody":     http.streamHeaderBody,
-		"livemapping.headerexplicit": http.streamHeaderExplicit,
 		"livemapping.headerimplicit": http.streamHeaderImplicit,
 		"livemapping.querybody":      http.streamQueryBody,
 		"livemapping.queryexplicit":  http.streamQueryExplicit,
@@ -68,21 +59,9 @@ func (http *httpLiveMapping) serveWS(conn *websocket.Conn) {
 	}
 	overlay := map[string]string{}
 	overlay["X-Map-Locale"] = strings.Clone(conn.Headers("X-Map-Locale"))
-	if overlay["X-Map-Locale"] == "" {
-		overlay["X-Map-Locale"] = strings.Clone(conn.Query("X-Map-Locale"))
-	}
 	overlay["X-Map-Token"] = strings.Clone(conn.Headers("X-Map-Token"))
-	if overlay["X-Map-Token"] == "" {
-		overlay["X-Map-Token"] = strings.Clone(conn.Query("X-Map-Token"))
-	}
 	overlay["LiveRef"] = strings.Clone(conn.Cookies("LiveRef"))
-	if overlay["LiveRef"] == "" {
-		overlay["LiveRef"] = strings.Clone(conn.Query("LiveRef"))
-	}
 	overlay["LiveSession"] = strings.Clone(conn.Cookies("LiveSession"))
-	if overlay["LiveSession"] == "" {
-		overlay["LiveSession"] = strings.Clone(conn.Query("LiveSession"))
-	}
 	overlay["filter"] = strings.Clone(conn.Query("filter"))
 	overlay["room"] = strings.Clone(conn.Params("room"))
 	ctx := context.WithValue(sessionCtx, stream.KeyOverlay, overlay)
@@ -90,55 +69,25 @@ func (http *httpLiveMapping) serveWS(conn *websocket.Conn) {
 	writeTimeout := time.Duration(0)
 	if http.srv != nil {
 		maxOpenStreams = http.srv.maxOpenStreams
-		writeTimeout = http.srv.streamWriteTimeout
+		writeTimeout = http.srv.effectiveStreamWriteTimeout()
 	}
-	session := stream.NewSession(&wsLiveMappingConn{c: conn}, handlers, maxOpenStreams, writeTimeout)
+	session := stream.NewSession(&wsConn{c: conn}, handlers, maxOpenStreams, writeTimeout)
 	streamID := uint64(0)
 	if http.srv != nil {
 		streamID = http.srv.registerStream(session)
 		defer http.srv.unregisterStream(streamID)
 	}
-	session.Serve(ctx)
-}
-
-func (http *httpLiveMapping) streamHeaderExplicit(ctx context.Context, requestBase stream.Message, session *stream.Session) (result json.RawMessage, err error) {
-	var request requestLiveMappingHeaderExplicit
-	if len(requestBase.Params) > 0 {
-		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
-		}
-	}
-
-	overlayVal := ctx.Value(stream.KeyOverlay)
-	if overlayVal != nil {
-		if overlay, ok := overlayVal.(map[string]string); ok {
-
-			if _token_ := overlay["X-Map-Token"]; _token_ != "" {
-				request.Token = _token_
-			}
-
-			if _room_ := overlay["room"]; _room_ != "" {
-				request.Room = _room_
-			}
-
-		}
-	}
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.HeaderExplicit(ctx, request.Room, request.Token, request.Symbol)
-	if err != nil {
-		return nil, err
-	}
-	if err = stream.PumpOutTyped[dto.Tick](ctx, session, requestBase.ID, ticks); err != nil {
-		return nil, err
-	}
-	return stream.EmptyResult(), nil
+	session.ServeLive(ctx, 0)
 }
 
 func (http *httpLiveMapping) streamHeaderBody(ctx context.Context, requestBase stream.Message, session *stream.Session) (result json.RawMessage, err error) {
 	var request requestLiveMappingHeaderBody
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -157,7 +106,7 @@ func (http *httpLiveMapping) streamHeaderBody(ctx context.Context, requestBase s
 		}
 	}
 	var ticks <-chan dto.Tick
-	ticks, err = http.svc.HeaderBody(ctx, request.Room, request.Token, request.Symbol)
+	ticks, err = http.svc.headerBody(ctx, request.Room, request.Token, request.Symbol)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +120,10 @@ func (http *httpLiveMapping) streamHeaderImplicit(ctx context.Context, requestBa
 	var request requestLiveMappingHeaderImplicit
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -190,40 +142,7 @@ func (http *httpLiveMapping) streamHeaderImplicit(ctx context.Context, requestBa
 		}
 	}
 	var ticks <-chan dto.Tick
-	ticks, err = http.svc.HeaderImplicit(ctx, request.Room, request.Locale, request.Symbol)
-	if err != nil {
-		return nil, err
-	}
-	if err = stream.PumpOutTyped[dto.Tick](ctx, session, requestBase.ID, ticks); err != nil {
-		return nil, err
-	}
-	return stream.EmptyResult(), nil
-}
-
-func (http *httpLiveMapping) streamCookieExplicit(ctx context.Context, requestBase stream.Message, session *stream.Session) (result json.RawMessage, err error) {
-	var request requestLiveMappingCookieExplicit
-	if len(requestBase.Params) > 0 {
-		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
-		}
-	}
-
-	overlayVal := ctx.Value(stream.KeyOverlay)
-	if overlayVal != nil {
-		if overlay, ok := overlayVal.(map[string]string); ok {
-
-			if _session_ := overlay["LiveSession"]; _session_ != "" {
-				request.Session = _session_
-			}
-
-			if _room_ := overlay["room"]; _room_ != "" {
-				request.Room = _room_
-			}
-
-		}
-	}
-	var ticks <-chan dto.Tick
-	ticks, err = http.svc.CookieExplicit(ctx, request.Room, request.Session, request.Symbol)
+	ticks, err = http.svc.headerImplicit(ctx, request.Room, request.Locale, request.Symbol)
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +156,10 @@ func (http *httpLiveMapping) streamCookieBody(ctx context.Context, requestBase s
 	var request requestLiveMappingCookieBody
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -256,7 +178,7 @@ func (http *httpLiveMapping) streamCookieBody(ctx context.Context, requestBase s
 		}
 	}
 	var ticks <-chan dto.Tick
-	ticks, err = http.svc.CookieBody(ctx, request.Room, request.Ref, request.Symbol)
+	ticks, err = http.svc.cookieBody(ctx, request.Room, request.Ref, request.Symbol)
 	if err != nil {
 		return nil, err
 	}
@@ -270,7 +192,10 @@ func (http *httpLiveMapping) streamCookieImplicit(ctx context.Context, requestBa
 	var request requestLiveMappingCookieImplicit
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -289,7 +214,7 @@ func (http *httpLiveMapping) streamCookieImplicit(ctx context.Context, requestBa
 		}
 	}
 	var ticks <-chan dto.Tick
-	ticks, err = http.svc.CookieImplicit(ctx, request.Room, request.Session, request.Symbol)
+	ticks, err = http.svc.cookieImplicit(ctx, request.Room, request.Session, request.Symbol)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +228,10 @@ func (http *httpLiveMapping) streamQueryExplicit(ctx context.Context, requestBas
 	var request requestLiveMappingQueryExplicit
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -322,7 +250,7 @@ func (http *httpLiveMapping) streamQueryExplicit(ctx context.Context, requestBas
 		}
 	}
 	var ticks <-chan dto.Tick
-	ticks, err = http.svc.QueryExplicit(ctx, request.Room, request.Filter, request.Symbol)
+	ticks, err = http.svc.queryExplicit(ctx, request.Room, request.Filter, request.Symbol)
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +264,10 @@ func (http *httpLiveMapping) streamQueryBody(ctx context.Context, requestBase st
 	var request requestLiveMappingQueryBody
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -355,7 +286,7 @@ func (http *httpLiveMapping) streamQueryBody(ctx context.Context, requestBase st
 		}
 	}
 	var ticks <-chan dto.Tick
-	ticks, err = http.svc.QueryBody(ctx, request.Room, request.Filter, request.Symbol)
+	ticks, err = http.svc.queryBody(ctx, request.Room, request.Filter, request.Symbol)
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +300,10 @@ func (http *httpLiveMapping) streamQueryImplicit(ctx context.Context, requestBas
 	var request requestLiveMappingQueryImplicit
 	if len(requestBase.Params) > 0 {
 		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
-			return nil, fmt.Errorf("invalid params: %w", err)
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
 		}
 	}
 
@@ -388,7 +322,51 @@ func (http *httpLiveMapping) streamQueryImplicit(ctx context.Context, requestBas
 		}
 	}
 	var ticks <-chan dto.Tick
-	ticks, err = http.svc.QueryImplicit(ctx, request.Room, request.Filter, request.Symbol)
+	ticks, err = http.svc.queryImplicit(ctx, request.Room, request.Filter, request.Symbol)
+	if err != nil {
+		return nil, err
+	}
+	if err = stream.PumpOutTyped[dto.Tick](ctx, session, requestBase.ID, ticks); err != nil {
+		return nil, err
+	}
+	return stream.EmptyResult(), nil
+}
+
+func (http *httpLiveMapping) streamCombined(ctx context.Context, requestBase stream.Message, session *stream.Session) (result json.RawMessage, err error) {
+	var request requestLiveMappingCombined
+	if len(requestBase.Params) > 0 {
+		if err = json.Unmarshal(requestBase.Params, &request); err != nil {
+			return nil, &stream.Error{
+				Code:    stream.InvalidParamsError,
+				Message: "invalid params: " + err.Error(),
+			}
+		}
+	}
+
+	overlayVal := ctx.Value(stream.KeyOverlay)
+	if overlayVal != nil {
+		if overlay, ok := overlayVal.(map[string]string); ok {
+
+			if _token_ := overlay["X-Map-Token"]; _token_ != "" {
+				request.Token = _token_
+			}
+
+			if _session_ := overlay["LiveSession"]; _session_ != "" {
+				request.Session = _session_
+			}
+
+			if _filter_ := overlay["filter"]; _filter_ != "" {
+				request.Filter = _filter_
+			}
+
+			if _room_ := overlay["room"]; _room_ != "" {
+				request.Room = _room_
+			}
+
+		}
+	}
+	var ticks <-chan dto.Tick
+	ticks, err = http.svc.combined(ctx, request.Room, request.Token, request.Session, request.Filter)
 	if err != nil {
 		return nil, err
 	}

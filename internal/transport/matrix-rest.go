@@ -2,41 +2,24 @@
 package transport
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/url"
-	"strconv"
 	"strings"
 
 	"demo/internal/transport/srvctx"
 	"demo/pkg/token"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
-func (http *httpMatrix) headerRequired(ctx context.Context, request requestMatrixHeaderRequired) (response responseMatrixHeaderRequired, err error) {
+func (http *httpMatrix) serveHeaderRequired(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "matrix", "headerRequired")
-
-	if response.Ok, err = http.svc.HeaderRequired(ctx, request.Token); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpMatrix) serveHeaderRequired(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixHeaderRequired
 
@@ -46,48 +29,26 @@ func (http *httpMatrix) serveHeaderRequired(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseMatrixHeaderRequired
-	response, err = http.headerRequired(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) cookieRequired(ctx context.Context, request requestMatrixCookieRequired) (response responseMatrixCookieRequired, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "cookieRequired")
-
-	if response.Ok, err = http.svc.CookieRequired(ctx, request.Session); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "headerRequired")
+	if response.Ok, err = http.svc.headerRequired(ctx, request.Token); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveCookieRequired(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveCookieRequired(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixCookieRequired
 
@@ -97,48 +58,26 @@ func (http *httpMatrix) serveCookieRequired(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseMatrixCookieRequired
-	response, err = http.cookieRequired(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) queryOptional(ctx context.Context, request requestMatrixQueryOptional) (response responseMatrixQueryOptional, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "queryOptional")
-
-	if response.Value, err = http.svc.QueryOptional(ctx, request.Filter); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "cookieRequired")
+	if response.Ok, err = http.svc.cookieRequired(ctx, request.Session); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveQueryOptional(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveQueryOptional(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixQueryOptional
 
@@ -148,48 +87,26 @@ func (http *httpMatrix) serveQueryOptional(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseMatrixQueryOptional
-	response, err = http.queryOptional(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) queryRequired(ctx context.Context, request requestMatrixQueryRequired) (response responseMatrixQueryRequired, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "queryRequired")
-
-	if response.Value, err = http.svc.QueryRequired(ctx, request.Q); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "queryOptional")
+	if response.Value, err = http.svc.queryOptional(ctx, request.Filter); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveQueryRequired(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveQueryRequired(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixQueryRequired
 
@@ -199,348 +116,197 @@ func (http *httpMatrix) serveQueryRequired(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseMatrixQueryRequired
-	response, err = http.queryRequired(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) formBody(ctx context.Context, request requestMatrixFormBody) (response responseMatrixFormBody, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "formBody")
-
-	if response.DisplayName, err = http.svc.FormBody(ctx, request.Name, request.OptionalNote); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "queryRequired")
+	if response.Value, err = http.svc.queryRequired(ctx, request.Q); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveFormBody(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveFormBody(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixFormBody
+	if !contentTypeIs(ftx, "application/x-www-form-urlencoded") {
+		return sendUnsupportedMediaType(ftx, clientID)
+	}
 	if cl := int64(ftx.Request().Header.ContentLength()); cl > bodyLimit(ftx) {
 		err = errBodyTooLarge
-	} else if err = ftx.BodyParser(&request); err != nil {
+	} else if err = ftx.Bind().Body(&request); err != nil {
 	}
 	if err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	var response responseMatrixFormBody
-	response, err = http.formBody(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "matrix", "formBody")
+	if response.DisplayName, err = http.svc.formBody(ctx, request.Name, request.OptionalNote); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		return sendResponse(ftx, response)
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }
-func (http *httpMatrix) formRoundTrip(ctx context.Context, request requestMatrixFormRoundTrip) (response responseMatrixFormRoundTrip, err error) {
+func (http *httpMatrix) serveFormRoundTrip(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "matrix", "formRoundTrip")
-
-	if response.DisplayName, err = http.svc.FormRoundTrip(ctx, request.Name, request.Note); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpMatrix) serveFormRoundTrip(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixFormRoundTrip
+	if !contentTypeIs(ftx, "application/x-www-form-urlencoded") {
+		return sendUnsupportedMediaType(ftx, clientID)
+	}
 	if cl := int64(ftx.Request().Header.ContentLength()); cl > bodyLimit(ftx) {
 		err = errBodyTooLarge
-	} else if err = ftx.BodyParser(&request); err != nil {
+	} else if err = ftx.Bind().Body(&request); err != nil {
 	}
 	if err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	var response responseMatrixFormRoundTrip
-	response, err = http.formRoundTrip(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		{
-			ftx.Response().Header.SetContentType("application/x-www-form-urlencoded")
-			v := make(url.Values)
-			v.Set("displayName", fmt.Sprint(response.DisplayName))
-			_, err = io.WriteString(ftx.Response().BodyWriter(), v.Encode())
-			if err != nil {
-				if logger := srvctx.FromCtx[*slog.Logger](ftx.UserContext()); logger != nil {
-					logger.Error("response encode error", slog.Any("error", err))
-				}
-				ftx.Status(fiber.StatusInternalServerError)
-				return err
-			}
-			return nil
-		}
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) postAnnotated(ctx context.Context, request requestMatrixPostAnnotated) (response responseMatrixPostAnnotated, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "postAnnotated")
-
-	if response.Result, err = http.svc.PostAnnotated(ctx, request.Body); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "formRoundTrip")
+	if response.DisplayName, err = http.svc.formRoundTrip(ctx, request.Name, request.Note); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) servePostAnnotated(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
+		ftx.Response().Header.SetContentType("application/x-www-form-urlencoded")
+		v := make(url.Values)
+		v.Set("displayName", fmt.Sprint(response.DisplayName))
+		_, err = io.WriteString(ftx.Response().BodyWriter(), v.Encode())
+		if err != nil {
+			if logger := srvctx.FromCtx[*slog.Logger](ftx.Context()); logger != nil {
+				logger.Error("response encode error", slog.Any("error", err))
 			}
-		}()
+			ftx.Status(fiber.StatusInternalServerError)
+			return err
+		}
+		return nil
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) servePostAnnotated(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixPostAnnotated
 	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	var response responseMatrixPostAnnotated
-	response, err = http.postAnnotated(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) inlineStructResult(ctx context.Context, request requestMatrixInlineStructResult) (response responseMatrixInlineStructResult, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "inlineStructResult")
-
-	if response.AnnotatedInline, err = http.svc.InlineStructResult(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "postAnnotated")
+	if response.Result, err = http.svc.postAnnotated(ctx, request.Body); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveInlineStructResult(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestMatrixInlineStructResult
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveInlineStructResult(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseMatrixInlineStructResult
-	response, err = http.inlineStructResult(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) deprecatedOp(ctx context.Context, request requestMatrixDeprecatedOp) (response responseMatrixDeprecatedOp, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "deprecatedOp")
-
-	if err = http.svc.DeprecatedOp(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "inlineStructResult")
+	if response.AnnotatedInline, err = http.svc.inlineStructResult(ctx); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveDeprecatedOp(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestMatrixDeprecatedOp
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveDeprecatedOp(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseMatrixDeprecatedOp
-	response, err = http.deprecatedOp(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) argDesc(ctx context.Context, request requestMatrixArgDesc) (response responseMatrixArgDesc, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "argDesc")
-
-	if response.Message, err = http.svc.ArgDesc(ctx, request.Token); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "deprecatedOp")
+	if err = http.svc.deprecatedOp(ctx); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveArgDesc(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
+	}
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveArgDesc(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixArgDesc
 
@@ -550,196 +316,108 @@ func (http *httpMatrix) serveArgDesc(ftx *fiber.Ctx) (err error) {
 	}
 
 	var response responseMatrixArgDesc
-	response, err = http.argDesc(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) methodSwaggerTags(ctx context.Context, request requestMatrixMethodSwaggerTags) (response responseMatrixMethodSwaggerTags, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "methodSwaggerTags")
-
-	if response.Tag, err = http.svc.MethodSwaggerTags(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "argDesc")
+	if response.Message, err = http.svc.argDesc(ctx, request.Token); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveMethodSwaggerTags(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestMatrixMethodSwaggerTags
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveMethodSwaggerTags(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseMatrixMethodSwaggerTags
-	response, err = http.methodSwaggerTags(ftx.UserContext(), request)
-	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
-		}
-
-		return sendResponse(ftx, response)
-	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
-}
-func (http *httpMatrix) inlineStatus(ctx context.Context, request requestMatrixInlineStatus) (response responseMatrixInlineStatus, err error) {
-
-	ctx = withMethodLogger(ctx, "matrix", "inlineStatus")
-
-	if response.Status, err = http.svc.InlineStatus(ctx); err != nil {
+	ctx := withMethodLogger(ftx.Context(), "matrix", "methodSwaggerTags")
+	if response.Tag, err = http.svc.methodSwaggerTags(ctx); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveInlineStatus(ftx *fiber.Ctx) (err error) {
+	if err == nil {
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
+		}
 
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+		return sendResponse(ftx, response)
 	}
-	var request requestMatrixInlineStatus
+	return restErrorResponse(ftx, clientID, err)
+}
+func (http *httpMatrix) serveInlineStatus(ftx fiber.Ctx) (err error) {
+
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
 	var response responseMatrixInlineStatus
-	response, err = http.inlineStatus(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "matrix", "inlineStatus")
+	if response.Status, err = http.svc.inlineStatus(ctx); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		return sendResponse(ftx, response.Status)
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }
-func (http *httpMatrix) resultHeader(ctx context.Context, request requestMatrixResultHeader) (response responseMatrixResultHeader, err error) {
+func (http *httpMatrix) serveResultHeader(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "matrix", "resultHeader")
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
-	if response.CorrelationId, err = http.svc.ResultHeader(ctx); err != nil {
+	var response responseMatrixResultHeader
+	ctx := withMethodLogger(ftx.Context(), "matrix", "resultHeader")
+	if response.CorrelationId, err = http.svc.resultHeader(ctx); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveResultHeader(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
-	}
-	var request requestMatrixResultHeader
-
-	var response responseMatrixResultHeader
-	response, err = http.resultHeader(ftx.UserContext(), request)
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		ftx.Set("X-Correlation-Id", response.CorrelationId)
 		return sendResponse(ftx, response)
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }
-func (http *httpMatrix) resultIDsHeader(ctx context.Context, request requestMatrixResultIDsHeader) (response responseMatrixResultIDsHeader, err error) {
+func (http *httpMatrix) serveResultIDsHeader(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "matrix", "resultIDsHeader")
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
+	}
 
-	if response.Ids, err = http.svc.ResultIDsHeader(ctx); err != nil {
+	var response responseMatrixResultIDsHeader
+	ctx := withMethodLogger(ftx.Context(), "matrix", "resultIDsHeader")
+	if response.Ids, err = http.svc.resultIDsHeader(ctx); err != nil {
 		if http.errorHandler != nil {
 			err = http.errorHandler(err)
 		}
 	}
-	return
-}
-func (http *httpMatrix) serveResultIDsHeader(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
-	}
-	var request requestMatrixResultIDsHeader
-
-	var response responseMatrixResultIDsHeader
-	response, err = http.resultIDsHeader(ftx.UserContext(), request)
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		ftx.Set("X-Item-Ids", func() string {
@@ -751,70 +429,36 @@ func (http *httpMatrix) serveResultIDsHeader(ftx *fiber.Ctx) (err error) {
 		}())
 		return sendResponse(ftx, response)
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }
-func (http *httpMatrix) parseHeader(ctx context.Context, request requestMatrixParseHeader) (response responseMatrixParseHeader, err error) {
+func (http *httpMatrix) serveParseHeader(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "matrix", "parseHeader")
-
-	if response.Value, err = http.svc.ParseHeader(ctx, request.Code); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpMatrix) serveParseHeader(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestMatrixParseHeader
 
 	if _code_b := ftx.Request().Header.Peek("X-Parse-Code"); _code_b != nil {
 		_code_ := string(_code_b)
 		if request.Code, err = token.Parse(_code_); err != nil {
-			ftx.Status(fiber.StatusBadRequest)
-			return sendResponse(ftx, "http header could not be decoded: "+err.Error())
+			return sendBadRequest(ftx, clientID, err)
 		}
 	}
 
 	var response responseMatrixParseHeader
-	response, err = http.parseHeader(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "matrix", "parseHeader")
+	if response.Value, err = http.svc.parseHeader(ctx, request.Code); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		return sendResponse(ftx, response)
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }

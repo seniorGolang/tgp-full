@@ -3,21 +3,18 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpREST struct {
 	errorHandler ErrorHandler
 	svc          *serverREST
-	base         contracts.REST
+	srv          *Server
 }
 
 func newREST(svcREST contracts.REST) (srv *httpREST) {
 
-	srv = &httpREST{
-		base: svcREST,
-		svc:  newServerREST(svcREST),
-	}
+	srv = &httpREST{svc: newServerREST(svcREST)}
 	return
 }
 
@@ -25,47 +22,33 @@ func (http *httpREST) Service() *serverREST {
 	return http.svc
 }
 
-func (http *httpREST) WithLog() *httpREST {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpREST) WithTrace() *httpREST {
-	http.svc.WithTrace()
-	return http
-}
-
-func (http *httpREST) WithMetrics(metrics *Metrics) *httpREST {
-	http.svc.WithMetrics(metrics)
-	return http
-}
-
 func (http *httpREST) WithErrorHandler(handler ErrorHandler) *httpREST {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpREST) WithRedirect() *httpREST {
-	return http
-}
-
 func (http *httpREST) SetRoutes(route *fiber.App) {
-	route.Get("/api/v1/item/:id", http.serveGetByPath)
-	route.Get("/api/v1/REST/getByQuery", http.serveGetByQuery)
-	route.Post("/api/v1/item", http.servePostBody)
-	route.Put("/api/v1/item/:id", http.servePut)
-	route.Patch("/api/v1/REST/patch", http.servePatch)
-	route.Delete("/api/v1/item/:id", http.serveDelete)
-	route.Get("/api/v1/with-header", http.serveGetWithHeader)
-	route.Get("/api/v1/with-cookie", http.serveGetWithCookie)
-	route.Post("/api/v1/stream/upload", http.serveUpload)
-	route.Get("/api/v1/stream/download", http.serveDownload)
-	route.Post("/api/v1/stream/pipe", http.servePipe)
-	route.Post("/api/v1/upload", http.serveMultipartUpload)
-	route.Post("/api/v1/upload-multi", http.serveMultipartUploadMulti)
-	route.Get("/api/v1/download-multi", http.serveDownloadMultipart)
-	route.Post("/api/v1/created", http.servePostWithSuccess)
-	route.Get("/api/v1/error", http.serveReturnsError)
-	route.Options("/api/v1/item/options", http.serveOptionsProbe)
-	route.Post("/api/v1/xml/echo", http.serveXmlRoundTrip)
+	inFlight := http.srv.inFlightMiddleware
+	route.Get("/api/v1/item/:id", inFlight, http.serveGetByPath)
+	route.Get("/api/v1/REST/getByQuery", inFlight, http.serveGetByQuery)
+	route.Post("/api/v1/item", inFlight, http.servePostBody)
+	route.Put("/api/v1/item/:id", inFlight, http.servePut)
+	route.Patch("/api/v1/REST/patch", inFlight, http.servePatch)
+	route.Delete("/api/v1/item/:id", inFlight, http.serveDelete)
+	route.Get("/api/v1/with-header", inFlight, http.serveGetWithHeader)
+	route.Get("/api/v1/with-cookie", inFlight, http.serveGetWithCookie)
+	route.Post("/api/v1/stream/upload", inFlight, http.serveUpload)
+	route.Get("/api/v1/stream/download", inFlight, http.serveDownload)
+	route.Post("/api/v1/stream/pipe", inFlight, http.servePipe)
+	route.Post("/api/v1/upload", inFlight, http.serveMultipartUpload)
+	route.Post("/api/v1/upload-multi", inFlight, http.serveMultipartUploadMulti)
+	route.Get("/api/v1/download-multi", inFlight, http.serveDownloadMultipart)
+	route.Post("/api/v1/created", inFlight, http.servePostWithSuccess)
+	route.Get("/api/v1/error", inFlight, http.serveReturnsError)
+	route.Get("/api/v1/error-data", inFlight, http.serveReturnsErrorData)
+	route.Get("/api/v1/query/scalars", inFlight, http.serveQueryScalars)
+	route.Get("/api/v1/query/slice", inFlight, http.serveQuerySlice)
+	route.Get("/api/v1/item/:id/details", inFlight, http.serveQueryRequiredMix)
+	route.Options("/api/v1/item/options", inFlight, http.serveOptionsProbe)
+	route.Post("/api/v1/xml/echo", inFlight, http.serveXmlRoundTrip)
 }

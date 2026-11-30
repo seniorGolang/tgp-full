@@ -9,9 +9,11 @@ import (
 	"io"
 	"log/slog"
 	"runtime/debug"
+	"strconv"
+	"strings"
 
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 func ensureBodyReader(r io.Reader) io.Reader {
@@ -55,15 +57,15 @@ func limitBodyReader(r io.Reader, limit int64) io.Reader {
 	}
 }
 
-func decodeBodyReader(ftx *fiber.Ctx) io.Reader {
-	return limitBodyReader(ensureBodyReader(ftx.Context().RequestBodyStream()), bodyLimit(ftx))
+func decodeBodyReader(ftx fiber.Ctx) io.Reader {
+	return limitBodyReader(ensureBodyReader(ftx.RequestCtx().RequestBodyStream()), bodyLimit(ftx))
 }
 
-func streamBodyReader(ftx *fiber.Ctx) io.Reader {
-	return limitBodyReader(ensureBodyReader(ftx.Context().RequestBodyStream()), streamBodyLimit(ftx))
+func streamBodyReader(ftx fiber.Ctx) io.Reader {
+	return limitBodyReader(ensureBodyReader(ftx.RequestCtx().RequestBodyStream()), streamBodyLimit(ftx))
 }
 
-func bodyLimit(ftx *fiber.Ctx) (limit int64) {
+func bodyLimit(ftx fiber.Ctx) (limit int64) {
 	limit = defaultBodyLimit
 	if server, ok := ftx.Locals("server").(*Server); ok {
 		limit = int64(server.config.BodyLimit)
@@ -71,12 +73,78 @@ func bodyLimit(ftx *fiber.Ctx) (limit int64) {
 	return
 }
 
-func streamBodyLimit(ftx *fiber.Ctx) (limit int64) {
+func streamBodyLimit(ftx fiber.Ctx) (limit int64) {
 	limit = defaultBodyLimit
 	if server, ok := ftx.Locals("server").(*Server); ok {
 		limit = server.maxStreamBodySize
 	}
 	return
+}
+
+func contentTypeIs(ftx fiber.Ctx, mimes ...string) (ok bool) {
+	ct := ftx.Get("Content-Type")
+	if i := strings.IndexByte(ct, uint8(0x3b)); i >= 0 {
+		ct = strings.TrimSpace(ct[:i])
+	}
+	for _, mime := range mimes {
+		if strings.EqualFold(ct, mime) {
+			ok = true
+			return
+		}
+	}
+	return
+}
+
+func observeEntry(ftx fiber.Ctx, clientID string, transport string) (done func()) {
+	server, _ := ftx.Locals("server").(*Server)
+	if server == nil || server.metrics == nil {
+		return
+	}
+	done = func() {
+		status := ftx.Response().StatusCode()
+		if status >= 200 && status < 300 {
+			server.metrics.EntryRequestsTotal.WithLabelValues(transport, "ok", clientID).Inc()
+		} else {
+			server.metrics.EntryRequestsTotal.WithLabelValues(transport, strconv.Itoa(status), clientID).Inc()
+		}
+	}
+	return
+}
+
+func countErrorResponse(ftx fiber.Ctx, clientID string, transport string, statusCode int) {
+	server, _ := ftx.Locals("server").(*Server)
+	if server == nil || server.metrics == nil {
+		return
+	}
+	server.metrics.ErrorResponsesTotal.WithLabelValues(transport, strconv.Itoa(statusCode), clientID).Inc()
+}
+
+func restErrorResponse(ftx fiber.Ctx, clientID string, requestErr error) (err error) {
+	statusCode := fiber.StatusInternalServerError
+	var dual wireExternal
+	if errors.As(requestErr, &dual) {
+		requestErr = dual.ExternalError()
+	}
+	var out any = requestErr
+	var coder withErrorCode
+	if errors.As(requestErr, &coder) {
+		statusCode = coder.Code()
+		out = coder
+	}
+	ftx.Status(statusCode)
+	countErrorResponse(ftx, clientID, "rest", statusCode)
+	return sendResponse(ftx, out)
+}
+
+func sendBadRequest(ftx fiber.Ctx, clientID string, cause error) (err error) {
+	if logger := srvctx.FromCtx[*slog.Logger](ftx.Context()); logger != nil {
+		logger.Error("rest request decode failed", slog.Any("error", cause))
+	}
+	return restErrorResponse(ftx, clientID, errBadRequestData("bad request"))
+}
+
+func sendUnsupportedMediaType(ftx fiber.Ctx, clientID string) (err error) {
+	return restErrorResponse(ftx, clientID, errUnsupportedMediaType())
 }
 
 const logLevelHeader = "X-Log-Level"
@@ -113,8 +181,8 @@ func (srv *Server) requestLogger(ctx context.Context) (log *slog.Logger) {
 	return log
 }
 
-func (srv *Server) setLogger(ftx *fiber.Ctx) error {
-	ctx := ftx.UserContext()
+func (srv *Server) setLogger(ftx fiber.Ctx) error {
+	ctx := ftx.Context()
 	if srvctx.FromCtx[*slog.Logger](ctx) != nil {
 		return ftx.Next()
 	}
@@ -123,7 +191,7 @@ func (srv *Server) setLogger(ftx *fiber.Ctx) error {
 		levelName = ftx.Get(logLevelHeader)
 	}
 	if levelName == "" {
-		ftx.SetUserContext(srvctx.WithCtx[*slog.Logger](ctx, srv.requestLogger(ctx)))
+		ftx.SetContext(srvctx.WithCtx[*slog.Logger](ctx, srv.requestLogger(ctx)))
 		return ftx.Next()
 	}
 	var level slog.Level
@@ -137,7 +205,7 @@ func (srv *Server) setLogger(ftx *fiber.Ctx) error {
 	case "error", "ERROR":
 		level = slog.LevelError
 	default:
-		ftx.SetUserContext(srvctx.WithCtx[*slog.Logger](ctx, srv.requestLogger(ctx)))
+		ftx.SetContext(srvctx.WithCtx[*slog.Logger](ctx, srv.requestLogger(ctx)))
 		return ftx.Next()
 	}
 	levelVar := new(slog.LevelVar)
@@ -148,12 +216,11 @@ func (srv *Server) setLogger(ftx *fiber.Ctx) error {
 		handler: baseHandler,
 		level:   levelVar,
 	})
-	ftx.SetUserContext(srvctx.WithCtx[*slog.Logger](ctx, levelLogger))
+	ftx.SetContext(srvctx.WithCtx[*slog.Logger](ctx, levelLogger))
 	return ftx.Next()
 }
 
-func recoverHandler(ftx *fiber.Ctx) error {
-	path := metricRoutePath(ftx)
+func recoverHandler(ftx fiber.Ctx) error {
 	method := ftx.Method()
 	originalURL := clipString(ftx.OriginalURL(), maxLogFieldLength)
 	defer func() {
@@ -163,10 +230,11 @@ func recoverHandler(ftx *fiber.Ctx) error {
 				err = fmt.Errorf("%v", r)
 			}
 			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				clientID := srvctx.GetClientID(ftx.UserContext())
+				path := metricRoutePath(ftx)
+				clientID := srvctx.GetClientID(ftx.Context())
 				server.metrics.PanicsTotal.WithLabelValues(path, method, clientID).Inc()
 			}
-			if logger := srvctx.FromCtx[*slog.Logger](ftx.UserContext()); logger != nil {
+			if logger := srvctx.FromCtx[*slog.Logger](ftx.Context()); logger != nil {
 				logger.Error("panic occurred", slog.Any("error", fmt.Errorf("recover: %w", err)), slog.String("method", method), slog.String("path", originalURL), slog.String("stack", string(debug.Stack())))
 			}
 			ftx.Status(fiber.StatusInternalServerError)

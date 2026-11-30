@@ -2,22 +2,28 @@
 package transport
 
 import (
+	"errors"
+	"fmt"
+	"hash/fnv"
 	"log/slog"
 	"os"
-	"sync"
+	"slices"
+	"strings"
 
-	"github.com/gofiber/adaptor/v2"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/adaptor"
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promauto"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/prometheus/client_model/go"
+	"google.golang.org/protobuf/proto"
 )
 
 const (
-	metricSuccessTrue    = "true"
-	metricSuccessFalse   = "false"
-	metricErrCodeSuccess = "0"
+	metricSuccessTrue     = "true"
+	metricSuccessFalse    = "false"
+	metricErrCodeSuccess  = "0"
+	metricErrCodeInternal = -32603
 )
 
 type Metrics struct {
@@ -30,10 +36,9 @@ type Metrics struct {
 	BatchSize           *prometheus.HistogramVec
 	RequestCount        *prometheus.CounterVec
 	RequestLatency      *prometheus.HistogramVec
+	registry            *prometheus.Registry
 	AuthDenied          *prometheus.CounterVec
 }
-
-var registerGoCollectorOnce sync.Once
 
 var defaultSecondsBuckets = []float64{0.001, 0.0025, 0.005, 0.0075, 0.01, 0.015, 0.02, 0.025, 0.035, 0.05, 0.075, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0}
 
@@ -57,9 +62,8 @@ func NewMetrics() (m *Metrics) {
 
 func newMetrics(durationBuckets []float64, latencyBuckets []float64) (m *Metrics) {
 
-	registerGoCollectorOnce.Do(func() {
-		_ = prometheus.Register(collectors.NewGoCollector())
-	})
+	registry := prometheus.NewRegistry()
+	prom := promauto.With(registry)
 	hostname, _ := os.Hostname()
 	if len(durationBuckets) == 0 {
 		durationBuckets = defaultSecondsBuckets
@@ -68,76 +72,257 @@ func newMetrics(durationBuckets []float64, latencyBuckets []float64) (m *Metrics
 		latencyBuckets = defaultSecondsBuckets
 	}
 	m = &Metrics{
-		AuthDenied: promauto.NewCounterVec(prometheus.CounterOpts{
+		AuthDenied: prom.NewCounterVec(prometheus.CounterOpts{
 			Help:      "Bearer authentication denials",
 			Name:      "auth_denied_total",
 			Namespace: "service",
 		}, []string{"reason"}),
-		BatchSize: promauto.NewHistogramVec(prometheus.HistogramOpts{
+		BatchSize: prom.NewHistogramVec(prometheus.HistogramOpts{
 			Buckets:   []float64{1, 5, 10, 25, 50, 100, 200, 400, 600, 800, 1000},
 			Help:      "Distribution of batch size",
 			Name:      "batch_size",
 			Namespace: "service",
 		}, []string{"protocol", "endpoint", "client_id"}),
-		EntryRequestsTotal: promauto.NewCounterVec(prometheus.CounterOpts{
+		EntryRequestsTotal: prom.NewCounterVec(prometheus.CounterOpts{
 			Help:      "Incoming HTTP requests to all endpoints",
 			Name:      "entry_requests_total",
 			Namespace: "service",
 		}, []string{"protocol", "result", "client_id"}),
-		ErrorResponsesTotal: promauto.NewCounterVec(prometheus.CounterOpts{
+		ErrorResponsesTotal: prom.NewCounterVec(prometheus.CounterOpts{
 			Help:      "Error responses sent to clients",
 			Name:      "error_responses_total",
 			Namespace: "service",
 		}, []string{"protocol", "code", "client_id"}),
-		PanicsTotal: promauto.NewCounterVec(prometheus.CounterOpts{
+		PanicsTotal: prom.NewCounterVec(prometheus.CounterOpts{
 			Help:      "Number of panics caught",
 			Name:      "panics_total",
 			Namespace: "service",
 		}, []string{"path", "method", "client_id"}),
-		RequestCount: promauto.NewCounterVec(prometheus.CounterOpts{
+		RequestCount: prom.NewCounterVec(prometheus.CounterOpts{
 			Help:      "Number of method calls processed",
 			Name:      "requests_count",
 			Namespace: "service",
 		}, []string{"service", "method", "success", "errCode", "client_id"}),
-		RequestDuration: promauto.NewHistogramVec(prometheus.HistogramOpts{
+		RequestDuration: prom.NewHistogramVec(prometheus.HistogramOpts{
 			Buckets:   durationBuckets,
 			Help:      "Full HTTP request duration in seconds",
 			Name:      "request_duration_seconds",
 			Namespace: "service",
 		}, []string{"client_id"}),
-		RequestLatency: promauto.NewHistogramVec(prometheus.HistogramOpts{
+		RequestLatency: prom.NewHistogramVec(prometheus.HistogramOpts{
 			Buckets:   latencyBuckets,
 			Help:      "Method execution latency in seconds",
 			Name:      "requests_latency_seconds",
 			Namespace: "service",
 		}, []string{"service", "method", "success", "errCode", "client_id"}),
-		RequestsInFlight: promauto.NewGaugeVec(prometheus.GaugeOpts{
+		RequestsInFlight: prom.NewGaugeVec(prometheus.GaugeOpts{
 			Help:      "Current number of HTTP requests being processed",
 			Name:      "requests_in_flight",
 			Namespace: "service",
 		}, []string{"path", "client_id"}),
-		VersionGauge: promauto.NewGaugeVec(prometheus.GaugeOpts{
+		VersionGauge: prom.NewGaugeVec(prometheus.GaugeOpts{
 			Help:      "Versions of service parts",
 			Name:      "count",
 			Namespace: "service",
 			Subsystem: "versions",
 		}, []string{"part", "version", "hostname"}),
 	}
+	m.registry = registry
 	m.VersionGauge.WithLabelValues("astg", VersionASTg, hostname).Set(1)
 	return
 }
+
+func (srv *Server) MetricsRegistry() (reg *prometheus.Registry) {
+	if srv.metrics != nil {
+		reg = srv.metrics.registry
+	}
+	return
+}
 func (srv *Server) ServeMetrics(log *slog.Logger, path string, address string, regs ...*prometheus.Registry) {
-	srv.srvMetrics = fiber.New(fiber.Config{DisableStartupMessage: true})
-	gatherers := []prometheus.Gatherer{prometheus.DefaultGatherer}
+	srv.srvMetrics = fiber.New()
+	gatherers := mergeGatherers{prometheus.DefaultGatherer}
+	if srv.metrics != nil && srv.metrics.registry != nil {
+		gatherers = append(gatherers, srv.metrics.registry)
+	}
 	for _, r := range regs {
-		if r != nil {
+		if r != nil && r != prometheus.DefaultGatherer.(*prometheus.Registry) {
 			gatherers = append(gatherers, r)
 		}
 	}
-	handler := promhttp.HandlerFor(prometheus.Gatherers(gatherers), promhttp.HandlerOpts{})
+	handler := promhttp.HandlerFor(gatherers, promhttp.HandlerOpts{})
 	srv.srvMetrics.All(path, adaptor.HTTPHandler(handler))
 	go func() {
-		err := srv.srvMetrics.Listen(address)
+		err := srv.srvMetrics.Listen(address, fiber.ListenConfig{DisableStartupMessage: true})
 		ExitOnError(log, err, "serve metrics on "+address)
 	}()
+}
+
+var identityFamilies = map[string]bool{"service_versions_count": true}
+
+type mergeGatherers []prometheus.Gatherer
+
+func (mg mergeGatherers) Gather() (out []*io_prometheus_client.MetricFamily, err error) {
+	families := map[string]*io_prometheus_client.MetricFamily{}
+	series := map[string]map[uint64]*io_prometheus_client.Metric{}
+	schemas := map[string][]string{}
+	var errs prometheus.MultiError
+	for i, g := range mg {
+		var mfs []*io_prometheus_client.MetricFamily
+		var gatherErrs prometheus.MultiError
+		if mfs, gatherErrs = gathererMetrics(i, g); len(gatherErrs) > 0 {
+			errs = append(errs, gatherErrs...)
+		}
+		for _, mf := range mfs {
+			if familyErrs := mergeFamily(families, series, schemas, mf); len(familyErrs) > 0 {
+				errs = append(errs, familyErrs...)
+			}
+		}
+	}
+	out = sortedFamilies(families)
+	err = errs.MaybeUnwrap()
+	return
+}
+
+func gathererMetrics(i int, g prometheus.Gatherer) (mfs []*io_prometheus_client.MetricFamily, errs prometheus.MultiError) {
+	var gatherErr error
+	if mfs, gatherErr = g.Gather(); gatherErr == nil {
+		return
+	}
+	var multi prometheus.MultiError
+	if ok := errors.As(gatherErr, &multi); ok {
+		errs = make(prometheus.MultiError, 0, len(multi))
+		for _, inner := range multi {
+			errs = append(errs, fmt.Errorf("[from Gatherer #%d] %w", i+1, inner))
+		}
+		return
+	} else {
+		errs = prometheus.MultiError{fmt.Errorf("[from Gatherer #%d] %w", i+1, gatherErr)}
+	}
+	return
+}
+
+func mergeFamily(families map[string]*io_prometheus_client.MetricFamily, series map[string]map[uint64]*io_prometheus_client.Metric, schemas map[string][]string, mf *io_prometheus_client.MetricFamily) (errs prometheus.MultiError) {
+	name := mf.GetName()
+	existing, ok := families[name]
+	if !ok {
+		existing = &io_prometheus_client.MetricFamily{
+			Help: mf.Help,
+			Name: mf.Name,
+			Type: mf.Type,
+		}
+		families[name] = existing
+		series[name] = map[uint64]*io_prometheus_client.Metric{}
+	}
+	if existing.GetHelp() != mf.GetHelp() || existing.GetType() != mf.GetType() {
+		errs = append(errs, fmt.Errorf("family %q: help/type mismatch", name))
+		return
+	}
+	if len(mf.Metric) > 0 {
+		if schema, seen := schemas[name]; seen && !slices.Equal(schema, labelNames(mf.Metric[0])) {
+			errs = append(errs, fmt.Errorf("family %q: label set drift", name))
+			return
+		} else if !seen {
+			schemas[name] = labelNames(mf.Metric[0])
+		}
+	}
+	if ok && mf.GetType() == io_prometheus_client.MetricType_SUMMARY {
+		errs = append(errs, fmt.Errorf("family %q: merge unsupported", name))
+		return
+	}
+	for _, m := range mf.Metric {
+		if mergeErr := mergeMetric(existing, series[name], identityFamilies[name], name, m); mergeErr != nil {
+			errs = append(errs, mergeErr)
+		}
+	}
+	return
+}
+
+func mergeMetric(family *io_prometheus_client.MetricFamily, index map[uint64]*io_prometheus_client.Metric, identity bool, name string, m *io_prometheus_client.Metric) (err error) {
+	slices.SortFunc(m.Label, labelPairOrder)
+	key := seriesHash(name, m)
+	prev, ok := index[key]
+	if !ok {
+		index[key] = m
+		family.Metric = append(family.Metric, m)
+		return
+	}
+	if identity {
+		if !proto.Equal(prev, m) {
+			err = fmt.Errorf("metric %q: identity diverged", name)
+		}
+		return
+	}
+	switch family.GetType() {
+	case io_prometheus_client.MetricType_COUNTER:
+		*prev.Counter.Value += *m.Counter.Value
+		if prev.Counter.Exemplar == nil {
+			prev.Counter.Exemplar = m.Counter.Exemplar
+		}
+	case io_prometheus_client.MetricType_GAUGE:
+		*prev.Gauge.Value += *m.Gauge.Value
+	case io_prometheus_client.MetricType_UNTYPED:
+		*prev.Untyped.Value += *m.Untyped.Value
+	case io_prometheus_client.MetricType_HISTOGRAM:
+		err = mergeHistogram(prev.Histogram, m.Histogram, name)
+	default:
+		err = fmt.Errorf("family %q: merge unsupported", name)
+	}
+	return
+}
+
+func mergeHistogram(prev *io_prometheus_client.Histogram, next *io_prometheus_client.Histogram, name string) (err error) {
+	if len(prev.Bucket) != len(next.Bucket) {
+		err = fmt.Errorf("family %q: bucket layout mismatch", name)
+		return
+	}
+	for i, b := range prev.Bucket {
+		if b.GetUpperBound() != next.Bucket[i].GetUpperBound() {
+			err = fmt.Errorf("family %q: bucket layout mismatch", name)
+			return
+		}
+		*b.CumulativeCount += *next.Bucket[i].CumulativeCount
+	}
+	*prev.SampleCount += *next.SampleCount
+	*prev.SampleSum += *next.SampleSum
+	return
+}
+
+func seriesHash(name string, m *io_prometheus_client.Metric) (sum uint64) {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(name))
+	_, _ = h.Write([]byte{255})
+	for _, lp := range m.Label {
+		_, _ = h.Write([]byte(lp.GetName()))
+		_, _ = h.Write([]byte{255})
+		_, _ = h.Write([]byte(lp.GetValue()))
+		_, _ = h.Write([]byte{255})
+	}
+	sum = h.Sum64()
+	return
+}
+
+func labelPairOrder(a *io_prometheus_client.LabelPair, b *io_prometheus_client.LabelPair) (order int) {
+	order = strings.Compare(a.GetName(), b.GetName())
+	return
+}
+
+func sortedFamilies(families map[string]*io_prometheus_client.MetricFamily) (out []*io_prometheus_client.MetricFamily) {
+	names := make([]string, 0, len(families))
+	for name := range families {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	out = make([]*io_prometheus_client.MetricFamily, 0, len(names))
+	for _, name := range names {
+		out = append(out, families[name])
+	}
+	return
+}
+
+func labelNames(m *io_prometheus_client.Metric) (names []string) {
+	names = make([]string, 0, len(m.Label))
+	for _, lp := range m.Label {
+		names = append(names, lp.GetName())
+	}
+	return
 }

@@ -14,6 +14,9 @@ type RPCAdd func(ctx context.Context, a int, b int) (sum int, err error)
 type RPCInlineSingle func(ctx context.Context) (value string, err error)
 type RPCReturnsError func(ctx context.Context) (err error)
 type RPCEchoAnnotated func(ctx context.Context, payload dto.Annotated) (out dto.Annotated, err error)
+type RPCEchoComposite func(ctx context.Context, payload dto.Composite) (out dto.Composite, err error)
+type RPCReturnsErrorWithData func(ctx context.Context, id string) (err error)
+type RPCReturnsInternal func(ctx context.Context) (err error)
 type RPCSecretGreeting func(ctx context.Context, secret string, name string) (greeting string, err error)
 
 type MiddlewareRPC func(next contracts.RPC) contracts.RPC
@@ -24,4 +27,7 @@ type MiddlewareRPCAdd func(next RPCAdd) RPCAdd
 type MiddlewareRPCInlineSingle func(next RPCInlineSingle) RPCInlineSingle
 type MiddlewareRPCReturnsError func(next RPCReturnsError) RPCReturnsError
 type MiddlewareRPCEchoAnnotated func(next RPCEchoAnnotated) RPCEchoAnnotated
+type MiddlewareRPCEchoComposite func(next RPCEchoComposite) RPCEchoComposite
+type MiddlewareRPCReturnsErrorWithData func(next RPCReturnsErrorWithData) RPCReturnsErrorWithData
+type MiddlewareRPCReturnsInternal func(next RPCReturnsInternal) RPCReturnsInternal
 type MiddlewareRPCSecretGreeting func(next RPCSecretGreeting) RPCSecretGreeting

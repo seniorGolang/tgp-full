@@ -2,10 +2,11 @@
 package transport
 
 import (
+	"log/slog"
 	"time"
 
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/sdk/trace"
 )
@@ -18,117 +19,128 @@ type Option func(srv *Server)
 type Handler = fiber.Handler
 type ErrorHandler func(err error) error
 
+type WSOriginPolicy int
+
+const (
+	WSOriginSame WSOriginPolicy = iota
+	WSOriginAllowAll
+)
+
 func Service(svc ServiceRoute) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			svc.SetRoutes(srv.Fiber())
-		}
+		srv.wire = append(srv.wire, func() {
+			svc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func Enums(svc contracts.Enums) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newEnums(svc)
-			srv.httpEnums = httpSvc
-			httpSvc.srv = srv
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newEnums(svc)
+		srv.httpEnums = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func Hybrid(svc contracts.Hybrid) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newHybrid(svc)
-			srv.httpHybrid = httpSvc
-			httpSvc.srv = srv
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newHybrid(svc)
+		srv.httpHybrid = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func Live(svc contracts.Live) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newLive(svc)
-			srv.httpLive = httpSvc
-			httpSvc.srv = srv
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newLive(svc)
+		srv.httpLive = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func LiveMapping(svc contracts.LiveMapping) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newLiveMapping(svc)
-			srv.httpLiveMapping = httpSvc
-			httpSvc.srv = srv
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newLiveMapping(svc)
+		srv.httpLiveMapping = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func Matrix(svc contracts.Matrix) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newMatrix(svc)
-			srv.httpMatrix = httpSvc
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newMatrix(svc)
+		srv.httpMatrix = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func Modes(svc contracts.Modes) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newModes(svc)
-			srv.httpModes = httpSvc
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newModes(svc)
+		srv.httpModes = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func Overrides(svc contracts.Overrides) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newOverrides(svc)
-			srv.httpOverrides = httpSvc
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newOverrides(svc)
+		srv.httpOverrides = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func REST(svc contracts.REST) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newREST(svc)
-			srv.httpREST = httpSvc
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newREST(svc)
+		srv.httpREST = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func RPC(svc contracts.RPC) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newRPC(svc)
-			srv.httpRPC = httpSvc
-			httpSvc.srv = srv
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newRPC(svc)
+		srv.httpRPC = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
 func Shapes(svc contracts.Shapes) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
-			httpSvc := newShapes(svc)
-			srv.httpShapes = httpSvc
-			httpSvc.srv = srv
-			httpSvc.SetRoutes(srv.Fiber())
-		}
+		httpSvc := newShapes(svc)
+		srv.httpShapes = httpSvc
+		httpSvc.srv = srv
+		srv.wire = append(srv.wire, func() {
+			httpSvc.SetRoutes(srv.srvHTTP)
+		})
 	}
 }
 
@@ -137,7 +149,6 @@ func SetFiberCfg(cfg fiber.Config) Option {
 		srv.config = cfg
 		srv.config.Immutable = true
 		srv.config.StreamRequestBody = true
-		srv.config.DisableStartupMessage = true
 		srv.config.DisablePreParseMultipartForm = true
 	}
 }
@@ -246,6 +257,12 @@ func MaxWSMessageSize(n int64) Option {
 	}
 }
 
+func WithWSOriginPolicy(policy WSOriginPolicy) Option {
+	return func(srv *Server) {
+		srv.wsOriginSame = policy == WSOriginSame
+	}
+}
+
 func MaxSSEConnections(n int) Option {
 	return func(srv *Server) {
 		if n < 0 {
@@ -269,7 +286,8 @@ func WriteTimeout(timeout time.Duration) Option {
 
 func StreamWriteTimeout(timeout time.Duration) Option {
 	return func(srv *Server) {
-		if timeout < 0 {
+		if timeout < time.Second {
+			slog.Warn("stream write timeout below 1s minimum, keeping previous value", slog.Duration("requested", timeout))
 			return
 		}
 		srv.streamWriteTimeout = timeout
@@ -278,6 +296,10 @@ func StreamWriteTimeout(timeout time.Duration) Option {
 
 func SetSSEHeartbeat(interval time.Duration) Option {
 	return func(srv *Server) {
+		if interval < time.Second {
+			slog.Warn("sse heartbeat below 1s minimum, keeping previous value", slog.Duration("requested", interval))
+			return
+		}
 		srv.sseHeartbeat = interval
 	}
 }
@@ -306,8 +328,6 @@ func WithRequestID(headerName string) Option {
 				LogValue:      value,
 				ResponseKey:   headerName,
 				ResponseValue: value,
-				SpanKey:       "requestID",
-				SpanValue:     value,
 			}
 		}
 	}
@@ -321,8 +341,8 @@ func WithHeader(headerName string, handler HeaderHandler) Option {
 
 func Use(args ...any) Option {
 	return func(srv *Server) {
-		if srv.srvHTTP != nil {
+		srv.wire = append(srv.wire, func() {
 			srv.srvHTTP.Use(args...)
-		}
+		})
 	}
 }

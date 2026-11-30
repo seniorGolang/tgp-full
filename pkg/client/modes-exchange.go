@@ -52,3 +52,17 @@ type requestModesBodyArgs struct {
 type responseModesBodyArgs struct {
 	Ok bool `json:"ok,omitempty"`
 }
+
+type responseModesCombined struct {
+	Value string `json:"value,omitempty"`
+}
+
+type requestModesCombinedBody struct {
+	Body    dto.Item `json:"body,omitempty"`
+	Session string   `json:"session,omitempty"`
+	Token   string   `json:"token,omitempty"`
+}
+
+type responseModesCombinedBody struct {
+	Ok bool `json:"ok,omitempty"`
+}

@@ -7,7 +7,7 @@ import (
 )
 
 type rpcError struct {
-	Code    int    `json:"code"`
+	CodeNum int    `json:"code"`
 	Message string `json:"message"`
 	Data    any    `json:"data,omitempty"`
 }
@@ -32,13 +32,20 @@ type streamEndParams struct {
 	ID json.RawMessage `json:"id"`
 }
 
-func (cli *Client) httpURL(path string, query url.Values) (resolved string) {
+func (err rpcError) Error() (msg string) {
+	return err.Message
+}
+func (err rpcError) Code() (code int) {
+	return err.CodeNum
+}
+func (cli *Client) httpURL(rawPath string, escapedPath string, query url.Values) (resolved string) {
 	resolved = cli.endpoint
 	parsed, parseErr := url.Parse(cli.endpoint)
 	if parseErr != nil {
 		return
 	}
-	parsed.Path = joinEndpointPath(parsed.Path, path)
+	parsed.Path = joinEndpointPath(parsed.Path, rawPath)
+	parsed.RawPath = joinEndpointPath(parsed.RawPath, escapedPath)
 	if query != nil {
 		parsed.RawQuery = query.Encode()
 	} else {
@@ -46,8 +53,8 @@ func (cli *Client) httpURL(path string, query url.Values) (resolved string) {
 	}
 	return parsed.String()
 }
-func (cli *Client) wsURL(streamPath string, query url.Values) (streamURL string) {
-	streamURL = cli.httpURL(streamPath, query)
+func (cli *Client) wsURL(rawPath string, escapedPath string, query url.Values) (streamURL string) {
+	streamURL = cli.httpURL(rawPath, escapedPath, query)
 	parsed, parseErr := url.Parse(streamURL)
 	if parseErr != nil {
 		return

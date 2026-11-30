@@ -2,6 +2,7 @@
 package jsonrpc
 
 import (
+	"net"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -32,7 +33,12 @@ func NewClient(endpoint string, opts ...Option) (client *ClientRPC) {
 
 	optsPrepared := prepareOpts(opts)
 	if optsPrepared.clientHTTP == nil {
+		dialer := &net.Dialer{
+			KeepAlive: 30 * time.Second,
+			Timeout:   10 * time.Second,
+		}
 		defaultTransport := &http.Transport{
+			DialContext:           dialer.DialContext,
 			DisableKeepAlives:     false,
 			ExpectContinueTimeout: 1 * time.Second,
 			ForceAttemptHTTP2:     true,
@@ -60,7 +66,12 @@ func NewClient(endpoint string, opts ...Option) (client *ClientRPC) {
 		if transport, ok := httpTransportOf(client.httpClient.Transport); ok {
 			transport.TLSClientConfig = client.options.tlsConfig
 		} else if client.httpClient.Transport == nil {
+			tlsDialer := &net.Dialer{
+				KeepAlive: 30 * time.Second,
+				Timeout:   10 * time.Second,
+			}
 			client.httpClient.Transport = &http.Transport{
+				DialContext:           tlsDialer.DialContext,
 				DisableKeepAlives:     false,
 				ExpectContinueTimeout: 1 * time.Second,
 				ForceAttemptHTTP2:     true,

@@ -3,6 +3,7 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -10,7 +11,6 @@ import (
 	"demo/contracts/dto"
 	"demo/internal/transport/srvctx"
 	"demo/pkg/filters"
-	"github.com/gofiber/fiber/v2"
 )
 
 const (
@@ -45,9 +45,9 @@ func (m metricsShapes) EchoEntity(ctx context.Context, entity dto.Entity) (out d
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -77,9 +77,9 @@ func (m metricsShapes) ParseFilter(ctx context.Context, filter filters.AttrFilte
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -109,9 +109,9 @@ func (m metricsShapes) ParseFilterDirect(ctx context.Context, filter filters.Att
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -141,9 +141,9 @@ func (m metricsShapes) PostEntity(ctx context.Context, body dto.Entity) (result 
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}

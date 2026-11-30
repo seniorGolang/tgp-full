@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"demo/pkg/client/dto"
 
@@ -22,185 +24,6 @@ type ClientLiveMapping struct {
 	*Client
 }
 
-func (cli *ClientLiveMapping) HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
-	var params json.RawMessage
-	if params, err = json.Marshal(requestLiveMappingHeaderExplicit{Symbol: symbol}); err != nil {
-		return
-	}
-	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
-	query := url.Values{}
-	dialHeader := http.Header{}
-	for _, header := range cli.headersFromCtx {
-		if value := ctx.Value(header); value != nil {
-			key := fmt.Sprint(header)
-			headerValue := fmt.Sprint(value)
-			if key != "" && headerValue != "" {
-				dialHeader.Set(key, headerValue)
-			}
-		}
-	}
-	dialHeader.Set("X-Map-Token", token)
-	if err = cli.applyDialAuth(ctx, dialHeader); err != nil {
-		return
-	}
-	var conn *websocket.Conn
-	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
-		if dialResp != nil && dialResp.Body != nil {
-			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
-			_ = dialResp.Body.Close()
-		}
-		return
-	}
-	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
-	if err = conn.WriteJSON(rpcMessage{
-		ID:      streamID,
-		Method:  "liveMapping.headerExplicit",
-		Params:  params,
-		Version: "2.0",
-	}); err != nil {
-		_ = conn.Close()
-		return
-	}
-	items := make(chan dto.Tick, 32)
-	ticks = items
-	go func() {
-		stop := make(chan struct{})
-		defer func() {
-			close(stop)
-			_ = conn.Close()
-			close(items)
-		}()
-		go func() {
-			select {
-			case <-ctx.Done():
-				_ = conn.Close()
-			case <-stop:
-			}
-		}()
-		for {
-			var message rpcMessage
-			if err := conn.ReadJSON(&message); err != nil {
-				return
-			}
-			if message.Method == "$/stream" {
-				var chunk rpcStreamChunk
-				if err := json.Unmarshal(message.Params, &chunk); err != nil {
-					continue
-				}
-				if string(chunk.ID) != string(streamID) {
-					continue
-				}
-				var item dto.Tick
-				if err := json.Unmarshal(chunk.Item, &item); err != nil {
-					continue
-				}
-				select {
-				case items <- item:
-				case <-ctx.Done():
-					return
-				}
-				continue
-			}
-			if string(message.ID) == string(streamID) {
-				return
-			}
-		}
-	}()
-	return
-}
-
-func (cli *ClientLiveMapping) HeaderExplicitSSE(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
-	var params json.RawMessage
-	if params, err = json.Marshal(requestLiveMappingHeaderExplicit{Symbol: symbol}); err != nil {
-		return
-	}
-	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
-	body := rpcMessage{
-		ID:      streamID,
-		Method:  "liveMapping.headerExplicit",
-		Params:  params,
-		Version: "2.0",
-	}
-	var bodyBytes []byte
-	if bodyBytes, err = json.Marshal(body); err != nil {
-		return
-	}
-	streamPath := "/api/v1/sse/live-mapping/:room/header"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
-	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
-	var request *http.Request
-	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
-		return
-	}
-	request.Header.Set("Accept", "text/event-stream")
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Map-Token", token)
-	var response *http.Response
-	if response, err = cli.httpClient.Do(request); err != nil {
-		return
-	}
-	if response.StatusCode != http.StatusOK {
-		_ = response.Body.Close()
-		err = fmt.Errorf("SSE request failed: %s", response.Status)
-		return
-	}
-	items := make(chan dto.Tick, 32)
-	ticks = items
-	go func() {
-		stop := make(chan struct{})
-		defer func() {
-			close(stop)
-			_ = response.Body.Close()
-			close(items)
-		}()
-		go func() {
-			select {
-			case <-ctx.Done():
-				_ = response.Body.Close()
-			case <-stop:
-			}
-		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
-		for scanner.Scan() {
-			line := scanner.Text()
-			if !strings.HasPrefix(line, "data:") {
-				continue
-			}
-			var message rpcMessage
-			if err := json.Unmarshal([]byte(strings.TrimSpace(line[5:])), &message); err != nil {
-				continue
-			}
-			if message.Method != "$/stream" {
-				if string(message.ID) == string(streamID) {
-					return
-				}
-				continue
-			}
-			var chunk rpcStreamChunk
-			if err := json.Unmarshal(message.Params, &chunk); err != nil {
-				continue
-			}
-			var item dto.Tick
-			if err := json.Unmarshal(chunk.Item, &item); err != nil {
-				continue
-			}
-			select {
-			case items <- item:
-			case <-ctx.Done():
-				return
-			}
-		}
-		if scanErr := scanner.Err(); scanErr != nil {
-			return
-		}
-	}()
-	return
-}
-
 func (cli *ClientLiveMapping) HeaderBody(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingHeaderBody{
@@ -210,7 +33,9 @@ func (cli *ClientLiveMapping) HeaderBody(ctx context.Context, room string, token
 		return
 	}
 	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -227,14 +52,21 @@ func (cli *ClientLiveMapping) HeaderBody(ctx context.Context, room string, token
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "liveMapping.headerBody",
@@ -285,6 +117,9 @@ func (cli *ClientLiveMapping) HeaderBody(ctx context.Context, room string, token
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -292,7 +127,7 @@ func (cli *ClientLiveMapping) HeaderBody(ctx context.Context, room string, token
 	return
 }
 
-func (cli *ClientLiveMapping) HeaderBodySSE(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLiveMapping) HeaderBodySSE(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingHeaderBody{
 		Symbol: symbol,
@@ -312,15 +147,29 @@ func (cli *ClientLiveMapping) HeaderBodySSE(ctx context.Context, room string, to
 		return
 	}
 	streamPath := "/api/v1/sse/live-mapping/:room/header-body"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/sse/live-mapping/:room/header-body"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -332,11 +181,19 @@ func (cli *ClientLiveMapping) HeaderBodySSE(ctx context.Context, room string, to
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -346,11 +203,18 @@ func (cli *ClientLiveMapping) HeaderBodySSE(ctx context.Context, room string, to
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -359,6 +223,9 @@ func (cli *ClientLiveMapping) HeaderBodySSE(ctx context.Context, room string, to
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -378,7 +245,7 @@ func (cli *ClientLiveMapping) HeaderBodySSE(ctx context.Context, room string, to
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
 		}
 	}()
 	return
@@ -390,7 +257,9 @@ func (cli *ClientLiveMapping) HeaderImplicit(ctx context.Context, room string, s
 		return
 	}
 	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -407,14 +276,21 @@ func (cli *ClientLiveMapping) HeaderImplicit(ctx context.Context, room string, s
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "liveMapping.headerImplicit",
@@ -465,6 +341,9 @@ func (cli *ClientLiveMapping) HeaderImplicit(ctx context.Context, room string, s
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -472,7 +351,7 @@ func (cli *ClientLiveMapping) HeaderImplicit(ctx context.Context, room string, s
 	return
 }
 
-func (cli *ClientLiveMapping) HeaderImplicitSSE(ctx context.Context, room string, symbol string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLiveMapping) HeaderImplicitSSE(ctx context.Context, room string, symbol string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingHeaderImplicit{Symbol: symbol}); err != nil {
 		return
@@ -489,197 +368,29 @@ func (cli *ClientLiveMapping) HeaderImplicitSSE(ctx context.Context, room string
 		return
 	}
 	streamPath := "/api/v1/sse/live-mapping/:room/header-implicit"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/sse/live-mapping/:room/header-implicit"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
-	var response *http.Response
-	if response, err = cli.httpClient.Do(request); err != nil {
-		return
-	}
-	if response.StatusCode != http.StatusOK {
-		_ = response.Body.Close()
-		err = fmt.Errorf("SSE request failed: %s", response.Status)
-		return
-	}
-	items := make(chan dto.Tick, 32)
-	ticks = items
-	go func() {
-		stop := make(chan struct{})
-		defer func() {
-			close(stop)
-			_ = response.Body.Close()
-			close(items)
-		}()
-		go func() {
-			select {
-			case <-ctx.Done():
-				_ = response.Body.Close()
-			case <-stop:
-			}
-		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
-		for scanner.Scan() {
-			line := scanner.Text()
-			if !strings.HasPrefix(line, "data:") {
-				continue
-			}
-			var message rpcMessage
-			if err := json.Unmarshal([]byte(strings.TrimSpace(line[5:])), &message); err != nil {
-				continue
-			}
-			if message.Method != "$/stream" {
-				if string(message.ID) == string(streamID) {
-					return
-				}
-				continue
-			}
-			var chunk rpcStreamChunk
-			if err := json.Unmarshal(message.Params, &chunk); err != nil {
-				continue
-			}
-			var item dto.Tick
-			if err := json.Unmarshal(chunk.Item, &item); err != nil {
-				continue
-			}
-			select {
-			case items <- item:
-			case <-ctx.Done():
-				return
-			}
-		}
-		if scanErr := scanner.Err(); scanErr != nil {
-			return
-		}
-	}()
-	return
-}
-
-func (cli *ClientLiveMapping) CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error) {
-	var params json.RawMessage
-	if params, err = json.Marshal(requestLiveMappingCookieExplicit{Symbol: symbol}); err != nil {
-		return
-	}
-	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
-	query := url.Values{}
-	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
 		if value := ctx.Value(header); value != nil {
 			key := fmt.Sprint(header)
 			headerValue := fmt.Sprint(value)
 			if key != "" && headerValue != "" {
-				dialHeader.Set(key, headerValue)
+				request.Header.Set(key, headerValue)
 			}
 		}
 	}
-	dialHeader.Add("Cookie", "LiveSession="+session)
-	if err = cli.applyDialAuth(ctx, dialHeader); err != nil {
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
 		return
 	}
-	var conn *websocket.Conn
-	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
-		if dialResp != nil && dialResp.Body != nil {
-			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
-			_ = dialResp.Body.Close()
-		}
-		return
-	}
-	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
-	if err = conn.WriteJSON(rpcMessage{
-		ID:      streamID,
-		Method:  "liveMapping.cookieExplicit",
-		Params:  params,
-		Version: "2.0",
-	}); err != nil {
-		_ = conn.Close()
-		return
-	}
-	items := make(chan dto.Tick, 32)
-	ticks = items
-	go func() {
-		stop := make(chan struct{})
-		defer func() {
-			close(stop)
-			_ = conn.Close()
-			close(items)
-		}()
-		go func() {
-			select {
-			case <-ctx.Done():
-				_ = conn.Close()
-			case <-stop:
-			}
-		}()
-		for {
-			var message rpcMessage
-			if err := conn.ReadJSON(&message); err != nil {
-				return
-			}
-			if message.Method == "$/stream" {
-				var chunk rpcStreamChunk
-				if err := json.Unmarshal(message.Params, &chunk); err != nil {
-					continue
-				}
-				if string(chunk.ID) != string(streamID) {
-					continue
-				}
-				var item dto.Tick
-				if err := json.Unmarshal(chunk.Item, &item); err != nil {
-					continue
-				}
-				select {
-				case items <- item:
-				case <-ctx.Done():
-					return
-				}
-				continue
-			}
-			if string(message.ID) == string(streamID) {
-				return
-			}
-		}
-	}()
-	return
-}
-
-func (cli *ClientLiveMapping) CookieExplicitSSE(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error) {
-	var params json.RawMessage
-	if params, err = json.Marshal(requestLiveMappingCookieExplicit{Symbol: symbol}); err != nil {
-		return
-	}
-	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
-	body := rpcMessage{
-		ID:      streamID,
-		Method:  "liveMapping.cookieExplicit",
-		Params:  params,
-		Version: "2.0",
-	}
-	var bodyBytes []byte
-	if bodyBytes, err = json.Marshal(body); err != nil {
-		return
-	}
-	streamPath := "/api/v1/sse/live-mapping/:room/cookie"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
-	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
-	var request *http.Request
-	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
-		return
-	}
-	request.Header.Set("Accept", "text/event-stream")
-	request.Header.Set("Content-Type", "application/json")
-	request.AddCookie(&http.Cookie{
-		Name:  "LiveSession",
-		Value: session,
-	})
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -691,11 +402,19 @@ func (cli *ClientLiveMapping) CookieExplicitSSE(ctx context.Context, room string
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -705,11 +424,18 @@ func (cli *ClientLiveMapping) CookieExplicitSSE(ctx context.Context, room string
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -718,6 +444,9 @@ func (cli *ClientLiveMapping) CookieExplicitSSE(ctx context.Context, room string
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -737,7 +466,7 @@ func (cli *ClientLiveMapping) CookieExplicitSSE(ctx context.Context, room string
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
 		}
 	}()
 	return
@@ -752,7 +481,9 @@ func (cli *ClientLiveMapping) CookieBody(ctx context.Context, room string, ref s
 		return
 	}
 	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -769,14 +500,21 @@ func (cli *ClientLiveMapping) CookieBody(ctx context.Context, room string, ref s
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "liveMapping.cookieBody",
@@ -827,6 +565,9 @@ func (cli *ClientLiveMapping) CookieBody(ctx context.Context, room string, ref s
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -834,7 +575,7 @@ func (cli *ClientLiveMapping) CookieBody(ctx context.Context, room string, ref s
 	return
 }
 
-func (cli *ClientLiveMapping) CookieBodySSE(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLiveMapping) CookieBodySSE(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingCookieBody{
 		Ref:    ref,
@@ -854,15 +595,29 @@ func (cli *ClientLiveMapping) CookieBodySSE(ctx context.Context, room string, re
 		return
 	}
 	streamPath := "/api/v1/sse/live-mapping/:room/cookie-body"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/sse/live-mapping/:room/cookie-body"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -874,11 +629,19 @@ func (cli *ClientLiveMapping) CookieBodySSE(ctx context.Context, room string, re
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -888,11 +651,18 @@ func (cli *ClientLiveMapping) CookieBodySSE(ctx context.Context, room string, re
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -901,6 +671,9 @@ func (cli *ClientLiveMapping) CookieBodySSE(ctx context.Context, room string, re
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -920,7 +693,7 @@ func (cli *ClientLiveMapping) CookieBodySSE(ctx context.Context, room string, re
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
 		}
 	}()
 	return
@@ -932,7 +705,9 @@ func (cli *ClientLiveMapping) CookieImplicit(ctx context.Context, room string, s
 		return
 	}
 	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -949,14 +724,21 @@ func (cli *ClientLiveMapping) CookieImplicit(ctx context.Context, room string, s
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "liveMapping.cookieImplicit",
@@ -1007,6 +789,9 @@ func (cli *ClientLiveMapping) CookieImplicit(ctx context.Context, room string, s
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -1014,7 +799,7 @@ func (cli *ClientLiveMapping) CookieImplicit(ctx context.Context, room string, s
 	return
 }
 
-func (cli *ClientLiveMapping) CookieImplicitSSE(ctx context.Context, room string, symbol string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLiveMapping) CookieImplicitSSE(ctx context.Context, room string, symbol string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingCookieImplicit{Symbol: symbol}); err != nil {
 		return
@@ -1031,15 +816,29 @@ func (cli *ClientLiveMapping) CookieImplicitSSE(ctx context.Context, room string
 		return
 	}
 	streamPath := "/api/v1/sse/live-mapping/:room/cookie-implicit"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/sse/live-mapping/:room/cookie-implicit"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -1051,11 +850,19 @@ func (cli *ClientLiveMapping) CookieImplicitSSE(ctx context.Context, room string
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -1065,11 +872,18 @@ func (cli *ClientLiveMapping) CookieImplicitSSE(ctx context.Context, room string
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -1078,6 +892,9 @@ func (cli *ClientLiveMapping) CookieImplicitSSE(ctx context.Context, room string
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -1097,7 +914,7 @@ func (cli *ClientLiveMapping) CookieImplicitSSE(ctx context.Context, room string
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
 		}
 	}()
 	return
@@ -1109,7 +926,9 @@ func (cli *ClientLiveMapping) QueryExplicit(ctx context.Context, room string, fi
 		return
 	}
 	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	query.Set("filter", filter)
 	dialHeader := http.Header{}
@@ -1127,14 +946,21 @@ func (cli *ClientLiveMapping) QueryExplicit(ctx context.Context, room string, fi
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "liveMapping.queryExplicit",
@@ -1185,6 +1011,9 @@ func (cli *ClientLiveMapping) QueryExplicit(ctx context.Context, room string, fi
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -1192,7 +1021,7 @@ func (cli *ClientLiveMapping) QueryExplicit(ctx context.Context, room string, fi
 	return
 }
 
-func (cli *ClientLiveMapping) QueryExplicitSSE(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLiveMapping) QueryExplicitSSE(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingQueryExplicit{Symbol: symbol}); err != nil {
 		return
@@ -1209,16 +1038,30 @@ func (cli *ClientLiveMapping) QueryExplicitSSE(ctx context.Context, room string,
 		return
 	}
 	streamPath := "/api/v1/sse/live-mapping/:room/query"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/sse/live-mapping/:room/query"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	query.Set("filter", filter)
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -1230,11 +1073,19 @@ func (cli *ClientLiveMapping) QueryExplicitSSE(ctx context.Context, room string,
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -1244,11 +1095,18 @@ func (cli *ClientLiveMapping) QueryExplicitSSE(ctx context.Context, room string,
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -1257,6 +1115,9 @@ func (cli *ClientLiveMapping) QueryExplicitSSE(ctx context.Context, room string,
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -1276,7 +1137,7 @@ func (cli *ClientLiveMapping) QueryExplicitSSE(ctx context.Context, room string,
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
 		}
 	}()
 	return
@@ -1291,7 +1152,9 @@ func (cli *ClientLiveMapping) QueryBody(ctx context.Context, room string, filter
 		return
 	}
 	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	query.Set("filter", filter)
 	dialHeader := http.Header{}
@@ -1309,14 +1172,21 @@ func (cli *ClientLiveMapping) QueryBody(ctx context.Context, room string, filter
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "liveMapping.queryBody",
@@ -1367,6 +1237,9 @@ func (cli *ClientLiveMapping) QueryBody(ctx context.Context, room string, filter
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -1374,7 +1247,7 @@ func (cli *ClientLiveMapping) QueryBody(ctx context.Context, room string, filter
 	return
 }
 
-func (cli *ClientLiveMapping) QueryBodySSE(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLiveMapping) QueryBodySSE(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingQueryBody{
 		Filter: filter,
@@ -1394,16 +1267,30 @@ func (cli *ClientLiveMapping) QueryBodySSE(ctx context.Context, room string, fil
 		return
 	}
 	streamPath := "/api/v1/sse/live-mapping/:room/query-body"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/sse/live-mapping/:room/query-body"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	query.Set("filter", filter)
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -1415,11 +1302,19 @@ func (cli *ClientLiveMapping) QueryBodySSE(ctx context.Context, room string, fil
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -1429,11 +1324,18 @@ func (cli *ClientLiveMapping) QueryBodySSE(ctx context.Context, room string, fil
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -1442,6 +1344,9 @@ func (cli *ClientLiveMapping) QueryBodySSE(ctx context.Context, room string, fil
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -1461,7 +1366,7 @@ func (cli *ClientLiveMapping) QueryBodySSE(ctx context.Context, room string, fil
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
 		}
 	}()
 	return
@@ -1473,7 +1378,9 @@ func (cli *ClientLiveMapping) QueryImplicit(ctx context.Context, room string, sy
 		return
 	}
 	streamPath := "/api/v1/ws/live-mapping/:room"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -1490,14 +1397,21 @@ func (cli *ClientLiveMapping) QueryImplicit(ctx context.Context, room string, sy
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "liveMapping.queryImplicit",
@@ -1548,6 +1462,9 @@ func (cli *ClientLiveMapping) QueryImplicit(ctx context.Context, room string, sy
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -1555,7 +1472,7 @@ func (cli *ClientLiveMapping) QueryImplicit(ctx context.Context, room string, sy
 	return
 }
 
-func (cli *ClientLiveMapping) QueryImplicitSSE(ctx context.Context, room string, symbol string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLiveMapping) QueryImplicitSSE(ctx context.Context, room string, symbol string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
 	if params, err = json.Marshal(requestLiveMappingQueryImplicit{Symbol: symbol}); err != nil {
 		return
@@ -1572,15 +1489,29 @@ func (cli *ClientLiveMapping) QueryImplicitSSE(ctx context.Context, room string,
 		return
 	}
 	streamPath := "/api/v1/sse/live-mapping/:room/query-implicit"
-	streamPath = strings.ReplaceAll(streamPath, ":room", url.PathEscape(room))
+	escapedPath := "/api/v1/sse/live-mapping/:room/query-implicit"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
 	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -1592,11 +1523,19 @@ func (cli *ClientLiveMapping) QueryImplicitSSE(ctx context.Context, room string,
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -1606,11 +1545,18 @@ func (cli *ClientLiveMapping) QueryImplicitSSE(ctx context.Context, room string,
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -1619,6 +1565,9 @@ func (cli *ClientLiveMapping) QueryImplicitSSE(ctx context.Context, room string,
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -1638,7 +1587,238 @@ func (cli *ClientLiveMapping) QueryImplicitSSE(ctx context.Context, room string,
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
+		}
+	}()
+	return
+}
+
+func (cli *ClientLiveMapping) Combined(ctx context.Context, room string, token string, session string, filter string) (ticks <-chan dto.Tick, err error) {
+	var params json.RawMessage
+	if params, err = json.Marshal(requestLiveMappingCombined{
+		Filter:  filter,
+		Session: session,
+		Token:   token,
+	}); err != nil {
+		return
+	}
+	streamPath := "/api/v1/ws/live-mapping/:room"
+	escapedPath := "/api/v1/ws/live-mapping/:room"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
+	query := url.Values{}
+	query.Set("filter", filter)
+	dialHeader := http.Header{}
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				dialHeader.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, dialHeader); err != nil {
+		return
+	}
+	var conn *websocket.Conn
+	var dialResp *http.Response
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
+		if dialResp != nil && dialResp.Body != nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
+			_ = dialResp.Body.Close()
+		}
+		return
+	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
+	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
+	if err = conn.WriteJSON(rpcMessage{
+		ID:      streamID,
+		Method:  "liveMapping.combined",
+		Params:  params,
+		Version: "2.0",
+	}); err != nil {
+		_ = conn.Close()
+		return
+	}
+	items := make(chan dto.Tick, 32)
+	ticks = items
+	go func() {
+		stop := make(chan struct{})
+		defer func() {
+			close(stop)
+			_ = conn.Close()
+			close(items)
+		}()
+		go func() {
+			select {
+			case <-ctx.Done():
+				_ = conn.Close()
+			case <-stop:
+			}
+		}()
+		for {
+			var message rpcMessage
+			if err := conn.ReadJSON(&message); err != nil {
+				return
+			}
+			if message.Method == "$/stream" {
+				var chunk rpcStreamChunk
+				if err := json.Unmarshal(message.Params, &chunk); err != nil {
+					continue
+				}
+				if string(chunk.ID) != string(streamID) {
+					continue
+				}
+				var item dto.Tick
+				if err := json.Unmarshal(chunk.Item, &item); err != nil {
+					continue
+				}
+				select {
+				case items <- item:
+				case <-ctx.Done():
+					return
+				}
+				continue
+			}
+			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
+				return
+			}
+		}
+	}()
+	return
+}
+
+func (cli *ClientLiveMapping) CombinedSSE(ctx context.Context, room string, token string, session string, filter string) (ticks <-chan dto.Tick, status <-chan string, errs <-chan error, err error) {
+	var params json.RawMessage
+	if params, err = json.Marshal(requestLiveMappingCombined{
+		Filter:  filter,
+		Session: session,
+		Token:   token,
+	}); err != nil {
+		return
+	}
+	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	body := rpcMessage{
+		ID:      streamID,
+		Method:  "liveMapping.combined",
+		Params:  params,
+		Version: "2.0",
+	}
+	var bodyBytes []byte
+	if bodyBytes, err = json.Marshal(body); err != nil {
+		return
+	}
+	streamPath := "/api/v1/sse/live-mapping/:room/combined"
+	escapedPath := "/api/v1/sse/live-mapping/:room/combined"
+	streamPath = strings.ReplaceAll(streamPath, ":room", room)
+	escapedPath = strings.ReplaceAll(escapedPath, ":room", url.PathEscape(room))
+	query := url.Values{}
+	query.Set("filter", filter)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
+	var request *http.Request
+	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
+		return
+	}
+	request.Header.Set("Accept", "text/event-stream")
+	request.Header.Set("Content-Type", "application/json")
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
+	var response *http.Response
+	if response, err = cli.httpClient.Do(request); err != nil {
+		return
+	}
+	if response.StatusCode != http.StatusOK {
+		_ = response.Body.Close()
+		err = fmt.Errorf("SSE request failed: %s", response.Status)
+		return
+	}
+	items := make(chan dto.Tick, 32)
+	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
+	go func() {
+		stop := make(chan struct{})
+		defer func() {
+			close(stop)
+			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
+			close(items)
+		}()
+		go func() {
+			select {
+			case <-ctx.Done():
+				_ = response.Body.Close()
+			case <-stop:
+			}
+		}()
+		for scanner.Scan() {
+			line := scanner.Text()
+			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
+				continue
+			}
+			var message rpcMessage
+			if err := json.Unmarshal([]byte(strings.TrimSpace(line[5:])), &message); err != nil {
+				continue
+			}
+			if message.Method != "$/stream" {
+				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
+					return
+				}
+				continue
+			}
+			var chunk rpcStreamChunk
+			if err := json.Unmarshal(message.Params, &chunk); err != nil {
+				continue
+			}
+			var item dto.Tick
+			if err := json.Unmarshal(chunk.Item, &item); err != nil {
+				continue
+			}
+			select {
+			case items <- item:
+			case <-ctx.Done():
+				return
+			}
+		}
+		if scanErr := scanner.Err(); scanErr != nil {
+			errCh <- scanErr
 		}
 	}()
 	return

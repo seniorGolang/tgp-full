@@ -1,9 +1,11 @@
 package errs
 
 import (
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
+// Сентинелы доменных ошибок с их кодами. Контент, который не должен уходить
+// на wire, задаётся через Internal(err) — внешней формой остаётся сентинел.
 var (
 	NotFound       = makeError("not found", "notFound", fiber.ErrNotFound.Code)
 	Internal       = makeError("internal error", "internal", fiber.ErrInternalServerError.Code)

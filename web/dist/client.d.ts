@@ -1,0 +1,48 @@
+import { type BatchRequest } from './batch';
+import { EnumsClient } from './enums';
+import { EnumsHTTPClient } from './enums-http';
+import { HybridClient } from './hybrid';
+import { HybridHTTPClient } from './hybrid-http';
+import { JsonRpcClient } from './jsonrpc/client';
+import { LiveClient } from './live';
+import { LiveMappingClient } from './live-mapping';
+import { MatrixHTTPClient } from './matrix-http';
+import { ModesHTTPClient } from './modes-http';
+import { type ClientOptions } from './options';
+import { OverridesHTTPClient } from './overrides-http';
+import { RESTHTTPClient } from './rest-http';
+import { RPCClient } from './rpc';
+import { ShapesClient } from './shapes';
+import { ShapesHTTPClient } from './shapes-http';
+export declare class Client {
+    private rpcClient;
+    private endpoint;
+    private options;
+    constructor(endpoint: string, opts?: Partial<ClientOptions>);
+    getRpcClient(): JsonRpcClient;
+    getEndpoint(): string;
+    resolveURL(path: string, query?: Record<string, string>): string;
+    private joinEndpointPath;
+    private splitEndpointPath;
+    private endpointPathOverlap;
+    private endpointPathSegmentsEqual;
+    decodeRPCError(errData: unknown): Error;
+    decodeHTTPError(statusCode: number, contentType: string, body: string): Error;
+    getHeaders(): Promise<Record<string, string>>;
+    batch(requests: BatchRequest[]): Promise<void>;
+    enums(): EnumsClient;
+    enumsHTTP(): EnumsHTTPClient;
+    hybrid(): HybridClient;
+    hybridHTTP(): HybridHTTPClient;
+    live(): LiveClient;
+    liveMapping(): LiveMappingClient;
+    matrixHTTP(): MatrixHTTPClient;
+    modesHTTP(): ModesHTTPClient;
+    overridesHTTP(): OverridesHTTPClient;
+    restHTTP(): RESTHTTPClient;
+    rpc(): RPCClient;
+    shapes(): ShapesClient;
+    shapesHTTP(): ShapesHTTPClient;
+}
+export declare function newClient(endpoint: string, opts?: Partial<ClientOptions>): Client;
+//# sourceMappingURL=client.d.ts.map

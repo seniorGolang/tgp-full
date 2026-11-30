@@ -3,6 +3,7 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -10,7 +11,6 @@ import (
 	"demo/contracts/dto"
 	"demo/internal/transport/srvctx"
 	"demo/pkg/token"
-	"github.com/gofiber/fiber/v2"
 )
 
 const (
@@ -56,9 +56,9 @@ func (m metricsMatrix) HeaderRequired(ctx context.Context, token string) (ok boo
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -88,9 +88,9 @@ func (m metricsMatrix) CookieRequired(ctx context.Context, session string) (ok b
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -120,9 +120,9 @@ func (m metricsMatrix) QueryOptional(ctx context.Context, filter *string) (value
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -152,9 +152,9 @@ func (m metricsMatrix) QueryRequired(ctx context.Context, q string) (value strin
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -184,9 +184,9 @@ func (m metricsMatrix) FormBody(ctx context.Context, name string, optionalNote *
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -216,9 +216,9 @@ func (m metricsMatrix) FormRoundTrip(ctx context.Context, name string, note *str
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -248,9 +248,9 @@ func (m metricsMatrix) PostAnnotated(ctx context.Context, body dto.Annotated) (r
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -280,9 +280,9 @@ func (m metricsMatrix) InlineStructResult(ctx context.Context) (result dto.Annot
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -312,9 +312,9 @@ func (m metricsMatrix) DeprecatedOp(ctx context.Context) (err error) {
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -344,9 +344,9 @@ func (m metricsMatrix) ArgDesc(ctx context.Context, token string) (message strin
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -376,9 +376,9 @@ func (m metricsMatrix) MethodSwaggerTags(ctx context.Context) (tag string, err e
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -408,9 +408,9 @@ func (m metricsMatrix) InlineStatus(ctx context.Context) (status string, err err
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -440,9 +440,9 @@ func (m metricsMatrix) ResultHeader(ctx context.Context) (correlationId string, 
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -472,9 +472,9 @@ func (m metricsMatrix) ResultIDsHeader(ctx context.Context) (ids []int64, err er
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -504,9 +504,9 @@ func (m metricsMatrix) ParseHeader(ctx context.Context, code token.Code) (value 
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}

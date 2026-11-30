@@ -5,10 +5,12 @@ package token
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -34,11 +36,19 @@ type Assertion struct {
 type Option func(cfg *sourceConfig)
 
 type sourceConfig struct {
-	assertTTL   time.Duration
-	fraction    float64
-	skewMin     time.Duration
-	skewMax     time.Duration
-	absolute    time.Duration
+	assertTTL time.Duration
+	fraction  float64
+	skewMin   time.Duration
+	skewMax   time.Duration
+	absolute  time.Duration
+	base      http.RoundTripper
+}
+
+func BaseTransport(base http.RoundTripper) (opt Option) {
+
+	return func(cfg *sourceConfig) {
+		cfg.base = base
+	}
 }
 
 func AssertTTL(ttl time.Duration) (opt Option) {
@@ -155,16 +165,10 @@ func parsePrivateKey(pemStr string) (key any, method jwt.SigningMethod, err erro
 
 	switch priv := parsed.(type) {
 	case *rsa.PrivateKey:
-		method = jwt.GetSigningMethod(fmt.Sprintf("RS%d", priv.Size()))
-		if method == nil {
-			err = fmt.Errorf("token: unsupported RSA size %d", priv.Size())
-			return
-		}
-		return priv, method, nil
+		return priv, jwt.SigningMethodRS256, nil
 	case *ecdsa.PrivateKey:
-		method = jwt.GetSigningMethod(fmt.Sprintf("ES%d", priv.Curve.Params().BitSize))
-		if method == nil {
-			err = fmt.Errorf("token: unsupported EC curve size %d", priv.Curve.Params().BitSize)
+		method, err = signingMethodForCurve(priv.Curve)
+		if err != nil {
 			return
 		}
 		return priv, method, nil
@@ -174,4 +178,18 @@ func parsePrivateKey(pemStr string) (key any, method jwt.SigningMethod, err erro
 		err = fmt.Errorf("token: unsupported private key %T", priv)
 		return
 	}
+}
+
+func signingMethodForCurve(curve elliptic.Curve) (method jwt.SigningMethod, err error) {
+
+	switch curve {
+	case elliptic.P256():
+		return jwt.SigningMethodES256, nil
+	case elliptic.P384():
+		return jwt.SigningMethodES384, nil
+	case elliptic.P521():
+		return jwt.SigningMethodES512, nil
+	}
+	err = fmt.Errorf("token: unsupported EC curve %s", curve.Params().Name)
+	return
 }

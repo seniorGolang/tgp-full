@@ -3,7 +3,7 @@
     "info": {
         "title": "tgp-full demo API",
         "description": "Demonstration of tgp-go plugin capabilities and annotation formats",
-        "version": "v1.1.0"
+        "version": "v1.1.1"
     },
     "servers": [
         {
@@ -427,7 +427,9 @@
                         "in": "header",
                         "name": "X-Parse-Code",
                         "required": true,
-                        "schema": {}
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -672,6 +674,47 @@
                 }
             }
         },
+        "/api/v1/error-data": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "ReturnsErrorData — ошибка с data (trKey/data passthrough в HTTP-ответе).",
+                "operationId": "RESTReturnsErrorData",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTReturnsErrorDataResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/errs.Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/item": {
             "post": {
                 "tags": [
@@ -823,6 +866,59 @@
                 }
             }
         },
+        "/api/v1/item/{id}/details": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "QueryRequiredMix — path-параметр в середине пути + required и optional query.",
+                "operationId": "RESTQueryRequiredMix",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "lim",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTQueryRequiredMixResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/modes/body-cookie": {
             "post": {
                 "tags": [
@@ -942,6 +1038,110 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ModesBodyArgsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/combined": {
+            "get": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Header, cookie and query together",
+                "description": "Combined — header, cookie и query в одном методе (все explicit).",
+                "operationId": "ModesCombined",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesCombinedResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/modes/combined-body": {
+            "post": {
+                "tags": [
+                    "Modes"
+                ],
+                "summary": "Header, cookie and query overlay on body",
+                "description": "CombinedBody — header, cookie и query в body-режиме поверх JSON body.",
+                "operationId": "ModesCombinedBody",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "X-Token",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "cookie",
+                        "name": "SessionRef",
+                        "description": "Если задан, перезаписывает соответствующее поле JSON request body.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "description": "CombinedBody — header, cookie и query в body-режиме поверх JSON body.",
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ModesCombinedBodyRequestBody"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ModesCombinedBodyResponse"
                                 }
                             }
                         }
@@ -1177,6 +1377,116 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/OverridesCustomPingResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/query/scalars": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "QueryScalars — указательные не-строковые скаляры в query (deref внутри fmt.Sprint).",
+                "operationId": "RESTQueryScalars",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "count",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "integer"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "ratio",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "number"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "enabled",
+                        "schema": {
+                            "oneOf": [
+                                {
+                                    "type": "boolean"
+                                },
+                                {
+                                    "nullable": true
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTQueryScalarsResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/query/slice": {
+            "get": {
+                "tags": [
+                    "REST"
+                ],
+                "description": "QuerySlice — CSV-слайсы в query, включая внешний именованный тип элемента.",
+                "operationId": "RESTQuerySlice",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "ids",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            }
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "codes",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Successful operation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RESTQuerySliceResponse"
                                 }
                             }
                         }
@@ -1683,7 +1993,9 @@
                     "code"
                 ],
                 "properties": {
-                    "code": {}
+                    "code": {
+                        "type": "string"
+                    }
                 }
             },
             "MatrixParseHeaderResponse": {
@@ -1925,6 +2237,89 @@
                 "properties": {
                     "ok": {
                         "type": "boolean"
+                    }
+                }
+            },
+            "ModesCombinedBodyRequest": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "session",
+                    "q",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "q": {
+                        "type": "string"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesCombinedBodyRequestBody": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "session",
+                    "body"
+                ],
+                "properties": {
+                    "body": {
+                        "$ref": "#/components/schemas/dto.Item"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesCombinedBodyResponse": {
+                "type": "object",
+                "required": [
+                    "ok"
+                ],
+                "properties": {
+                    "ok": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "ModesCombinedRequest": {
+                "type": "object",
+                "required": [
+                    "token",
+                    "session",
+                    "q"
+                ],
+                "properties": {
+                    "q": {
+                        "type": "string"
+                    },
+                    "session": {
+                        "type": "string"
+                    },
+                    "token": {
+                        "type": "string"
+                    }
+                }
+            },
+            "ModesCombinedResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
                     }
                 }
             },
@@ -2492,6 +2887,134 @@
                     }
                 }
             },
+            "RESTQueryRequiredMixRequest": {
+                "type": "object",
+                "required": [
+                    "id",
+                    "q"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "limit": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "q": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTQueryRequiredMixResponse": {
+                "type": "object",
+                "required": [
+                    "value"
+                ],
+                "properties": {
+                    "value": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTQueryScalarsRequest": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "enabled": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    },
+                    "ratio": {
+                        "oneOf": [
+                            {
+                                "type": "number"
+                            },
+                            {
+                                "nullable": true
+                            }
+                        ]
+                    }
+                }
+            },
+            "RESTQueryScalarsResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTQuerySliceRequest": {
+                "type": "object",
+                "required": [
+                    "ids",
+                    "codes"
+                ],
+                "properties": {
+                    "codes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "ids": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    }
+                }
+            },
+            "RESTQuerySliceResponse": {
+                "type": "object",
+                "required": [
+                    "out"
+                ],
+                "properties": {
+                    "out": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTReturnsErrorDataRequest": {
+                "type": "object",
+                "required": [
+                    "id"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    }
+                }
+            },
+            "RESTReturnsErrorDataResponse": {
+                "type": "object"
+            },
             "RESTReturnsErrorRequest": {
                 "type": "object"
             },
@@ -2633,7 +3156,8 @@
                     "trKey": {
                         "type": "string"
                     }
-                }
+                },
+                "description": "Error — ошибка домена с wire-формой (trKey, data, cause) и кодом.  \nТранспортный контракт извлечения, одинаковый для любого транспорта:  \n1. ошибка, реализующая ExternalError(), разделяется на внешнюю и внутреннюю  \nформы — клиенту уходит внешняя; при отсутствии разделения внешняя форма —  \nсама ошибка;  \n2. код из Code() подставляется вторым шагом, просто заменяя код ошибки  \n(REST — HTTP-статус, JSON-RPC и стримы — код ошибки); отличается только  \nдефолтный код для ошибок без Code().  \nВнутренняя форма (Internal) на wire не идёт: она видна в тексте Error(),  \nдоступна по цепочке Unwrap и остаётся в call-логе."
             }
         },
         "securitySchemes": {

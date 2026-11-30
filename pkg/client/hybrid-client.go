@@ -4,11 +4,12 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"demo/pkg/client/jsonrpc"
@@ -28,8 +29,8 @@ func (cli *ClientHybrid) recordRPCMetrics(method string, _begin time.Time, err e
 	)
 	if err != nil {
 		success = false
-		ec, ok := err.(withErrorCode)
-		if ok {
+		var ec withErrorCode
+		if errors.As(err, &ec) {
 			errCode = ec.Code()
 		}
 	}
@@ -101,7 +102,7 @@ func (cli *ClientHybrid) ReqRpcPing(callback retHybridRpcPing) (_request Request
 	return
 }
 
-// HttpEcho performs the HttpEcho operation.
+// HttpEcho — явный HTTP-метод на том же интерфейсе.
 func (cli *ClientHybrid) HttpEcho(ctx context.Context, msg string) (out string, err error) {
 
 	defer func(_begin time.Time) {
@@ -113,8 +114,10 @@ func (cli *ClientHybrid) HttpEcho(ctx context.Context, msg string) (out string, 
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "hybrid", "echo")
+	routePath := "/" + strings.Join([]string{"api", "v1", "hybrid", "echo"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "hybrid", "echo"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	queryValues := url.Values{}

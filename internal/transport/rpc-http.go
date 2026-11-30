@@ -3,42 +3,23 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpRPC struct {
 	errorHandler ErrorHandler
 	svc          *serverRPC
-	base         contracts.RPC
 	srv          *Server
 }
 
 func newRPC(svcRPC contracts.RPC) (srv *httpRPC) {
 
-	srv = &httpRPC{
-		base: svcRPC,
-		svc:  newServerRPC(svcRPC),
-	}
+	srv = &httpRPC{svc: newServerRPC(svcRPC)}
 	return
 }
 
 func (http *httpRPC) Service() *serverRPC {
 	return http.svc
-}
-
-func (http *httpRPC) WithLog() *httpRPC {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpRPC) WithTrace() *httpRPC {
-	http.svc.WithTrace()
-	return http
-}
-
-func (http *httpRPC) WithMetrics(metrics *Metrics) *httpRPC {
-	http.svc.WithMetrics(metrics)
-	return http
 }
 
 func (http *httpRPC) WithErrorHandler(handler ErrorHandler) *httpRPC {
@@ -47,12 +28,16 @@ func (http *httpRPC) WithErrorHandler(handler ErrorHandler) *httpRPC {
 }
 
 func (http *httpRPC) SetRoutes(route *fiber.App) {
-	route.Post("/api/v1/RPC", http.serveBatch)
-	route.Post("/api/v1/RPC/do", http.serveDo)
-	route.Post("/api/v1/RPC/echo", http.serveEcho)
-	route.Post("/api/v1/RPC/add", http.serveAdd)
-	route.Post("/api/v1/RPC/inlineSingle", http.serveInlineSingle)
-	route.Post("/api/v1/RPC/returnsError", http.serveReturnsError)
-	route.Post("/api/v1/RPC/echoAnnotated", http.serveEchoAnnotated)
-	route.Post("/api/v1/RPC/secretGreeting", http.serveSecretGreeting)
+	inFlight := http.srv.inFlightMiddleware
+	route.Post("/api/v1/RPC", inFlight, http.srv.jsonRPCBatch["/api/v1/RPC"].handle)
+	route.Post("/api/v1/RPC/do", inFlight, http.serveDo)
+	route.Post("/api/v1/RPC/echo", inFlight, http.serveEcho)
+	route.Post("/api/v1/RPC/add", inFlight, http.serveAdd)
+	route.Post("/api/v1/RPC/inlineSingle", inFlight, http.serveInlineSingle)
+	route.Post("/api/v1/RPC/returnsError", inFlight, http.serveReturnsError)
+	route.Post("/api/v1/RPC/echoAnnotated", inFlight, http.serveEchoAnnotated)
+	route.Post("/api/v1/RPC/echoComposite", inFlight, http.serveEchoComposite)
+	route.Post("/api/v1/RPC/returnsErrorWithData", inFlight, http.serveReturnsErrorWithData)
+	route.Post("/api/v1/RPC/returnsInternal", inFlight, http.serveReturnsInternal)
+	route.Post("/api/v1/RPC/secretGreeting", inFlight, http.serveSecretGreeting)
 }

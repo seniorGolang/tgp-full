@@ -3,6 +3,11 @@ package client
 
 type requestLiveSubscribe struct {
 	Symbol string `json:"symbol"`
+	Token  string `json:"token"`
+}
+
+type responseLiveSubscribe struct {
+	Count int `json:"count"`
 }
 
 type requestLiveIngest struct {

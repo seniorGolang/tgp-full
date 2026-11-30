@@ -85,6 +85,39 @@ func (svc traceRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (o
 	return svc.next.EchoAnnotated(ctx, payload)
 }
 
+func (svc traceRPC) EchoComposite(ctx context.Context, payload dto.Composite) (out dto.Composite, err error) {
+
+	var span trace.Span
+	ctx, span = otel.Tracer(fmt.Sprintf("astg:%s", VersionASTg)).Start(ctx, "RPC.echoComposite")
+	defer func() {
+		span.RecordError(err)
+		span.End()
+	}()
+	return svc.next.EchoComposite(ctx, payload)
+}
+
+func (svc traceRPC) ReturnsErrorWithData(ctx context.Context, id string) (err error) {
+
+	var span trace.Span
+	ctx, span = otel.Tracer(fmt.Sprintf("astg:%s", VersionASTg)).Start(ctx, "RPC.returnsErrorWithData")
+	defer func() {
+		span.RecordError(err)
+		span.End()
+	}()
+	return svc.next.ReturnsErrorWithData(ctx, id)
+}
+
+func (svc traceRPC) ReturnsInternal(ctx context.Context) (err error) {
+
+	var span trace.Span
+	ctx, span = otel.Tracer(fmt.Sprintf("astg:%s", VersionASTg)).Start(ctx, "RPC.returnsInternal")
+	defer func() {
+		span.RecordError(err)
+		span.End()
+	}()
+	return svc.next.ReturnsInternal(ctx)
+}
+
 func (svc traceRPC) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
 
 	var span trace.Span

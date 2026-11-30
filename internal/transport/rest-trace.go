@@ -8,6 +8,7 @@ import (
 
 	"demo/contracts"
 	"demo/contracts/dto"
+	"demo/pkg/token"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/trace"
 )
@@ -194,6 +195,50 @@ func (svc traceREST) ReturnsError(ctx context.Context) (err error) {
 		span.End()
 	}()
 	return svc.next.ReturnsError(ctx)
+}
+
+func (svc traceREST) ReturnsErrorData(ctx context.Context, id string) (err error) {
+
+	var span trace.Span
+	ctx, span = otel.Tracer(fmt.Sprintf("astg:%s", VersionASTg)).Start(ctx, "REST.returnsErrorData")
+	defer func() {
+		span.RecordError(err)
+		span.End()
+	}()
+	return svc.next.ReturnsErrorData(ctx, id)
+}
+
+func (svc traceREST) QueryScalars(ctx context.Context, count *int, ratio *float64, enabled *bool) (out string, err error) {
+
+	var span trace.Span
+	ctx, span = otel.Tracer(fmt.Sprintf("astg:%s", VersionASTg)).Start(ctx, "REST.queryScalars")
+	defer func() {
+		span.RecordError(err)
+		span.End()
+	}()
+	return svc.next.QueryScalars(ctx, count, ratio, enabled)
+}
+
+func (svc traceREST) QuerySlice(ctx context.Context, ids []int64, codes []token.Code) (out string, err error) {
+
+	var span trace.Span
+	ctx, span = otel.Tracer(fmt.Sprintf("astg:%s", VersionASTg)).Start(ctx, "REST.querySlice")
+	defer func() {
+		span.RecordError(err)
+		span.End()
+	}()
+	return svc.next.QuerySlice(ctx, ids, codes)
+}
+
+func (svc traceREST) QueryRequiredMix(ctx context.Context, id string, q string, limit *int) (value string, err error) {
+
+	var span trace.Span
+	ctx, span = otel.Tracer(fmt.Sprintf("astg:%s", VersionASTg)).Start(ctx, "REST.queryRequiredMix")
+	defer func() {
+		span.RecordError(err)
+		span.End()
+	}()
+	return svc.next.QueryRequiredMix(ctx, id, q, limit)
 }
 
 func (svc traceREST) OptionsProbe(ctx context.Context) (err error) {

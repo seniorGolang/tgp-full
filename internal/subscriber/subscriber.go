@@ -17,7 +17,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// Client управляет единой consumer group Kafka.
 type Client struct {
 	log             *slog.Logger
 	client          *kgo.Client
@@ -37,7 +36,6 @@ type Client struct {
 	tracer          trace.Tracer
 }
 
-// New создаёт подписчик Kafka.
 func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 	if log == nil {
 		return nil, fmt.Errorf("kafka subscriber: log is required")
@@ -183,7 +181,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "BytesEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.bytes", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode BytesEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.bytes", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -208,7 +208,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "BytesEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.bytes", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode BytesEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.bytes", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -235,7 +237,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "BytesEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.bytes", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode BytesEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.bytes", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -266,7 +270,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "BytesEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.bytes", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode BytesEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.bytes", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[[]byte]{
 						Meta:  metaFromRecord(record),
@@ -314,7 +320,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "CborEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.cbor", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode CborEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.cbor", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -339,7 +347,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "CborEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.cbor", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode CborEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.cbor", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -366,7 +376,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "CborEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.cbor", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode CborEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.cbor", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -397,7 +409,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "CborEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.cbor", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode CborEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.cbor", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -445,7 +459,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormBatch", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-batch", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormBatch.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-batch", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -470,7 +486,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormBatch", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-batch", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormBatch.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-batch", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -497,7 +515,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormBatch", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-batch", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormBatch.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-batch", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -528,7 +548,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormBatch", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-batch", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormBatch.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-batch", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -576,7 +598,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormMeta", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-meta", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormMeta.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-meta", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -601,7 +625,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormMeta", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-meta", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormMeta.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-meta", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -628,7 +654,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormMeta", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-meta", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormMeta.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-meta", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -659,7 +687,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormMeta", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-meta", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormMeta.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-meta", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -707,7 +737,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormPlain", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormPlain.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-plain", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -732,7 +764,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormPlain", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormPlain.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-plain", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -759,7 +793,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormPlain", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormPlain.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-plain", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -790,7 +826,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormPlain", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormPlain.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-plain", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -838,7 +876,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormSlice", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-slice", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormSlice.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-slice", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -863,7 +903,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormSlice", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-slice", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormSlice.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-slice", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -890,7 +932,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormSlice", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-slice", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormSlice.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-slice", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -921,7 +965,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "FormSlice", "tgp.method", "Publish", "messaging.destination", "demo.kafka.form-slice", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode FormSlice.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.form-slice", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -969,7 +1015,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "HeaderDupEvents", "tgp.method", "PublishHeaders", "messaging.destination", "demo.kafka.header-duplicates", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode HeaderDupEvents.PublishHeaders: %w", err)
+						client.logSkippedRecord("demo.kafka.header-duplicates", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.PublishHeaders(ctx, event)
@@ -994,7 +1042,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "HeaderDupEvents", "tgp.method", "PublishHeaders", "messaging.destination", "demo.kafka.header-duplicates", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode HeaderDupEvents.PublishHeaders: %w", err)
+						client.logSkippedRecord("demo.kafka.header-duplicates", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.PublishHeaders(ctx, event, metaFromRecord(record))
@@ -1021,7 +1071,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "HeaderDupEvents", "tgp.method", "PublishHeaders", "messaging.destination", "demo.kafka.header-duplicates", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode HeaderDupEvents.PublishHeaders: %w", err)
+						client.logSkippedRecord("demo.kafka.header-duplicates", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1052,7 +1104,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "HeaderDupEvents", "tgp.method", "PublishHeaders", "messaging.destination", "demo.kafka.header-duplicates", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode HeaderDupEvents.PublishHeaders: %w", err)
+						client.logSkippedRecord("demo.kafka.header-duplicates", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -1100,7 +1154,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderCreated", "messaging.destination", "demo.kafka.order-created", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderCreated: %w", err)
+						client.logSkippedRecord("demo.kafka.order-created", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderCreated(ctx, event)
@@ -1125,7 +1181,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderCreated", "messaging.destination", "demo.kafka.order-created", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderCreated: %w", err)
+						client.logSkippedRecord("demo.kafka.order-created", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderCreated(ctx, event, metaFromRecord(record))
@@ -1152,7 +1210,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderCreated", "messaging.destination", "demo.kafka.order-created", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderCreated: %w", err)
+						client.logSkippedRecord("demo.kafka.order-created", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1183,7 +1243,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderCreated", "messaging.destination", "demo.kafka.order-created", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderCreated: %w", err)
+						client.logSkippedRecord("demo.kafka.order-created", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -1231,7 +1293,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderBulk", "messaging.destination", "demo.kafka.order-bulk", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderBulk: %w", err)
+						client.logSkippedRecord("demo.kafka.order-bulk", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderBulk(ctx, event)
@@ -1256,7 +1320,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderBulk", "messaging.destination", "demo.kafka.order-bulk", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderBulk: %w", err)
+						client.logSkippedRecord("demo.kafka.order-bulk", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderBulk(ctx, event, metaFromRecord(record))
@@ -1283,7 +1349,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderBulk", "messaging.destination", "demo.kafka.order-bulk", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderBulk: %w", err)
+						client.logSkippedRecord("demo.kafka.order-bulk", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1314,7 +1382,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderBulk", "messaging.destination", "demo.kafka.order-bulk", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderBulk: %w", err)
+						client.logSkippedRecord("demo.kafka.order-bulk", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -1362,7 +1432,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderEmpty", "messaging.destination", "demo.kafka.order-empty", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderEmpty: %w", err)
+						client.logSkippedRecord("demo.kafka.order-empty", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderEmpty(ctx, event)
@@ -1387,7 +1459,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderEmpty", "messaging.destination", "demo.kafka.order-empty", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderEmpty: %w", err)
+						client.logSkippedRecord("demo.kafka.order-empty", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderEmpty(ctx, event, metaFromRecord(record))
@@ -1414,7 +1488,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderEmpty", "messaging.destination", "demo.kafka.order-empty", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderEmpty: %w", err)
+						client.logSkippedRecord("demo.kafka.order-empty", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1445,7 +1521,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderEmpty", "messaging.destination", "demo.kafka.order-empty", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderEmpty: %w", err)
+						client.logSkippedRecord("demo.kafka.order-empty", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -1493,7 +1571,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderMetric", "messaging.destination", "demo.kafka.order-metric", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderMetric: %w", err)
+						client.logSkippedRecord("demo.kafka.order-metric", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderMetric(ctx, event)
@@ -1518,7 +1598,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderMetric", "messaging.destination", "demo.kafka.order-metric", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderMetric: %w", err)
+						client.logSkippedRecord("demo.kafka.order-metric", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderMetric(ctx, event, metaFromRecord(record))
@@ -1545,7 +1627,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderMetric", "messaging.destination", "demo.kafka.order-metric", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderMetric: %w", err)
+						client.logSkippedRecord("demo.kafka.order-metric", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1576,7 +1660,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderMetric", "messaging.destination", "demo.kafka.order-metric", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderMetric: %w", err)
+						client.logSkippedRecord("demo.kafka.order-metric", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -1624,7 +1710,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderLeader", "messaging.destination", "demo.kafka.order-leader", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderLeader: %w", err)
+						client.logSkippedRecord("demo.kafka.order-leader", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderLeader(ctx, event)
@@ -1649,7 +1737,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderLeader", "messaging.destination", "demo.kafka.order-leader", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderLeader: %w", err)
+						client.logSkippedRecord("demo.kafka.order-leader", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderLeader(ctx, event, metaFromRecord(record))
@@ -1676,7 +1766,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderLeader", "messaging.destination", "demo.kafka.order-leader", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderLeader: %w", err)
+						client.logSkippedRecord("demo.kafka.order-leader", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1707,7 +1799,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderLeader", "messaging.destination", "demo.kafka.order-leader", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderLeader: %w", err)
+						client.logSkippedRecord("demo.kafka.order-leader", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -1755,7 +1849,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderAllAcks", "messaging.destination", "demo.kafka.order-all-acks", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderAllAcks: %w", err)
+						client.logSkippedRecord("demo.kafka.order-all-acks", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderAllAcks(ctx, event)
@@ -1780,7 +1876,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderAllAcks", "messaging.destination", "demo.kafka.order-all-acks", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderAllAcks: %w", err)
+						client.logSkippedRecord("demo.kafka.order-all-acks", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.OrderAllAcks(ctx, event, metaFromRecord(record))
@@ -1807,7 +1905,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderAllAcks", "messaging.destination", "demo.kafka.order-all-acks", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderAllAcks: %w", err)
+						client.logSkippedRecord("demo.kafka.order-all-acks", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1838,7 +1938,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "OrderEvents", "tgp.method", "OrderAllAcks", "messaging.destination", "demo.kafka.order-all-acks", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode OrderEvents.OrderAllAcks: %w", err)
+						client.logSkippedRecord("demo.kafka.order-all-acks", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -1886,7 +1988,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PackEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.msgpack", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PackEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.msgpack", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -1911,7 +2015,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PackEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.msgpack", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PackEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.msgpack", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -1938,7 +2044,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PackEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.msgpack", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PackEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.msgpack", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -1969,7 +2077,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PackEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.msgpack", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PackEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.msgpack", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -2017,7 +2127,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PlainEvents", "tgp.method", "PublishPlain", "messaging.destination", "demo.kafka.plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PlainEvents.PublishPlain: %w", err)
+						client.logSkippedRecord("demo.kafka.plain", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.PublishPlain(ctx, event)
@@ -2042,7 +2154,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PlainEvents", "tgp.method", "PublishPlain", "messaging.destination", "demo.kafka.plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PlainEvents.PublishPlain: %w", err)
+						client.logSkippedRecord("demo.kafka.plain", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.PublishPlain(ctx, event, metaFromRecord(record))
@@ -2069,7 +2183,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PlainEvents", "tgp.method", "PublishPlain", "messaging.destination", "demo.kafka.plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PlainEvents.PublishPlain: %w", err)
+						client.logSkippedRecord("demo.kafka.plain", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -2100,7 +2216,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "PlainEvents", "tgp.method", "PublishPlain", "messaging.destination", "demo.kafka.plain", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode PlainEvents.PublishPlain: %w", err)
+						client.logSkippedRecord("demo.kafka.plain", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -2148,7 +2266,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "ProtoEvents", "tgp.method", "PublishProto", "messaging.destination", "demo.kafka.proto", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode ProtoEvents.PublishProto: %w", err)
+						client.logSkippedRecord("demo.kafka.proto", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.PublishProto(ctx, event)
@@ -2173,7 +2293,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "ProtoEvents", "tgp.method", "PublishProto", "messaging.destination", "demo.kafka.proto", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode ProtoEvents.PublishProto: %w", err)
+						client.logSkippedRecord("demo.kafka.proto", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.PublishProto(ctx, event, metaFromRecord(record))
@@ -2200,7 +2322,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "ProtoEvents", "tgp.method", "PublishProto", "messaging.destination", "demo.kafka.proto", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode ProtoEvents.PublishProto: %w", err)
+						client.logSkippedRecord("demo.kafka.proto", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -2231,7 +2355,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "ProtoEvents", "tgp.method", "PublishProto", "messaging.destination", "demo.kafka.proto", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode ProtoEvents.PublishProto: %w", err)
+						client.logSkippedRecord("demo.kafka.proto", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -2279,7 +2405,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "XmlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.xml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode XmlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.xml", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -2304,7 +2432,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "XmlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.xml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode XmlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.xml", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -2331,7 +2461,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "XmlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.xml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode XmlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.xml", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -2362,7 +2494,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "XmlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.xml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode XmlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.xml", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -2410,7 +2544,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "YamlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.yaml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode YamlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.yaml", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event)
@@ -2435,7 +2571,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "YamlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.yaml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode YamlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.yaml", record, err)
+						err = nil
+						continue
 					}
 					started = time.Now()
 					err = handler.Publish(ctx, event, metaFromRecord(record))
@@ -2462,7 +2600,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "YamlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.yaml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode YamlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.yaml", record, err)
+						err = nil
+						continue
 					}
 					events = append(events, event)
 					totalBytes += len(record.Value)
@@ -2493,7 +2633,9 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 						client.log.Error("kafka decode failed", "tgp.contract", "YamlEvents", "tgp.method", "Publish", "messaging.destination", "demo.kafka.yaml", "tgp.records", 1, "tgp.duration", time.Since(started), "error", err)
 					}
 					if err != nil {
-						return fmt.Errorf("decode YamlEvents.Publish: %w", err)
+						client.logSkippedRecord("demo.kafka.yaml", record, err)
+						err = nil
+						continue
 					}
 					batch.Records = append(batch.Records, Record[dto.Event]{
 						Meta:  metaFromRecord(record),
@@ -2522,8 +2664,6 @@ func New(log *slog.Logger, options ...Option) (client *Client, err error) {
 	}
 	return client, nil
 }
-
-// Close останавливает Run и закрывает клиент Kafka.
 func (client *Client) Close() {
 	if client == nil {
 		return
@@ -2561,7 +2701,13 @@ func (client *Client) Close() {
 				client.client.CloseAllowingRebalance()
 				forcedClose = true
 			}
-			<-runDone
+			second := time.NewTimer(timeout)
+			select {
+			case <-runDone:
+				second.Stop()
+			case <-second.C:
+				client.log.Error("kafka subscriber Close: Run still not finished after forced close")
+			}
 		}
 	}
 	if lagDone != nil {
@@ -2571,8 +2717,12 @@ func (client *Client) Close() {
 		client.client.Close()
 	}
 }
-
-// Run запускает цикл чтения до отмены контекста или ошибки.
+func (client *Client) logSkippedRecord(topic string, record *kgo.Record, err error) {
+	if client.log != nil {
+		client.log.Error("kafka record skipped: decode failed", "topic", topic, "partition", record.Partition, "offset", record.Offset, "error", err)
+	}
+	return
+}
 func (client *Client) Run(ctx context.Context) (err error) {
 	if client == nil || client.client == nil {
 		return fmt.Errorf("kafka subscriber: client is nil")

@@ -2,15 +2,13 @@
 import {type BatchRequest} from './batch';
 import {Client} from './client';
 import {JsonRpcClient} from './jsonrpc/client';
-import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC} from './jsonrpc/utils/jsonrpc';
-import {type MapBatchResult} from './jsonrpc/utils/ts';
+import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC, type ID} from './jsonrpc/utils/jsonrpc';
 import {type RequestShapesEchoEntity, type ResponseShapesEchoEntity, type RequestShapesParseFilter, type ResponseShapesParseFilter, type RequestShapesParseFilterDirect, type ResponseShapesParseFilterDirect} from './shapes-exchange';
 import * as dto from './shapes-exchange';
 
 export type retShapesEchoEntity = (out:dto.Entity | null, error:Error | null) => void;
 export type retShapesParseFilter = (ok:boolean | null, error:Error | null) => void;
 export type retShapesParseFilterDirect = (ok:boolean | null, error:Error | null) => void;
-// JSON-RPC client for Shapes service
 // Shapes — матрица DTO: алиасы, цепочки, внешние импорты.
 export class ShapesClient {
     private baseClient:Client;
@@ -150,10 +148,8 @@ export class ShapesClient {
     return _request;
 }
 
-    // Executes a batch of JSON-RPC requests
-    // @param calls - Array of JSON-RPC calls to execute
-    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls:Calls): Promise<MapBatchResult<Calls>> {
-    return this.client.callBatch(calls) as MapBatchResult<Calls>;
+    async execBatch(calls:readonly JsonRpcCall<JsonRpcParams>[]): Promise<Map<ID, ResponseRPC> | null> {
+    return this.client.callBatch(calls);
 }
 
 }

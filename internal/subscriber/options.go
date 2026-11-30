@@ -42,76 +42,55 @@ type setup struct {
 	lagInterval     time.Duration
 	tracerProvider  trace.TracerProvider
 }
-
-// Option настраивает подписчик Kafka.
 type Option func(setup *setup)
 
-// Brokers задаёт адреса брокеров Kafka (host:port). Хотя бы один обязателен.
 func Brokers(brokers ...string) Option {
 	return func(setup *setup) {
 		setup.brokers = append(setup.brokers, brokers...)
 	}
 }
-
-// Group задаёт consumer group. Обязателен для подписчика.
 func Group(id string) Option {
 	return func(setup *setup) {
 		setup.group = id
 	}
 }
-
-// MaxPollRecords — максимум записей за один PollRecords.
 func MaxPollRecords(n int) Option {
 	return func(setup *setup) {
 		setup.maxPollRecords = n
 	}
 }
-
-// FetchMinBytes — минимальный объём данных перед fetch.
 func FetchMinBytes(n int32) Option {
 	return func(setup *setup) {
 		setup.fetchMinBytes = n
 	}
 }
-
-// FetchMaxWait — максимум ожидания брокера при fetch.
 func FetchMaxWait(duration time.Duration) Option {
 	return func(setup *setup) {
 		setup.fetchMaxWait = duration
 	}
 }
-
-// ResetOffset задаёт позицию чтения без committed offset.
 func ResetOffset(position ResetPosition) Option {
 	return func(setup *setup) {
 		setup.resetPosition = position
 	}
 }
-
-// CommitAfterBatch выключает автокоммит и коммитит offset после успешного handler (at-least-once, default).
 func CommitAfterBatch() Option {
 	return func(setup *setup) {
 		setup.commitAfter = true
 		setup.commitAfterSet = true
 	}
 }
-
-// CommitAuto включает автокоммит franz-go во время handler (at-most-once: offset может уйти до успеха handler). Для обычных handlers не использовать — берите CommitAfterBatch.
 func CommitAuto() Option {
 	return func(setup *setup) {
 		setup.commitAuto = true
 		setup.commitAutoSet = true
 	}
 }
-
-// ShutdownTimeout — лимит ожидания завершения Run в Close. По умолчанию 30s.
 func ShutdownTimeout(duration time.Duration) Option {
 	return func(setup *setup) {
 		setup.shutdownTimeout = duration
 	}
 }
-
-// Codec регистрирует или переопределяет кодек тела.
 func Codec(name string, c codec) Option {
 	return func(setup *setup) {
 		if name == "" {
@@ -125,8 +104,6 @@ func Codec(name string, c codec) Option {
 		setup.codecs[name] = c
 	}
 }
-
-// TLS включает TLS к брокерам Kafka.
 func TLS(config *tls.Config) Option {
 	return func(setup *setup) {
 		if config == nil {
@@ -136,8 +113,6 @@ func TLS(config *tls.Config) Option {
 		setup.tlsConfig = config
 	}
 }
-
-// Auth задаёт учётные данные SASL. Используется вместе с SASL.
 func Auth(user string, password string) Option {
 	return func(setup *setup) {
 		if user == "" {
@@ -152,8 +127,6 @@ func Auth(user string, password string) Option {
 		setup.authPassword = password
 	}
 }
-
-// SASL задаёт механизм аутентификации: PLAIN, SCRAM-SHA-256 или SCRAM-SHA-512.
 func SASL(mechanism string) Option {
 	return func(setup *setup) {
 		name := strings.ToUpper(strings.TrimSpace(mechanism))
@@ -165,15 +138,11 @@ func SASL(mechanism string) Option {
 		}
 	}
 }
-
-// ClientOpt расширяет настройку franz-go. Не для TLS/SASL/Auth.
 func ClientOpt(option kgo.Opt) Option {
 	return func(setup *setup) {
 		setup.clientOptions = append(setup.clientOptions, option)
 	}
 }
-
-// Metrics включает Prometheus-метрики.
 func Metrics(registerer prometheus.Registerer) Option {
 	return func(setup *setup) {
 		if registerer == nil {
@@ -183,15 +152,11 @@ func Metrics(registerer prometheus.Registerer) Option {
 		setup.metrics = registerer
 	}
 }
-
-// LagInterval задаёт период обновления лага чтения.
 func LagInterval(duration time.Duration) Option {
 	return func(setup *setup) {
 		setup.lagInterval = duration
 	}
 }
-
-// Trace включает OpenTelemetry spans на обработчик чтения.
 func Trace(provider trace.TracerProvider) Option {
 	return func(setup *setup) {
 		if provider == nil {

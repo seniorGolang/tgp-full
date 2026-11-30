@@ -3,12 +3,12 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
 	"demo/contracts"
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
 )
 
 const (
@@ -41,9 +41,9 @@ func (m metricsOverrides) CustomPing(ctx context.Context) (message string, err e
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -73,9 +73,9 @@ func (m metricsOverrides) CustomEcho(ctx context.Context, text string) (echo str
 		)
 		if err != nil {
 			success = false
-			errCode = fiber.StatusInternalServerError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}

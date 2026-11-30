@@ -5,11 +5,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"demo/pkg/client/dto"
@@ -30,8 +31,8 @@ func (cli *ClientShapes) recordRPCMetrics(method string, _begin time.Time, err e
 	)
 	if err != nil {
 		success = false
-		ec, ok := err.(withErrorCode)
-		if ok {
+		var ec withErrorCode
+		if errors.As(err, &ec) {
 			errCode = ec.Code()
 		}
 	}
@@ -213,7 +214,7 @@ func (cli *ClientShapes) ReqParseFilterDirect(callback retShapesParseFilterDirec
 	return
 }
 
-// PostEntity performs the PostEntity operation.
+// PostEntity — HTTP body с dto.Entity (swagger + HTTP client).
 func (cli *ClientShapes) PostEntity(ctx context.Context, body dto.Entity) (result dto.Entity, err error) {
 
 	defer func(_begin time.Time) {
@@ -225,8 +226,10 @@ func (cli *ClientShapes) PostEntity(ctx context.Context, body dto.Entity) (resul
 		return
 	}
 
-	routePath := path.Join("/", "api", "v1", "shapes", "entity")
+	routePath := "/" + strings.Join([]string{"api", "v1", "shapes", "entity"}, "/")
+	escapedPath := "/" + strings.Join([]string{"api", "v1", "shapes", "entity"}, "/")
 	baseURL.Path = joinEndpointPath(baseURL.Path, routePath)
+	baseURL.RawPath = joinEndpointPath(baseURL.RawPath, escapedPath)
 	baseURL.RawQuery = ""
 
 	var httpReq *http.Request

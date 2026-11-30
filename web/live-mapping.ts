@@ -2,7 +2,6 @@
 import {Client} from './client';
 import * as dto from './live-mapping-exchange';
 
-// JSON-RPC client for LiveMapping service
 // LiveMapping — матрица HTTP-маппингов на stream=server (WS upgrade + SSE).
 export class LiveMappingClient {
     private baseClient:Client;
@@ -46,7 +45,7 @@ export class LiveMappingClient {
 });
 }
 
-    private async *streamWebSocket<T>(streamPath: string, method: string, params: unknown, input?: AsyncIterable<unknown>, query?: Record<string, string>, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<T> {
+    private async *streamWebSocket<T, TAck = void>(streamPath: string, method: string, params: unknown, input?: AsyncIterable<unknown>, query?: Record<string, string>, signal?: AbortSignal, onReady?: () => void, expectsAck?:boolean): AsyncGenerator<T, TAck> {
     if (signal?.aborted) {
         throw signal.reason instanceof Error ? signal.reason : new DOMException("This operation was aborted", "AbortError");
     }
@@ -56,6 +55,8 @@ export class LiveMappingClient {
     const maxBufferedMessages = 32;
     const messages:unknown[] = [];
     let done = false;
+    let acked = false;
+    let ackResult:TAck | undefined = undefined;
     let closed = false;
     let overflowed = false;
     let wake:(() => void) | undefined;
@@ -79,7 +80,14 @@ export class LiveMappingClient {
         wake?.();
         return 
     }
+    try {
     messages.push(JSON.parse(String(event.data)));
+} catch (_error) {
+    closed = true;
+    socket.close();
+    wake?.();
+    return 
+}
     wake?.();
 });
     socket.send(JSON.stringify({
@@ -134,7 +142,7 @@ export class LiveMappingClient {
             continue;
         }
         for (const message of messages.splice(0)) {
-    const rpc = message as { id?: string; method?: string; params?: { id?: string; item?: T }; error?: { code: number; message: string } };
+    const rpc = message as { id?: string; method?: string; params?: { id?: string; item?: T }; result?: unknown; error?: { code: number; message: string } };
     if (rpc.method === "$/stream" && rpc.params?.id === id) {
         yield rpc.params.item as T;
         continue;
@@ -142,6 +150,11 @@ export class LiveMappingClient {
     if (rpc.id === id) {
         if (rpc.error) {
             throw this.baseClient.decodeRPCError(rpc.error);
+        }
+        if (expectsAck && !acked) {
+            ackResult = rpc.result as TAck;
+            acked = true;
+            continue;
         }
         done = true;
     }
@@ -151,9 +164,10 @@ export class LiveMappingClient {
     signal?.removeEventListener("abort", onAbort);
     socket.close();
 }
+    return ackResult as TAck
 }
 
-    private async *streamSSE<T>(streamPath: string, method: string, params: unknown, query?: Record<string, string>, extraHeaders?: Record<string, string>, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<T> {
+    private async *streamSSE<T, TAck = void>(streamPath: string, method: string, params: unknown, query?: Record<string, string>, extraHeaders?: Record<string, string>, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<T, TAck> {
     const response = await fetch(this.baseClient.resolveURL(streamPath, query), {
     method:"POST"
     ,headers:{
@@ -176,11 +190,13 @@ export class LiveMappingClient {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
+    let acked = false;
+    let ackResult:TAck | undefined = undefined;
     try {
     while (true) {
         const next = await reader.read();
         if (next.done) {
-            return;
+            return ackResult as TAck;
         }
         buffer += decoder.decode(next.value, {
     stream:true
@@ -195,12 +211,22 @@ export class LiveMappingClient {
     if (!line.startsWith("data:")) {
         continue;
     }
-    const rpc = JSON.parse(line.slice(5).trim()) as { method?: string; params?: { item?: T }; error?: { code: number; message: string } };
+    let rpc:{ method?: string; params?: { item?: T }; result?: unknown; error?: { code: number; message: string } } | null = null;
+    try {
+    rpc = JSON.parse(line.slice(5).trim()) as { method?: string; params?: { item?: T }; result?: unknown; error?: { code: number; message: string } };
+} catch (_error) {
+    continue;
+}
     if (rpc.error) {
         throw this.baseClient.decodeRPCError(rpc.error);
     }
     if (rpc.method === "$/stream") {
         yield rpc.params?.item as T;
+        continue;
+    }
+    if (!acked && rpc.result !== undefined) {
+        ackResult = rpc.result as TAck;
+        acked = true;
     }
 }
     }
@@ -212,36 +238,13 @@ export class LiveMappingClient {
 }
 }
 
-    public async *headerExplicit(room: string, token: string, symbol: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
-    const params =  {symbol:symbol
- };
-    const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
-    const query =  {"X-Map-Token": String(token)
- };
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.headerExplicit", params, undefined, query, signal, onReady)) {
-        yield item;
-    }
-}
-
-    public async *headerExplicitSSE(room: string, token: string, symbol: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
-    const params =  {symbol:symbol
- };
-    const streamPath = ("/api/v1/sse/live-mapping/:room/header").split(":room").join(encodeURIComponent(String(room)));
-    const query = undefined;
-    const extraHeaders =  {"X-Map-Token": String(token)
- };
-    for await (const item of this.streamSSE<dto.Tick>(streamPath, "liveMapping.headerExplicit", params, query, extraHeaders, signal, onReady)) {
-        yield item;
-    }
-}
-
     public async *headerBody(room: string, token: string, symbol: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
     const params =  {token:token
 ,symbol:symbol
  };
     const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
     const query = undefined;
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.headerBody", params, undefined, query, signal, onReady)) {
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.headerBody", params, undefined, query, signal, onReady, false)) {
         yield item;
     }
 }
@@ -263,7 +266,7 @@ export class LiveMappingClient {
  };
     const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
     const query = undefined;
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.headerImplicit", params, undefined, query, signal, onReady)) {
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.headerImplicit", params, undefined, query, signal, onReady, false)) {
         yield item;
     }
 }
@@ -279,36 +282,13 @@ export class LiveMappingClient {
     }
 }
 
-    public async *cookieExplicit(room: string, session: string, symbol: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
-    const params =  {symbol:symbol
- };
-    const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
-    const query =  {LiveSession: String(session)
- };
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.cookieExplicit", params, undefined, query, signal, onReady)) {
-        yield item;
-    }
-}
-
-    public async *cookieExplicitSSE(room: string, session: string, symbol: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
-    const params =  {symbol:symbol
- };
-    const streamPath = ("/api/v1/sse/live-mapping/:room/cookie").split(":room").join(encodeURIComponent(String(room)));
-    const query = undefined;
-    const extraHeaders =  {Cookie: ["LiveSession" + "=" + encodeURIComponent(String(session))].join("; ")
- };
-    for await (const item of this.streamSSE<dto.Tick>(streamPath, "liveMapping.cookieExplicit", params, query, extraHeaders, signal, onReady)) {
-        yield item;
-    }
-}
-
     public async *cookieBody(room: string, ref: string, symbol: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
     const params =  {ref:ref
 ,symbol:symbol
  };
     const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
     const query = undefined;
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.cookieBody", params, undefined, query, signal, onReady)) {
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.cookieBody", params, undefined, query, signal, onReady, false)) {
         yield item;
     }
 }
@@ -330,7 +310,7 @@ export class LiveMappingClient {
  };
     const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
     const query = undefined;
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.cookieImplicit", params, undefined, query, signal, onReady)) {
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.cookieImplicit", params, undefined, query, signal, onReady, false)) {
         yield item;
     }
 }
@@ -352,7 +332,7 @@ export class LiveMappingClient {
     const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
     const query =  {filter: String(filter)
  };
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.queryExplicit", params, undefined, query, signal, onReady)) {
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.queryExplicit", params, undefined, query, signal, onReady, false)) {
         yield item;
     }
 }
@@ -376,7 +356,7 @@ export class LiveMappingClient {
     const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
     const query =  {filter: String(filter)
  };
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.queryBody", params, undefined, query, signal, onReady)) {
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.queryBody", params, undefined, query, signal, onReady, false)) {
         yield item;
     }
 }
@@ -399,7 +379,7 @@ export class LiveMappingClient {
  };
     const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
     const query = undefined;
-    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.queryImplicit", params, undefined, query, signal, onReady)) {
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.queryImplicit", params, undefined, query, signal, onReady, false)) {
         yield item;
     }
 }
@@ -411,6 +391,33 @@ export class LiveMappingClient {
     const query = undefined;
     const extraHeaders = undefined;
     for await (const item of this.streamSSE<dto.Tick>(streamPath, "liveMapping.queryImplicit", params, query, extraHeaders, signal, onReady)) {
+        yield item;
+    }
+}
+
+    public async *combined(room: string, token: string, session: string, filter: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
+    const params =  {token:token
+,session:session
+,filter:filter
+ };
+    const streamPath = ("/api/v1/ws/live-mapping/:room").split(":room").join(encodeURIComponent(String(room)));
+    const query =  {filter: String(filter)
+ };
+    for await (const item of this.streamWebSocket<dto.Tick>(streamPath, "liveMapping.combined", params, undefined, query, signal, onReady, false)) {
+        yield item;
+    }
+}
+
+    public async *combinedSSE(room: string, token: string, session: string, filter: string, signal?: AbortSignal, onReady?: () => void): AsyncGenerator<dto.Tick> {
+    const params =  {token:token
+,session:session
+,filter:filter
+ };
+    const streamPath = ("/api/v1/sse/live-mapping/:room/combined").split(":room").join(encodeURIComponent(String(room)));
+    const query =  {filter: String(filter)
+ };
+    const extraHeaders = undefined;
+    for await (const item of this.streamSSE<dto.Tick>(streamPath, "liveMapping.combined", params, query, extraHeaders, signal, onReady)) {
         yield item;
     }
 }

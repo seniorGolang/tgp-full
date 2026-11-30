@@ -3,6 +3,7 @@ package transport
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -42,9 +43,9 @@ func (m metricsLive) Subscribe(ctx context.Context, symbol string, token string)
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -74,9 +75,9 @@ func (m metricsLive) Ingest(ctx context.Context, batchID string, samples <-chan 
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}
@@ -106,9 +107,9 @@ func (m metricsLive) Chat(ctx context.Context, room string, in <-chan dto.ChatIn
 		)
 		if err != nil {
 			success = false
-			errCode = internalError
-			ec, ok := err.(withErrorCode)
-			if ok {
+			errCode = metricErrCodeInternal
+			var ec withErrorCode
+			if errors.As(err, &ec) {
 				errCode = ec.Code()
 			}
 		}

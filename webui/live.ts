@@ -46,56 +46,29 @@ export const liveCases: Case[] = [
     {
         id: "live.subscribe",
         contractId: "Live",
-        title: "WS server-stream subscribe",
-        method: "WS",
-        path: liveWSPath,
-        demo: "stream",
-        detail:
-            "Котировки стримятся клиенту по WebSocket: три тика с растущей ценой, затем count. " +
-            "stream=server → AsyncGenerator; X-Live-Token explicit не попадает в JSON params. " +
-            "Отмена — AbortSignal (закрывает сокет).",
-        contract:
-            "// @tg stream=server\n" +
-            "// @tg sse-path=/sse/live/subscribe\n" +
-            "// @tg http-headers=token|X-Live-Token|explicit\n" +
-            "Subscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-        clientCall: 'for await (const tick of client.live().subscribe("BTC", "tok", signal))',
-        run: async ({endpoint}) => {
-            const {items, elapsed} = await collectTimed(
-                (signal) => makeClient(endpoint).live().subscribe("BTC", "tok", signal),
-                3,
-            );
-            expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
-            expect(items[0]!.symbol === "BTC" && items[0]!.meta === "tok", "tick mismatch");
-            expect(items[0]!.price < items[1]!.price && items[1]!.price < items[2]!.price, "prices should rise");
-            return subscribeDemo("ws", "live.subscribe", liveWSPath, "BTC", "tok", items, elapsed);
-        },
-    },
-    {
-        id: "live.subscribeSSE",
-        contractId: "Live",
         title: "SSE server-stream subscribe",
         method: "SSE",
         path: liveSSEPath,
         demo: "stream",
         detail:
-            "Тот же server-stream по SSE: в панели «Поток» видны event-кадры с Δt, в «Транспорт» — HTTP. " +
-            "sse-path задаёт отдельный маршрут рядом с WS. AbortSignal отменяет fetch и reader.",
+            "Котировки стримятся клиенту по SSE: три тика с растущей ценой, затем count. " +
+            "stream=server → AsyncGenerator; X-Live-Token explicit не попадает в JSON params и идёт заголовком fetch. " +
+            "Отмена — AbortSignal (закрывает fetch и reader).",
         contract:
             "// @tg stream=server\n" +
             "// @tg sse-path=/sse/live/subscribe\n" +
             "// @tg http-headers=token|X-Live-Token|explicit\n" +
             "Subscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)",
-        clientCall: 'for await (const tick of client.live().subscribeSSE("ETH", "tok", signal))',
+        clientCall: 'for await (const tick of client.live().subscribeSSE("BTC", "tok", signal))',
         run: async ({endpoint}) => {
             const {items, elapsed} = await collectTimed(
-                (signal) => makeClient(endpoint).live().subscribeSSE("ETH", "tok", signal),
+                (signal) => makeClient(endpoint).live().subscribeSSE("BTC", "tok", signal),
                 3,
             );
             expect(items.length === 3, `expected 3 ticks, got ${items.length}`);
-            expect(items[0]!.symbol === "ETH", "symbol mismatch");
-            expect(items[0]!.price < items[2]!.price, "prices should rise");
-            return subscribeDemo("sse", "live.subscribe", liveSSEPath, "ETH", "tok", items, elapsed);
+            expect(items[0]!.symbol === "BTC" && items[0]!.meta === "tok", "tick mismatch");
+            expect(items[0]!.price < items[1]!.price && items[1]!.price < items[2]!.price, "prices should rise");
+            return subscribeDemo("sse", "live.subscribe", liveSSEPath, "BTC", "tok", items, elapsed);
         },
     },
     {

@@ -6,11 +6,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"demo/pkg/client/dto"
 
@@ -22,12 +25,16 @@ type ClientLive struct {
 	*Client
 }
 
-func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error) {
 	var params json.RawMessage
-	if params, err = json.Marshal(requestLiveSubscribe{Symbol: symbol}); err != nil {
+	if params, err = json.Marshal(requestLiveSubscribe{
+		Symbol: symbol,
+		Token:  token,
+	}); err != nil {
 		return
 	}
 	streamPath := "/api/v1/ws/live"
+	escapedPath := "/api/v1/ws/live"
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -39,20 +46,26 @@ func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token strin
 			}
 		}
 	}
-	dialHeader.Set("X-Live-Token", token)
 	if err = cli.applyDialAuth(ctx, dialHeader); err != nil {
 		return
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "live.subscribe",
@@ -61,6 +74,34 @@ func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token strin
 	}); err != nil {
 		_ = conn.Close()
 		return
+	}
+	acked := make(chan struct{})
+	defer close(acked)
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = conn.Close()
+		case <-acked:
+		}
+	}()
+	var ack rpcMessage
+	for {
+		if err = conn.ReadJSON(&ack); err != nil {
+			return
+		}
+		if string(ack.ID) != string(streamID) {
+			continue
+		}
+		if ack.Error != nil {
+			err = ack.Error
+			return
+		}
+		var response responseLiveSubscribe
+		if err = json.Unmarshal(ack.Result, &response); err != nil {
+			return
+		}
+		count = response.Count
+		break
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
@@ -103,6 +144,9 @@ func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token strin
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}
@@ -110,9 +154,12 @@ func (cli *ClientLive) Subscribe(ctx context.Context, symbol string, token strin
 	return
 }
 
-func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, err error) {
+func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, status <-chan string, errs <-chan error, err error) {
 	var params json.RawMessage
-	if params, err = json.Marshal(requestLiveSubscribe{Symbol: symbol}); err != nil {
+	if params, err = json.Marshal(requestLiveSubscribe{
+		Symbol: symbol,
+		Token:  token,
+	}); err != nil {
 		return
 	}
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
@@ -127,15 +174,27 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 		return
 	}
 	streamPath := "/api/v1/sse/live/subscribe"
+	escapedPath := "/api/v1/sse/live/subscribe"
 	query := url.Values{}
-	sseURL := cli.httpURL(streamPath, query)
+	sseURL := cli.httpURL(streamPath, escapedPath, query)
 	var request *http.Request
 	if request, err = http.NewRequestWithContext(ctx, http.MethodPost, sseURL, bytes.NewBuffer(bodyBytes)); err != nil {
 		return
 	}
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Live-Token", token)
+	for _, header := range cli.headersFromCtx {
+		if value := ctx.Value(header); value != nil {
+			key := fmt.Sprint(header)
+			headerValue := fmt.Sprint(value)
+			if key != "" && headerValue != "" {
+				request.Header.Set(key, headerValue)
+			}
+		}
+	}
+	if err = cli.applyDialAuth(ctx, request.Header); err != nil {
+		return
+	}
 	var response *http.Response
 	if response, err = cli.httpClient.Do(request); err != nil {
 		return
@@ -147,11 +206,61 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 	}
 	items := make(chan dto.Tick, 32)
 	ticks = items
+	errCh := make(chan error, 1)
+	errs = errCh
+	statusCh := make(chan string, 8)
+	status = statusCh
+	scanner := bufio.NewScanner(response.Body)
+	scanner.Buffer(nil, cli.maxSSEEventSize)
+	abortStream := func() {
+		_ = response.Body.Close()
+		close(errCh)
+		close(statusCh)
+		close(items)
+	}
+	var acked bool
+	for !acked {
+		if !scanner.Scan() {
+			if scanErr := scanner.Err(); scanErr != nil {
+				errCh <- scanErr
+			} else {
+				errCh <- errors.New("SSE stream ended before ack")
+			}
+			abortStream()
+			return
+		}
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		var ackMsg rpcMessage
+		if ackErr := json.Unmarshal([]byte(strings.TrimSpace(line[5:])), &ackMsg); ackErr != nil {
+			continue
+		}
+		if string(ackMsg.ID) != string(streamID) {
+			continue
+		}
+		if ackMsg.Error != nil {
+			errCh <- ackMsg.Error
+			abortStream()
+			return
+		}
+		var ackData responseLiveSubscribe
+		if ackErr := json.Unmarshal(ackMsg.Result, &ackData); ackErr != nil {
+			errCh <- fmt.Errorf("SSE ack could not be decoded: %w", ackErr)
+			abortStream()
+			return
+		}
+		count = ackData.Count
+		acked = true
+	}
 	go func() {
 		stop := make(chan struct{})
 		defer func() {
 			close(stop)
 			_ = response.Body.Close()
+			close(errCh)
+			close(statusCh)
 			close(items)
 		}()
 		go func() {
@@ -161,11 +270,18 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 			case <-stop:
 			}
 		}()
-		scanner := bufio.NewScanner(response.Body)
-		scanner.Buffer(nil, cli.maxSSEEventSize)
 		for scanner.Scan() {
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data:") {
+				if strings.HasPrefix(line, ":") {
+					comment := strings.TrimSpace(line[1:])
+					if comment != "" {
+						select {
+						case statusCh <- comment:
+						default:
+						}
+					}
+				}
 				continue
 			}
 			var message rpcMessage
@@ -174,6 +290,9 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 			}
 			if message.Method != "$/stream" {
 				if string(message.ID) == string(streamID) {
+					if message.Error != nil {
+						errCh <- message.Error
+					}
 					return
 				}
 				continue
@@ -193,7 +312,7 @@ func (cli *ClientLive) SubscribeSSE(ctx context.Context, symbol string, token st
 			}
 		}
 		if scanErr := scanner.Err(); scanErr != nil {
-			return
+			errCh <- scanErr
 		}
 	}()
 	return
@@ -205,6 +324,7 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 		return
 	}
 	streamPath := "/api/v1/ws/live"
+	escapedPath := "/api/v1/ws/live"
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -221,13 +341,14 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
 	defer func() {
 		_ = conn.Close()
 	}()
@@ -241,6 +362,7 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 		}
 	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "live.ingest",
@@ -268,6 +390,7 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 				err = chunkErr
 				return
 			}
+			conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 			if err = conn.WriteJSON(rpcMessage{
 				Method:  "$/stream",
 				Params:  chunkParams,
@@ -282,6 +405,7 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 		err = endErr
 		return
 	}
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		Method:  "$/stream.end",
 		Params:  endParams,
@@ -298,7 +422,7 @@ func (cli *ClientLive) Ingest(ctx context.Context, batchID string, samples <-cha
 			continue
 		}
 		if message.Error != nil {
-			err = fmt.Errorf("%d: %s", message.Error.Code, message.Error.Message)
+			err = message.Error
 			return
 		}
 		var response responseLiveIngest
@@ -315,6 +439,7 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 		return
 	}
 	streamPath := "/api/v1/ws/live"
+	escapedPath := "/api/v1/ws/live"
 	query := url.Values{}
 	dialHeader := http.Header{}
 	for _, header := range cli.headersFromCtx {
@@ -331,14 +456,21 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 	}
 	var conn *websocket.Conn
 	var dialResp *http.Response
-	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, query), dialHeader); err != nil {
+	if conn, dialResp, err = cli.webSocketDialer.DialContext(ctx, cli.wsURL(streamPath, escapedPath, query), dialHeader); err != nil {
 		if dialResp != nil && dialResp.Body != nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(dialResp.Body, 1048576))
 			_ = dialResp.Body.Close()
 		}
 		return
 	}
+	conn.SetReadLimit(int64(cli.maxSSEEventSize))
+	defer func() {
+		if err != nil {
+			_ = conn.Close()
+		}
+	}()
 	streamID := json.RawMessage(fmt.Appendf(nil, "%q", uuid.NewString()))
+	conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	if err = conn.WriteJSON(rpcMessage{
 		ID:      streamID,
 		Method:  "live.chat",
@@ -354,6 +486,7 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 	go func() {
 		defer func() {
 			endParams, _ := json.Marshal(streamEndParams{ID: streamID})
+			conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 			_ = conn.WriteJSON(rpcMessage{
 				Method:  "$/stream.end",
 				Params:  endParams,
@@ -375,6 +508,7 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 				if chunkErr != nil {
 					return
 				}
+				conn.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 				if err := conn.WriteJSON(rpcMessage{
 					Method:  "$/stream",
 					Params:  chunkParams,
@@ -425,6 +559,9 @@ func (cli *ClientLive) Chat(ctx context.Context, room string, in <-chan dto.Chat
 				continue
 			}
 			if string(message.ID) == string(streamID) {
+				if message.Error != nil {
+					slog.ErrorContext(ctx, "websocket stream terminated with error", slog.Any("error", message.Error))
+				}
 				return
 			}
 		}

@@ -7,7 +7,7 @@ import (
 )
 
 type RPCError struct {
-	Code     int             `json:"code"`
+	CodeNum  int             `json:"code"`
 	Message  string          `json:"message"`
 	Data     json.RawMessage `json:"data,omitempty"`
 	RawBytes json.RawMessage `json:"-"`
@@ -17,13 +17,21 @@ func (e *RPCError) Raw() (data json.RawMessage) {
 	return e.RawBytes
 }
 
+func (e *RPCError) Code() (code int) {
+	return e.CodeNum
+}
+
 func (e *RPCError) Error() string {
-	return strconv.Itoa(e.Code) + ": " + e.Message
+	return strconv.Itoa(e.CodeNum) + ": " + e.Message
 }
 
 type HTTPError struct {
-	Code int
-	err  error
+	CodeNum int
+	err     error
+}
+
+func (e *HTTPError) Code() (code int) {
+	return e.CodeNum
 }
 
 func (e *HTTPError) Error() string {

@@ -50,11 +50,7 @@ func Headers(headers ...any) Option {
 
 func ConfigTLS(tlsConfig *tls.Config) Option {
 	return func(cli *Client) {
-		if cli.httpClient != nil {
-			if transport, ok := httpTransportOf(cli.httpClient.Transport); ok {
-				transport.TLSClientConfig = tlsConfig
-			}
-		}
+		cli.tlsConfig = tlsConfig
 		cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ConfigTLS(tlsConfig))
 		if cli.webSocketDialer != nil {
 			cli.webSocketDialer.TLSClientConfig = tlsConfig
@@ -115,14 +111,10 @@ func Transport(transport http.RoundTripper) Option {
 func TokenSource(src oauth2.TokenSource) Option {
 	return func(cli *Client) {
 		cli.authSkip = true
-		if cli.httpClient == nil || src == nil {
+		if src == nil {
 			return
 		}
-		cli.httpClient.Transport = &oauth2.Transport{
-			Base:   cli.httpClient.Transport,
-			Source: src,
-		}
-		cli.rpcOpts = append(cli.rpcOpts, jsonrpc.ClientHTTP(cli.httpClient))
+		cli.tokenSrc = src
 	}
 }
 

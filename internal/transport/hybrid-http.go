@@ -3,22 +3,18 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpHybrid struct {
 	errorHandler ErrorHandler
 	svc          *serverHybrid
-	base         contracts.Hybrid
 	srv          *Server
 }
 
 func newHybrid(svcHybrid contracts.Hybrid) (srv *httpHybrid) {
 
-	srv = &httpHybrid{
-		base: svcHybrid,
-		svc:  newServerHybrid(svcHybrid),
-	}
+	srv = &httpHybrid{svc: newServerHybrid(svcHybrid)}
 	return
 }
 
@@ -26,27 +22,14 @@ func (http *httpHybrid) Service() *serverHybrid {
 	return http.svc
 }
 
-func (http *httpHybrid) WithLog() *httpHybrid {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpHybrid) WithMetrics(metrics *Metrics) *httpHybrid {
-	http.svc.WithMetrics(metrics)
-	return http
-}
-
 func (http *httpHybrid) WithErrorHandler(handler ErrorHandler) *httpHybrid {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpHybrid) WithRedirect() *httpHybrid {
-	return http
-}
-
 func (http *httpHybrid) SetRoutes(route *fiber.App) {
-	route.Post("/api/v1/hybrid", http.serveBatch)
-	route.Post("/api/v1/hybrid/rpcPing", http.serveRpcPing)
-	route.Get("/api/v1/hybrid/echo", http.serveHttpEcho)
+	inFlight := http.srv.inFlightMiddleware
+	route.Post("/api/v1/hybrid", inFlight, http.srv.jsonRPCBatch["/api/v1/hybrid"].handle)
+	route.Post("/api/v1/hybrid/rpcPing", inFlight, http.serveRpcPing)
+	route.Get("/api/v1/hybrid/echo", inFlight, http.serveHttpEcho)
 }

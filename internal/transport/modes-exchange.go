@@ -4,7 +4,7 @@ package transport
 import "demo/contracts/dto"
 
 type requestModesBodyHeader struct {
-	Token string   `json:"token,omitempty"`
+	Token string   `dumper:"hide" json:"token,omitempty"`
 	Body  dto.Item `json:"body,omitempty"`
 }
 
@@ -13,7 +13,7 @@ type responseModesBodyHeader struct {
 }
 
 type requestModesExplicitHeader struct {
-	Token string `json:"-"`
+	Token string `dumper:"hide" json:"-"`
 }
 
 type responseModesExplicitHeader struct {
@@ -29,7 +29,7 @@ type responseModesImplicitHeader struct {
 }
 
 type requestModesExplicitCookie struct {
-	Session string `json:"-"`
+	Session string `dumper:"hide" json:"-"`
 }
 
 type responseModesExplicitCookie struct {
@@ -37,7 +37,7 @@ type responseModesExplicitCookie struct {
 }
 
 type requestModesImplicitCookie struct {
-	Session string `json:"-"`
+	Session string `dumper:"hide" json:"-"`
 }
 
 type responseModesImplicitCookie struct {
@@ -45,7 +45,7 @@ type responseModesImplicitCookie struct {
 }
 
 type requestModesBodyCookie struct {
-	Ref  string   `json:"ref,omitempty"`
+	Ref  string   `dumper:"hide" json:"ref,omitempty"`
 	Body dto.Item `json:"body,omitempty"`
 }
 
@@ -75,5 +75,26 @@ type requestModesBodyArgs struct {
 }
 
 type responseModesBodyArgs struct {
+	Ok bool `json:"ok,omitempty"`
+}
+
+type requestModesCombined struct {
+	Token   string `dumper:"hide" json:"-"`
+	Session string `dumper:"hide" json:"-"`
+	Q       string `json:"-"`
+}
+
+type responseModesCombined struct {
+	Value string `json:"value,omitempty"`
+}
+
+type requestModesCombinedBody struct {
+	Token   string   `dumper:"hide" json:"token,omitempty"`
+	Session string   `dumper:"hide" json:"session,omitempty"`
+	Q       string   `json:"q,omitempty"`
+	Body    dto.Item `json:"body,omitempty"`
+}
+
+type responseModesCombinedBody struct {
 	Ok bool `json:"ok,omitempty"`
 }

@@ -2,7 +2,6 @@
 import {Client} from './client';
 import {type ResponseOverridesCustomPing, type ResponseOverridesCustomEcho} from './overrides-exchange';
 
-// HTTP клиент для сервиса Overrides
 export class OverridesHTTPClient {
     private baseClient:Client;
 
@@ -11,7 +10,7 @@ export class OverridesHTTPClient {
 }
 
     // CustomPing — полностью свой обработчик маршрута.
-    public async customPing(): Promise<string> {
+    public async customPing(signal?:AbortSignal): Promise<string> {
     let _path_ = "/api/v1/overrides/ping";
     let _url_ = this.baseClient.resolveURL(_path_);
     const _clientHeaders_:Record<string, string> = await this.baseClient.getHeaders();
@@ -22,6 +21,7 @@ export class OverridesHTTPClient {
 };
     const _response_ = await fetch(_url_,  {method:"GET"
 ,headers:_headers_
+,signal:signal
  });
     if (_response_.status != 200) {
         const _errorBody_ = await _response_.text();
@@ -33,12 +33,16 @@ export class OverridesHTTPClient {
 }
 
     // CustomEcho — кастомная запись HTTP-ответа через http-response.
-    public async customEcho(text:string): Promise<string> {
+    public async customEcho(text:string, signal?:AbortSignal): Promise<string> {
     const _params_ =  {text:text
  };
     let _path_ = "/api/v1/overrides/echo";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?text=" + encodeURIComponent(_params_.text);
+    const _query_ = new URLSearchParams();
+    _query_.set("text", _params_.text);
+    if (_query_.toString() !== "") {
+    _url_ = _url_ + "?" + _query_.toString();
+}
     const _clientHeaders_:Record<string, string> = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
@@ -47,6 +51,7 @@ export class OverridesHTTPClient {
 };
     const _response_ = await fetch(_url_,  {method:"GET"
 ,headers:_headers_
+,signal:signal
  });
     if (_response_.status != 200) {
         const _errorBody_ = await _response_.text();

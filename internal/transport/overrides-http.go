@@ -4,21 +4,18 @@ package transport
 import (
 	"demo/contracts"
 	"demo/internal/fiberhooks"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpOverrides struct {
 	errorHandler ErrorHandler
 	svc          *serverOverrides
-	base         contracts.Overrides
+	srv          *Server
 }
 
 func newOverrides(svcOverrides contracts.Overrides) (srv *httpOverrides) {
 
-	srv = &httpOverrides{
-		base: svcOverrides,
-		svc:  newServerOverrides(svcOverrides),
-	}
+	srv = &httpOverrides{svc: newServerOverrides(svcOverrides)}
 	return
 }
 
@@ -26,28 +23,15 @@ func (http *httpOverrides) Service() *serverOverrides {
 	return http.svc
 }
 
-func (http *httpOverrides) WithLog() *httpOverrides {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpOverrides) WithMetrics(metrics *Metrics) *httpOverrides {
-	http.svc.WithMetrics(metrics)
-	return http
-}
-
 func (http *httpOverrides) WithErrorHandler(handler ErrorHandler) *httpOverrides {
 	http.errorHandler = handler
 	return http
 }
 
-func (http *httpOverrides) WithRedirect() *httpOverrides {
-	return http
-}
-
 func (http *httpOverrides) SetRoutes(route *fiber.App) {
-	route.Get("/api/v1/overrides/ping", func(ftx *fiber.Ctx) (err error) {
-		return fiberhooks.PingHandler(ftx, http.base)
+	inFlight := http.srv.inFlightMiddleware
+	route.Get("/api/v1/overrides/ping", inFlight, func(ftx fiber.Ctx) (err error) {
+		return fiberhooks.PingHandler(ftx, http.svc)
 	})
-	route.Get("/api/v1/overrides/echo", http.serveCustomEcho)
+	route.Get("/api/v1/overrides/echo", inFlight, http.serveCustomEcho)
 }

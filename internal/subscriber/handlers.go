@@ -8,12 +8,10 @@ import (
 	"demo/contracts/dto"
 )
 
-// BytesEventsHandler описывает обработчик событий контракта BytesEvents.
 type BytesEventsHandler interface {
 	Publish(ctx context.Context, event []byte) (err error)
 }
 
-// BytesEvents регистрирует обычную-форму обработчика контракта BytesEvents.
 func BytesEvents(handler BytesEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -31,12 +29,10 @@ func BytesEvents(handler BytesEventsHandler) Option {
 	}
 }
 
-// BytesEventsMetaHandler описывает обработчик событий контракта BytesEvents.
 type BytesEventsMetaHandler interface {
 	Publish(ctx context.Context, event []byte, meta Meta) (err error)
 }
 
-// BytesEventsMeta регистрирует meta-форму обработчика контракта BytesEvents.
 func BytesEventsMeta(handler BytesEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -54,12 +50,10 @@ func BytesEventsMeta(handler BytesEventsMetaHandler) Option {
 	}
 }
 
-// BytesEventsSliceHandler описывает обработчик событий контракта BytesEvents.
 type BytesEventsSliceHandler interface {
 	Publish(ctx context.Context, events [][]byte) (err error)
 }
 
-// BytesEventsSlice регистрирует slice-форму обработчика контракта BytesEvents.
 func BytesEventsSlice(handler BytesEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -77,12 +71,10 @@ func BytesEventsSlice(handler BytesEventsSliceHandler) Option {
 	}
 }
 
-// BytesEventsBatchHandler описывает обработчик событий контракта BytesEvents.
 type BytesEventsBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[[]byte]) (err error)
 }
 
-// BytesEventsBatch регистрирует batch-форму обработчика контракта BytesEvents.
 func BytesEventsBatch(handler BytesEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -100,12 +92,10 @@ func BytesEventsBatch(handler BytesEventsBatchHandler) Option {
 	}
 }
 
-// CborEventsHandler описывает обработчик событий контракта CborEvents.
 type CborEventsHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// CborEvents регистрирует обычную-форму обработчика контракта CborEvents.
 func CborEvents(handler CborEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -123,12 +113,10 @@ func CborEvents(handler CborEventsHandler) Option {
 	}
 }
 
-// CborEventsMetaHandler описывает обработчик событий контракта CborEvents.
 type CborEventsMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// CborEventsMeta регистрирует meta-форму обработчика контракта CborEvents.
 func CborEventsMeta(handler CborEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -146,12 +134,10 @@ func CborEventsMeta(handler CborEventsMetaHandler) Option {
 	}
 }
 
-// CborEventsSliceHandler описывает обработчик событий контракта CborEvents.
 type CborEventsSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// CborEventsSlice регистрирует slice-форму обработчика контракта CborEvents.
 func CborEventsSlice(handler CborEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -169,12 +155,10 @@ func CborEventsSlice(handler CborEventsSliceHandler) Option {
 	}
 }
 
-// CborEventsBatchHandler описывает обработчик событий контракта CborEvents.
 type CborEventsBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// CborEventsBatch регистрирует batch-форму обработчика контракта CborEvents.
 func CborEventsBatch(handler CborEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -192,12 +176,10 @@ func CborEventsBatch(handler CborEventsBatchHandler) Option {
 	}
 }
 
-// FormBatchHandler описывает обработчик событий контракта FormBatch.
 type FormBatchHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// FormBatch регистрирует обычную-форму обработчика контракта FormBatch.
 func FormBatch(handler FormBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -215,12 +197,10 @@ func FormBatch(handler FormBatchHandler) Option {
 	}
 }
 
-// FormBatchMetaHandler описывает обработчик событий контракта FormBatch.
 type FormBatchMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// FormBatchMeta регистрирует meta-форму обработчика контракта FormBatch.
 func FormBatchMeta(handler FormBatchMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -238,12 +218,10 @@ func FormBatchMeta(handler FormBatchMetaHandler) Option {
 	}
 }
 
-// FormBatchSliceHandler описывает обработчик событий контракта FormBatch.
 type FormBatchSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// FormBatchSlice регистрирует slice-форму обработчика контракта FormBatch.
 func FormBatchSlice(handler FormBatchSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -261,12 +239,10 @@ func FormBatchSlice(handler FormBatchSliceHandler) Option {
 	}
 }
 
-// FormBatchBatchHandler описывает обработчик событий контракта FormBatch.
 type FormBatchBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// FormBatchBatch регистрирует batch-форму обработчика контракта FormBatch.
 func FormBatchBatch(handler FormBatchBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -284,12 +260,10 @@ func FormBatchBatch(handler FormBatchBatchHandler) Option {
 	}
 }
 
-// FormMetaHandler описывает обработчик событий контракта FormMeta.
 type FormMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// FormMeta регистрирует обычную-форму обработчика контракта FormMeta.
 func FormMeta(handler FormMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -307,12 +281,10 @@ func FormMeta(handler FormMetaHandler) Option {
 	}
 }
 
-// FormMetaMetaHandler описывает обработчик событий контракта FormMeta.
 type FormMetaMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// FormMetaMeta регистрирует meta-форму обработчика контракта FormMeta.
 func FormMetaMeta(handler FormMetaMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -330,12 +302,10 @@ func FormMetaMeta(handler FormMetaMetaHandler) Option {
 	}
 }
 
-// FormMetaSliceHandler описывает обработчик событий контракта FormMeta.
 type FormMetaSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// FormMetaSlice регистрирует slice-форму обработчика контракта FormMeta.
 func FormMetaSlice(handler FormMetaSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -353,12 +323,10 @@ func FormMetaSlice(handler FormMetaSliceHandler) Option {
 	}
 }
 
-// FormMetaBatchHandler описывает обработчик событий контракта FormMeta.
 type FormMetaBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// FormMetaBatch регистрирует batch-форму обработчика контракта FormMeta.
 func FormMetaBatch(handler FormMetaBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -376,12 +344,10 @@ func FormMetaBatch(handler FormMetaBatchHandler) Option {
 	}
 }
 
-// FormPlainHandler описывает обработчик событий контракта FormPlain.
 type FormPlainHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// FormPlain регистрирует обычную-форму обработчика контракта FormPlain.
 func FormPlain(handler FormPlainHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -399,12 +365,10 @@ func FormPlain(handler FormPlainHandler) Option {
 	}
 }
 
-// FormPlainMetaHandler описывает обработчик событий контракта FormPlain.
 type FormPlainMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// FormPlainMeta регистрирует meta-форму обработчика контракта FormPlain.
 func FormPlainMeta(handler FormPlainMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -422,12 +386,10 @@ func FormPlainMeta(handler FormPlainMetaHandler) Option {
 	}
 }
 
-// FormPlainSliceHandler описывает обработчик событий контракта FormPlain.
 type FormPlainSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// FormPlainSlice регистрирует slice-форму обработчика контракта FormPlain.
 func FormPlainSlice(handler FormPlainSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -445,12 +407,10 @@ func FormPlainSlice(handler FormPlainSliceHandler) Option {
 	}
 }
 
-// FormPlainBatchHandler описывает обработчик событий контракта FormPlain.
 type FormPlainBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// FormPlainBatch регистрирует batch-форму обработчика контракта FormPlain.
 func FormPlainBatch(handler FormPlainBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -468,12 +428,10 @@ func FormPlainBatch(handler FormPlainBatchHandler) Option {
 	}
 }
 
-// FormSliceHandler описывает обработчик событий контракта FormSlice.
 type FormSliceHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// FormSlice регистрирует обычную-форму обработчика контракта FormSlice.
 func FormSlice(handler FormSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -491,12 +449,10 @@ func FormSlice(handler FormSliceHandler) Option {
 	}
 }
 
-// FormSliceMetaHandler описывает обработчик событий контракта FormSlice.
 type FormSliceMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// FormSliceMeta регистрирует meta-форму обработчика контракта FormSlice.
 func FormSliceMeta(handler FormSliceMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -514,12 +470,10 @@ func FormSliceMeta(handler FormSliceMetaHandler) Option {
 	}
 }
 
-// FormSliceSliceHandler описывает обработчик событий контракта FormSlice.
 type FormSliceSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// FormSliceSlice регистрирует slice-форму обработчика контракта FormSlice.
 func FormSliceSlice(handler FormSliceSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -537,12 +491,10 @@ func FormSliceSlice(handler FormSliceSliceHandler) Option {
 	}
 }
 
-// FormSliceBatchHandler описывает обработчик событий контракта FormSlice.
 type FormSliceBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// FormSliceBatch регистрирует batch-форму обработчика контракта FormSlice.
 func FormSliceBatch(handler FormSliceBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -560,12 +512,10 @@ func FormSliceBatch(handler FormSliceBatchHandler) Option {
 	}
 }
 
-// HeaderDupEventsHandler описывает обработчик событий контракта HeaderDupEvents.
 type HeaderDupEventsHandler interface {
 	PublishHeaders(ctx context.Context, event dto.Event) (err error)
 }
 
-// HeaderDupEvents регистрирует обычную-форму обработчика контракта HeaderDupEvents.
 func HeaderDupEvents(handler HeaderDupEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -583,12 +533,10 @@ func HeaderDupEvents(handler HeaderDupEventsHandler) Option {
 	}
 }
 
-// HeaderDupEventsMetaHandler описывает обработчик событий контракта HeaderDupEvents.
 type HeaderDupEventsMetaHandler interface {
 	PublishHeaders(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// HeaderDupEventsMeta регистрирует meta-форму обработчика контракта HeaderDupEvents.
 func HeaderDupEventsMeta(handler HeaderDupEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -606,12 +554,10 @@ func HeaderDupEventsMeta(handler HeaderDupEventsMetaHandler) Option {
 	}
 }
 
-// HeaderDupEventsSliceHandler описывает обработчик событий контракта HeaderDupEvents.
 type HeaderDupEventsSliceHandler interface {
 	PublishHeaders(ctx context.Context, events []dto.Event) (err error)
 }
 
-// HeaderDupEventsSlice регистрирует slice-форму обработчика контракта HeaderDupEvents.
 func HeaderDupEventsSlice(handler HeaderDupEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -629,12 +575,10 @@ func HeaderDupEventsSlice(handler HeaderDupEventsSliceHandler) Option {
 	}
 }
 
-// HeaderDupEventsBatchHandler описывает обработчик событий контракта HeaderDupEvents.
 type HeaderDupEventsBatchHandler interface {
 	PublishHeaders(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// HeaderDupEventsBatch регистрирует batch-форму обработчика контракта HeaderDupEvents.
 func HeaderDupEventsBatch(handler HeaderDupEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -652,7 +596,6 @@ func HeaderDupEventsBatch(handler HeaderDupEventsBatchHandler) Option {
 	}
 }
 
-// OrderEventsHandler описывает обработчик событий контракта OrderEvents.
 type OrderEventsHandler interface {
 	OrderCreated(ctx context.Context, event dto.Event) (err error)
 	OrderBulk(ctx context.Context, event dto.Event) (err error)
@@ -662,7 +605,6 @@ type OrderEventsHandler interface {
 	OrderAllAcks(ctx context.Context, event dto.Event) (err error)
 }
 
-// OrderEvents регистрирует обычную-форму обработчика контракта OrderEvents.
 func OrderEvents(handler OrderEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -680,7 +622,6 @@ func OrderEvents(handler OrderEventsHandler) Option {
 	}
 }
 
-// OrderEventsMetaHandler описывает обработчик событий контракта OrderEvents.
 type OrderEventsMetaHandler interface {
 	OrderCreated(ctx context.Context, event dto.Event, meta Meta) (err error)
 	OrderBulk(ctx context.Context, event dto.Event, meta Meta) (err error)
@@ -690,7 +631,6 @@ type OrderEventsMetaHandler interface {
 	OrderAllAcks(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// OrderEventsMeta регистрирует meta-форму обработчика контракта OrderEvents.
 func OrderEventsMeta(handler OrderEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -708,7 +648,6 @@ func OrderEventsMeta(handler OrderEventsMetaHandler) Option {
 	}
 }
 
-// OrderEventsSliceHandler описывает обработчик событий контракта OrderEvents.
 type OrderEventsSliceHandler interface {
 	OrderCreated(ctx context.Context, events []dto.Event) (err error)
 	OrderBulk(ctx context.Context, events []dto.Event) (err error)
@@ -718,7 +657,6 @@ type OrderEventsSliceHandler interface {
 	OrderAllAcks(ctx context.Context, events []dto.Event) (err error)
 }
 
-// OrderEventsSlice регистрирует slice-форму обработчика контракта OrderEvents.
 func OrderEventsSlice(handler OrderEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -736,7 +674,6 @@ func OrderEventsSlice(handler OrderEventsSliceHandler) Option {
 	}
 }
 
-// OrderEventsBatchHandler описывает обработчик событий контракта OrderEvents.
 type OrderEventsBatchHandler interface {
 	OrderCreated(ctx context.Context, batch Batch[dto.Event]) (err error)
 	OrderBulk(ctx context.Context, batch Batch[dto.Event]) (err error)
@@ -746,7 +683,6 @@ type OrderEventsBatchHandler interface {
 	OrderAllAcks(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// OrderEventsBatch регистрирует batch-форму обработчика контракта OrderEvents.
 func OrderEventsBatch(handler OrderEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -764,12 +700,10 @@ func OrderEventsBatch(handler OrderEventsBatchHandler) Option {
 	}
 }
 
-// PackEventsHandler описывает обработчик событий контракта PackEvents.
 type PackEventsHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// PackEvents регистрирует обычную-форму обработчика контракта PackEvents.
 func PackEvents(handler PackEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -787,12 +721,10 @@ func PackEvents(handler PackEventsHandler) Option {
 	}
 }
 
-// PackEventsMetaHandler описывает обработчик событий контракта PackEvents.
 type PackEventsMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// PackEventsMeta регистрирует meta-форму обработчика контракта PackEvents.
 func PackEventsMeta(handler PackEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -810,12 +742,10 @@ func PackEventsMeta(handler PackEventsMetaHandler) Option {
 	}
 }
 
-// PackEventsSliceHandler описывает обработчик событий контракта PackEvents.
 type PackEventsSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// PackEventsSlice регистрирует slice-форму обработчика контракта PackEvents.
 func PackEventsSlice(handler PackEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -833,12 +763,10 @@ func PackEventsSlice(handler PackEventsSliceHandler) Option {
 	}
 }
 
-// PackEventsBatchHandler описывает обработчик событий контракта PackEvents.
 type PackEventsBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// PackEventsBatch регистрирует batch-форму обработчика контракта PackEvents.
 func PackEventsBatch(handler PackEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -856,12 +784,10 @@ func PackEventsBatch(handler PackEventsBatchHandler) Option {
 	}
 }
 
-// PlainEventsHandler описывает обработчик событий контракта PlainEvents.
 type PlainEventsHandler interface {
 	PublishPlain(ctx context.Context, event dto.Event) (err error)
 }
 
-// PlainEvents регистрирует обычную-форму обработчика контракта PlainEvents.
 func PlainEvents(handler PlainEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -879,12 +805,10 @@ func PlainEvents(handler PlainEventsHandler) Option {
 	}
 }
 
-// PlainEventsMetaHandler описывает обработчик событий контракта PlainEvents.
 type PlainEventsMetaHandler interface {
 	PublishPlain(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// PlainEventsMeta регистрирует meta-форму обработчика контракта PlainEvents.
 func PlainEventsMeta(handler PlainEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -902,12 +826,10 @@ func PlainEventsMeta(handler PlainEventsMetaHandler) Option {
 	}
 }
 
-// PlainEventsSliceHandler описывает обработчик событий контракта PlainEvents.
 type PlainEventsSliceHandler interface {
 	PublishPlain(ctx context.Context, events []dto.Event) (err error)
 }
 
-// PlainEventsSlice регистрирует slice-форму обработчика контракта PlainEvents.
 func PlainEventsSlice(handler PlainEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -925,12 +847,10 @@ func PlainEventsSlice(handler PlainEventsSliceHandler) Option {
 	}
 }
 
-// PlainEventsBatchHandler описывает обработчик событий контракта PlainEvents.
 type PlainEventsBatchHandler interface {
 	PublishPlain(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// PlainEventsBatch регистрирует batch-форму обработчика контракта PlainEvents.
 func PlainEventsBatch(handler PlainEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -948,12 +868,10 @@ func PlainEventsBatch(handler PlainEventsBatchHandler) Option {
 	}
 }
 
-// ProtoEventsHandler описывает обработчик событий контракта ProtoEvents.
 type ProtoEventsHandler interface {
 	PublishProto(ctx context.Context, event dto.Event) (err error)
 }
 
-// ProtoEvents регистрирует обычную-форму обработчика контракта ProtoEvents.
 func ProtoEvents(handler ProtoEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -971,12 +889,10 @@ func ProtoEvents(handler ProtoEventsHandler) Option {
 	}
 }
 
-// ProtoEventsMetaHandler описывает обработчик событий контракта ProtoEvents.
 type ProtoEventsMetaHandler interface {
 	PublishProto(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// ProtoEventsMeta регистрирует meta-форму обработчика контракта ProtoEvents.
 func ProtoEventsMeta(handler ProtoEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -994,12 +910,10 @@ func ProtoEventsMeta(handler ProtoEventsMetaHandler) Option {
 	}
 }
 
-// ProtoEventsSliceHandler описывает обработчик событий контракта ProtoEvents.
 type ProtoEventsSliceHandler interface {
 	PublishProto(ctx context.Context, events []dto.Event) (err error)
 }
 
-// ProtoEventsSlice регистрирует slice-форму обработчика контракта ProtoEvents.
 func ProtoEventsSlice(handler ProtoEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1017,12 +931,10 @@ func ProtoEventsSlice(handler ProtoEventsSliceHandler) Option {
 	}
 }
 
-// ProtoEventsBatchHandler описывает обработчик событий контракта ProtoEvents.
 type ProtoEventsBatchHandler interface {
 	PublishProto(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// ProtoEventsBatch регистрирует batch-форму обработчика контракта ProtoEvents.
 func ProtoEventsBatch(handler ProtoEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1040,12 +952,10 @@ func ProtoEventsBatch(handler ProtoEventsBatchHandler) Option {
 	}
 }
 
-// XmlEventsHandler описывает обработчик событий контракта XmlEvents.
 type XmlEventsHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// XmlEvents регистрирует обычную-форму обработчика контракта XmlEvents.
 func XmlEvents(handler XmlEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1063,12 +973,10 @@ func XmlEvents(handler XmlEventsHandler) Option {
 	}
 }
 
-// XmlEventsMetaHandler описывает обработчик событий контракта XmlEvents.
 type XmlEventsMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// XmlEventsMeta регистрирует meta-форму обработчика контракта XmlEvents.
 func XmlEventsMeta(handler XmlEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1086,12 +994,10 @@ func XmlEventsMeta(handler XmlEventsMetaHandler) Option {
 	}
 }
 
-// XmlEventsSliceHandler описывает обработчик событий контракта XmlEvents.
 type XmlEventsSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// XmlEventsSlice регистрирует slice-форму обработчика контракта XmlEvents.
 func XmlEventsSlice(handler XmlEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1109,12 +1015,10 @@ func XmlEventsSlice(handler XmlEventsSliceHandler) Option {
 	}
 }
 
-// XmlEventsBatchHandler описывает обработчик событий контракта XmlEvents.
 type XmlEventsBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// XmlEventsBatch регистрирует batch-форму обработчика контракта XmlEvents.
 func XmlEventsBatch(handler XmlEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1132,12 +1036,10 @@ func XmlEventsBatch(handler XmlEventsBatchHandler) Option {
 	}
 }
 
-// YamlEventsHandler описывает обработчик событий контракта YamlEvents.
 type YamlEventsHandler interface {
 	Publish(ctx context.Context, event dto.Event) (err error)
 }
 
-// YamlEvents регистрирует обычную-форму обработчика контракта YamlEvents.
 func YamlEvents(handler YamlEventsHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1155,12 +1057,10 @@ func YamlEvents(handler YamlEventsHandler) Option {
 	}
 }
 
-// YamlEventsMetaHandler описывает обработчик событий контракта YamlEvents.
 type YamlEventsMetaHandler interface {
 	Publish(ctx context.Context, event dto.Event, meta Meta) (err error)
 }
 
-// YamlEventsMeta регистрирует meta-форму обработчика контракта YamlEvents.
 func YamlEventsMeta(handler YamlEventsMetaHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1178,12 +1078,10 @@ func YamlEventsMeta(handler YamlEventsMetaHandler) Option {
 	}
 }
 
-// YamlEventsSliceHandler описывает обработчик событий контракта YamlEvents.
 type YamlEventsSliceHandler interface {
 	Publish(ctx context.Context, events []dto.Event) (err error)
 }
 
-// YamlEventsSlice регистрирует slice-форму обработчика контракта YamlEvents.
 func YamlEventsSlice(handler YamlEventsSliceHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {
@@ -1201,12 +1099,10 @@ func YamlEventsSlice(handler YamlEventsSliceHandler) Option {
 	}
 }
 
-// YamlEventsBatchHandler описывает обработчик событий контракта YamlEvents.
 type YamlEventsBatchHandler interface {
 	Publish(ctx context.Context, batch Batch[dto.Event]) (err error)
 }
 
-// YamlEventsBatch регистрирует batch-форму обработчика контракта YamlEvents.
 func YamlEventsBatch(handler YamlEventsBatchHandler) Option {
 	return func(setup *setup) {
 		if handler == nil {

@@ -10,28 +10,26 @@ import (
 
 type serverLiveMapping struct {
 	svc            contracts.LiveMapping
-	headerExplicit LiveMappingHeaderExplicit
 	headerBody     LiveMappingHeaderBody
 	headerImplicit LiveMappingHeaderImplicit
-	cookieExplicit LiveMappingCookieExplicit
 	cookieBody     LiveMappingCookieBody
 	cookieImplicit LiveMappingCookieImplicit
 	queryExplicit  LiveMappingQueryExplicit
 	queryBody      LiveMappingQueryBody
 	queryImplicit  LiveMappingQueryImplicit
+	combined       LiveMappingCombined
 }
 
 type MiddlewareSetLiveMapping interface {
 	Wrap(m MiddlewareLiveMapping)
-	WrapHeaderExplicit(m MiddlewareLiveMappingHeaderExplicit)
 	WrapHeaderBody(m MiddlewareLiveMappingHeaderBody)
 	WrapHeaderImplicit(m MiddlewareLiveMappingHeaderImplicit)
-	WrapCookieExplicit(m MiddlewareLiveMappingCookieExplicit)
 	WrapCookieBody(m MiddlewareLiveMappingCookieBody)
 	WrapCookieImplicit(m MiddlewareLiveMappingCookieImplicit)
 	WrapQueryExplicit(m MiddlewareLiveMappingQueryExplicit)
 	WrapQueryBody(m MiddlewareLiveMappingQueryBody)
 	WrapQueryImplicit(m MiddlewareLiveMappingQueryImplicit)
+	WrapCombined(m MiddlewareLiveMappingCombined)
 
 	WithMetrics(metrics *Metrics)
 	WithLog()
@@ -39,11 +37,10 @@ type MiddlewareSetLiveMapping interface {
 
 func newServerLiveMapping(svc contracts.LiveMapping) *serverLiveMapping {
 	return &serverLiveMapping{
+		combined:       svc.Combined,
 		cookieBody:     svc.CookieBody,
-		cookieExplicit: svc.CookieExplicit,
 		cookieImplicit: svc.CookieImplicit,
 		headerBody:     svc.HeaderBody,
-		headerExplicit: svc.HeaderExplicit,
 		headerImplicit: svc.HeaderImplicit,
 		queryBody:      svc.QueryBody,
 		queryExplicit:  svc.QueryExplicit,
@@ -54,19 +51,14 @@ func newServerLiveMapping(svc contracts.LiveMapping) *serverLiveMapping {
 
 func (srv *serverLiveMapping) Wrap(m MiddlewareLiveMapping) {
 	srv.svc = m(srv.svc)
-	srv.headerExplicit = srv.svc.HeaderExplicit
 	srv.headerBody = srv.svc.HeaderBody
 	srv.headerImplicit = srv.svc.HeaderImplicit
-	srv.cookieExplicit = srv.svc.CookieExplicit
 	srv.cookieBody = srv.svc.CookieBody
 	srv.cookieImplicit = srv.svc.CookieImplicit
 	srv.queryExplicit = srv.svc.QueryExplicit
 	srv.queryBody = srv.svc.QueryBody
 	srv.queryImplicit = srv.svc.QueryImplicit
-}
-
-func (srv *serverLiveMapping) HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
-	return srv.headerExplicit(ctx, room, token, symbol)
+	srv.combined = srv.svc.Combined
 }
 
 func (srv *serverLiveMapping) HeaderBody(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
@@ -75,10 +67,6 @@ func (srv *serverLiveMapping) HeaderBody(ctx context.Context, room string, token
 
 func (srv *serverLiveMapping) HeaderImplicit(ctx context.Context, room string, locale string, symbol string) (ticks <-chan dto.Tick, err error) {
 	return srv.headerImplicit(ctx, room, locale, symbol)
-}
-
-func (srv *serverLiveMapping) CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error) {
-	return srv.cookieExplicit(ctx, room, session, symbol)
 }
 
 func (srv *serverLiveMapping) CookieBody(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, err error) {
@@ -101,8 +89,8 @@ func (srv *serverLiveMapping) QueryImplicit(ctx context.Context, room string, fi
 	return srv.queryImplicit(ctx, room, filter, symbol)
 }
 
-func (srv *serverLiveMapping) WrapHeaderExplicit(m MiddlewareLiveMappingHeaderExplicit) {
-	srv.headerExplicit = m(srv.headerExplicit)
+func (srv *serverLiveMapping) Combined(ctx context.Context, room string, token string, session string, filter string) (ticks <-chan dto.Tick, err error) {
+	return srv.combined(ctx, room, token, session, filter)
 }
 
 func (srv *serverLiveMapping) WrapHeaderBody(m MiddlewareLiveMappingHeaderBody) {
@@ -111,10 +99,6 @@ func (srv *serverLiveMapping) WrapHeaderBody(m MiddlewareLiveMappingHeaderBody) 
 
 func (srv *serverLiveMapping) WrapHeaderImplicit(m MiddlewareLiveMappingHeaderImplicit) {
 	srv.headerImplicit = m(srv.headerImplicit)
-}
-
-func (srv *serverLiveMapping) WrapCookieExplicit(m MiddlewareLiveMappingCookieExplicit) {
-	srv.cookieExplicit = m(srv.cookieExplicit)
 }
 
 func (srv *serverLiveMapping) WrapCookieBody(m MiddlewareLiveMappingCookieBody) {
@@ -135,6 +119,10 @@ func (srv *serverLiveMapping) WrapQueryBody(m MiddlewareLiveMappingQueryBody) {
 
 func (srv *serverLiveMapping) WrapQueryImplicit(m MiddlewareLiveMappingQueryImplicit) {
 	srv.queryImplicit = m(srv.queryImplicit)
+}
+
+func (srv *serverLiveMapping) WrapCombined(m MiddlewareLiveMappingCombined) {
+	srv.combined = m(srv.combined)
 }
 
 func (srv *serverLiveMapping) WithMetrics(metrics *Metrics) {

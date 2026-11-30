@@ -8,14 +8,15 @@ import (
 
 // Live — стриминговый контракт: WebSocket (JSON-RPC streaming profile) и SSE для server-stream.
 //
+// @tg log-skip=token
+// @tg ws-path=/ws/live
 // @tg http-prefix=api/v1
 // @tg ws-server sse-server log metrics
-// @tg ws-path=/ws/live
 type Live interface {
-	// Subscribe — server-stream: params + explicit header + out chan + final count.
+	// Subscribe — server-stream: params + header overlay + out chan + final count.
 	// @tg stream=server
 	// @tg sse-path=/sse/live/subscribe
-	// @tg http-headers=token|X-Live-Token|explicit
+	// @tg http-headers=token|X-Live-Token
 	// @tg summary=`Subscribe to ticks`
 	Subscribe(ctx context.Context, symbol string, token string) (ticks <-chan dto.Tick, count int, err error)
 
@@ -35,15 +36,9 @@ type Live interface {
 // @tg http-prefix=api/v1
 // @tg ws-server sse-server log metrics
 // @tg ws-path=/ws/live-mapping/:room
+// @tg log-skip=token,session,ref
 // @tg desc=`Stream mapping modes: header/cookie/query/path`
 type LiveMapping interface {
-	// HeaderExplicit — token только из header (json:"-").
-	// @tg stream=server
-	// @tg sse-path=/sse/live-mapping/:room/header
-	// @tg http-headers=token|X-Map-Token|explicit
-	// @tg summary=`Stream explicit header`
-	HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error)
-
 	// HeaderBody — token в params и может быть переопределён header overlay.
 	// @tg stream=server
 	// @tg sse-path=/sse/live-mapping/:room/header-body
@@ -58,14 +53,7 @@ type LiveMapping interface {
 	// @tg summary=`Stream implicit header`
 	HeaderImplicit(ctx context.Context, room string, locale string, symbol string) (ticks <-chan dto.Tick, err error)
 
-	// CookieExplicit — session только из cookie.
-	// @tg stream=server
-	// @tg sse-path=/sse/live-mapping/:room/cookie
-	// @tg http-cookies=session|LiveSession|explicit
-	// @tg summary=`Stream explicit cookie`
-	CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error)
-
-	// CookieBody — ref в params + cookie overlay.
+	// CookieBody — ref в params и может быть переопределён cookie overlay.
 	// @tg stream=server
 	// @tg sse-path=/sse/live-mapping/:room/cookie-body
 	// @tg http-cookies=ref|LiveRef
@@ -99,4 +87,13 @@ type LiveMapping interface {
 	// @tg http-args=filter|filter|implicit
 	// @tg summary=`Stream implicit query`
 	QueryImplicit(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error)
+
+	// Combined — header, cookie и query в одном стриме (overlay с приоритетом).
+	// @tg stream=server
+	// @tg sse-path=/sse/live-mapping/:room/combined
+	// @tg http-headers=token|X-Map-Token
+	// @tg http-cookies=session|LiveSession
+	// @tg http-args=filter|filter
+	// @tg summary=`Stream combined header, cookie and query`
+	Combined(ctx context.Context, room string, token string, session string, filter string) (ticks <-chan dto.Tick, err error)
 }

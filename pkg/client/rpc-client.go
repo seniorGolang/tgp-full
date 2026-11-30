@@ -4,6 +4,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -26,8 +27,8 @@ func (cli *ClientRPC) recordRPCMetrics(method string, _begin time.Time, err erro
 	)
 	if err != nil {
 		success = false
-		ec, ok := err.(withErrorCode)
-		if ok {
+		var ec withErrorCode
+		if errors.As(err, &ec) {
 			errCode = ec.Code()
 		}
 	}
@@ -49,6 +50,9 @@ type retRPCAdd = func(sum int, err error)
 type retRPCInlineSingle = func(value string, err error)
 type retRPCReturnsError = func(err error)
 type retRPCEchoAnnotated = func(out dto.Annotated, err error)
+type retRPCEchoComposite = func(out dto.Composite, err error)
+type retRPCReturnsErrorWithData = func(err error)
+type retRPCReturnsInternal = func(err error)
 type retRPCSecretGreeting = func(greeting string, err error)
 
 func (cli *ClientRPC) Do(ctx context.Context) (err error) {
@@ -376,6 +380,168 @@ func (cli *ClientRPC) ReqEchoAnnotated(callback retRPCEchoAnnotated, payload dto
 				}
 			}
 			callback(_response_.Out, err)
+		}
+	}
+	return
+}
+
+func (cli *ClientRPC) EchoComposite(ctx context.Context, payload dto.Composite) (out dto.Composite, err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordRPCMetrics("echoComposite", _begin, err)
+	}(time.Now())
+
+	_request := requestRPCEchoComposite{Payload: payload}
+	var _response_ responseRPCEchoComposite
+	var rpcResponse *jsonrpc.ResponseRPC
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.echoComposite", _request); err != nil || rpcResponse == nil {
+		return
+	}
+	if rpcResponse.Error != nil {
+		if cli.errorDecoder != nil {
+			err = cli.errorDecoder(rpcResponse.Error.Raw())
+		} else {
+			err = fmt.Errorf("%s", rpcResponse.Error.Message)
+		}
+		return
+	}
+	if err = json.Unmarshal(rpcResponse.Result, &_response_); err != nil {
+		return
+	}
+	return _response_.Out, err
+}
+
+func (cli *ClientRPC) ReqEchoComposite(callback retRPCEchoComposite, payload dto.Composite) (_request RequestRPC) {
+
+	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
+		ID:      jsonrpc.NewID(),
+		JSONRPC: jsonrpc.Version,
+		Method:  "RPC.echoComposite",
+		Params:  requestRPCEchoComposite{Payload: payload},
+	}}
+	if callback != nil {
+		var _response_ responseRPCEchoComposite
+		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
+			if err == nil && rpcResponse != nil {
+				if rpcResponse.Error != nil {
+					if cli.errorDecoder != nil {
+						err = cli.errorDecoder(rpcResponse.Error.Raw())
+					} else {
+						err = fmt.Errorf("%s", rpcResponse.Error.Message)
+					}
+				} else {
+					err = json.Unmarshal(rpcResponse.Result, &_response_)
+				}
+			}
+			callback(_response_.Out, err)
+		}
+	}
+	return
+}
+
+func (cli *ClientRPC) ReturnsErrorWithData(ctx context.Context, id string) (err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordRPCMetrics("returnsErrorWithData", _begin, err)
+	}(time.Now())
+
+	_request := requestRPCReturnsErrorWithData{Id: id}
+	var _response_ responseRPCReturnsErrorWithData
+	var rpcResponse *jsonrpc.ResponseRPC
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.returnsErrorWithData", _request); err != nil || rpcResponse == nil {
+		return
+	}
+	if rpcResponse.Error != nil {
+		if cli.errorDecoder != nil {
+			err = cli.errorDecoder(rpcResponse.Error.Raw())
+		} else {
+			err = fmt.Errorf("%s", rpcResponse.Error.Message)
+		}
+		return
+	}
+	if err = json.Unmarshal(rpcResponse.Result, &_response_); err != nil {
+		return
+	}
+	return err
+}
+
+func (cli *ClientRPC) ReqReturnsErrorWithData(callback retRPCReturnsErrorWithData, id string) (_request RequestRPC) {
+
+	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
+		ID:      jsonrpc.NewID(),
+		JSONRPC: jsonrpc.Version,
+		Method:  "RPC.returnsErrorWithData",
+		Params:  requestRPCReturnsErrorWithData{Id: id},
+	}}
+	if callback != nil {
+		var _response_ responseRPCReturnsErrorWithData
+		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
+			if err == nil && rpcResponse != nil {
+				if rpcResponse.Error != nil {
+					if cli.errorDecoder != nil {
+						err = cli.errorDecoder(rpcResponse.Error.Raw())
+					} else {
+						err = fmt.Errorf("%s", rpcResponse.Error.Message)
+					}
+				} else {
+					err = json.Unmarshal(rpcResponse.Result, &_response_)
+				}
+			}
+			callback(err)
+		}
+	}
+	return
+}
+
+func (cli *ClientRPC) ReturnsInternal(ctx context.Context) (err error) {
+
+	defer func(_begin time.Time) {
+		cli.recordRPCMetrics("returnsInternal", _begin, err)
+	}(time.Now())
+
+	_request := requestRPCReturnsInternal{}
+	var _response_ responseRPCReturnsInternal
+	var rpcResponse *jsonrpc.ResponseRPC
+	if rpcResponse, err = cli.rpc.Call(ctx, "RPC.returnsInternal", _request); err != nil || rpcResponse == nil {
+		return
+	}
+	if rpcResponse.Error != nil {
+		if cli.errorDecoder != nil {
+			err = cli.errorDecoder(rpcResponse.Error.Raw())
+		} else {
+			err = fmt.Errorf("%s", rpcResponse.Error.Message)
+		}
+		return
+	}
+	if err = json.Unmarshal(rpcResponse.Result, &_response_); err != nil {
+		return
+	}
+	return err
+}
+
+func (cli *ClientRPC) ReqReturnsInternal(callback retRPCReturnsInternal) (_request RequestRPC) {
+
+	_request = RequestRPC{rpcRequest: &jsonrpc.RequestRPC{
+		ID:      jsonrpc.NewID(),
+		JSONRPC: jsonrpc.Version,
+		Method:  "RPC.returnsInternal",
+		Params:  requestRPCReturnsInternal{},
+	}}
+	if callback != nil {
+		var _response_ responseRPCReturnsInternal
+		_request.retHandler = func(err error, rpcResponse *jsonrpc.ResponseRPC) {
+			if err == nil && rpcResponse != nil {
+				if rpcResponse.Error != nil {
+					if cli.errorDecoder != nil {
+						err = cli.errorDecoder(rpcResponse.Error.Raw())
+					} else {
+						err = fmt.Errorf("%s", rpcResponse.Error.Message)
+					}
+				} else {
+					err = json.Unmarshal(rpcResponse.Result, &_response_)
+				}
+			}
+			callback(err)
 		}
 	}
 	return

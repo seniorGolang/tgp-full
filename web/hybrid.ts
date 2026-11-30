@@ -3,11 +3,9 @@ import {type BatchRequest} from './batch';
 import {Client} from './client';
 import {type ResponseHybridRpcPing} from './hybrid-exchange';
 import {JsonRpcClient} from './jsonrpc/client';
-import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC} from './jsonrpc/utils/jsonrpc';
-import {type MapBatchResult} from './jsonrpc/utils/ts';
+import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC, type ID} from './jsonrpc/utils/jsonrpc';
 
 export type retHybridRpcPing = (message:string | null, error:Error | null) => void;
-// JSON-RPC client for Hybrid service
 // Hybrid — контракт с jsonRPC-server и http-server на одном интерфейсе.
 export class HybridClient {
     private baseClient:Client;
@@ -59,10 +57,8 @@ export class HybridClient {
     return _request;
 }
 
-    // Executes a batch of JSON-RPC requests
-    // @param calls - Array of JSON-RPC calls to execute
-    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls:Calls): Promise<MapBatchResult<Calls>> {
-    return this.client.callBatch(calls) as MapBatchResult<Calls>;
+    async execBatch(calls:readonly JsonRpcCall<JsonRpcParams>[]): Promise<Map<ID, ResponseRPC> | null> {
+    return this.client.callBatch(calls);
 }
 
 }

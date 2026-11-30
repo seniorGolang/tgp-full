@@ -18,29 +18,6 @@ async function oneTickMeta(
 
 export const mappingCases: Case[] = [
     {
-        id: "liveMapping.headerExplicit",
-        contractId: "LiveMapping",
-        title: "SSE explicit header",
-        method: "SSE",
-        path: "/api/v1/sse/live-mapping/:room/header",
-        detail:
-            "Токен стрима нельзя класть в params. " +
-            "explicit header X-Map-Token читается только из заголовка; client передаёт token аргументом SSE-метода.",
-        contract:
-            "// @tg stream=server\n" +
-            "// @tg sse-path=/sse/live-mapping/:room/header\n" +
-            "// @tg http-headers=token|X-Map-Token|explicit\n" +
-            "HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().headerExplicitSSE(room, token, symbol, signal)",
-        run: async ({endpoint}) => {
-            const tick = await oneTickMeta(endpoint, (c, signal) =>
-                c.liveMapping().headerExplicitSSE("r1", "tok", "BTC", signal),
-            );
-            expect(tick.meta === "header-explicit:r1:tok", `meta=${tick.meta}`);
-            return tick;
-        },
-    },
-    {
         id: "liveMapping.headerBody",
         contractId: "LiveMapping",
         title: "SSE body header",
@@ -85,31 +62,6 @@ export const mappingCases: Case[] = [
                 {"X-Map-Locale": "ru"},
             );
             expect(tick.meta === "header-implicit:r1:ru", `meta=${tick.meta}`);
-            return tick;
-        },
-    },
-    {
-        id: "liveMapping.cookieExplicit",
-        contractId: "LiveMapping",
-        title: "SSE explicit cookie",
-        method: "SSE",
-        path: "/api/v1/sse/live-mapping/:room/cookie",
-        detail:
-            "Сессия стрима только из cookie LiveSession. " +
-            "explicit + document.cookie в playground; аргумент session остаётся в typed API.",
-        contract:
-            "// @tg stream=server\n" +
-            "// @tg sse-path=/sse/live-mapping/:room/cookie\n" +
-            "// @tg http-cookies=session|LiveSession|explicit\n" +
-            "CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error)",
-        clientCall: "client.liveMapping().cookieExplicitSSE(room, session, symbol, signal)",
-        run: async ({endpoint}) => {
-            const tick = await withCookie("LiveSession", "sess-1", () =>
-                oneTickMeta(endpoint, (c, signal) =>
-                    c.liveMapping().cookieExplicitSSE("r1", "sess-1", "BTC", signal),
-                ),
-            );
-            expect(tick.meta === "cookie-explicit:r1:sess-1", `meta=${tick.meta}`);
             return tick;
         },
     },

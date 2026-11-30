@@ -23,9 +23,9 @@ export function parseFormValue(val:string | null, kind:"string" | "number" | "bo
 }
     return val;
 }
-export function parseCSVFormValue(val:string | null, kind:"string" | "number" | "boolean" | "json"):(string | number | boolean | unknown)[] | undefined {
+export function parseCSVFormValue(val:string | null, kind:"string" | "number" | "boolean" | "json"):(string | number | boolean | unknown)[] {
     if (val == null) {
-    return undefined;
+    return [];
 }
     const out:(string | number | boolean | unknown)[] = [];
     for (const part of val.split(',')) {
@@ -33,11 +33,15 @@ export function parseCSVFormValue(val:string | null, kind:"string" | "number" | 
     if (elemStr === "") {
     continue;
 }
-    const elem = parseFormValue(elemStr, kind);
     if (kind === "number") {
-    out.push(typeof elem === "number" ? elem : 0);
+    const n = Number(elemStr);
+    if (Number.isNaN(n)) {
+    throw new Error("invalid element: " + elemStr);
+}
+    out.push(n);
     continue;
 }
+    const elem = parseFormValue(elemStr, kind);
     if (kind === "boolean") {
     out.push(elem === true);
     continue;
@@ -45,6 +49,16 @@ export function parseCSVFormValue(val:string | null, kind:"string" | "number" | 
     if (elem !== undefined) {
     out.push(elem);
 }
+};
+    return out;
+}
+export function sanitizeCookieValue(value:string):string {
+    let out = "";
+    for (const ch of value) {
+    if (ch === "\r" || ch === "\n" || ch === ";") {
+    continue;
+}
+    out += ch;
 };
     return out;
 }

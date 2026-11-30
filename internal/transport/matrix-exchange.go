@@ -7,7 +7,7 @@ import (
 )
 
 type requestMatrixHeaderRequired struct {
-	Token string `json:"-"`
+	Token string `dumper:"hide" json:"-"`
 }
 
 type responseMatrixHeaderRequired struct {
@@ -15,7 +15,7 @@ type responseMatrixHeaderRequired struct {
 }
 
 type requestMatrixCookieRequired struct {
-	Session string `json:"-"`
+	Session string `dumper:"hide" json:"-"`
 }
 
 type responseMatrixCookieRequired struct {
@@ -75,7 +75,7 @@ type requestMatrixDeprecatedOp struct{}
 type responseMatrixDeprecatedOp struct{}
 
 type requestMatrixArgDesc struct {
-	Token string `json:"-"`
+	Token string `dumper:"hide" json:"-"`
 }
 
 type responseMatrixArgDesc struct {

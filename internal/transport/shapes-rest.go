@@ -2,75 +2,44 @@
 package transport
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
-	"strconv"
 
 	"demo/internal/transport/srvctx"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
-func (http *httpShapes) postEntity(ctx context.Context, request requestShapesPostEntity) (response responseShapesPostEntity, err error) {
+func (http *httpShapes) servePostEntity(ftx fiber.Ctx) (err error) {
 
-	ctx = withMethodLogger(ctx, "shapes", "postEntity")
-
-	if response.Result, err = http.svc.PostEntity(ctx, request.Body); err != nil {
-		if http.errorHandler != nil {
-			err = http.errorHandler(err)
-		}
-	}
-	return
-}
-func (http *httpShapes) servePostEntity(ftx *fiber.Ctx) (err error) {
-
-	clientID := srvctx.GetClientID(ftx.UserContext())
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		defer func() {
-			if err == nil {
-				server.metrics.EntryRequestsTotal.WithLabelValues("rest", "ok", clientID).Inc()
-			}
-		}()
+	clientID := srvctx.GetClientID(ftx.Context())
+	if done := observeEntry(ftx, clientID, "rest"); done != nil {
+		defer done()
 	}
 	var request requestShapesPostEntity
 	bodyStream := decodeBodyReader(ftx)
 	if err = json.NewDecoder(bodyStream).Decode(&request); err != nil {
 		if errors.Is(err, errBodyTooLarge) {
-			if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-				server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "413", clientID).Inc()
-			}
+			countErrorResponse(ftx, clientID, "rest", fiber.StatusRequestEntityTooLarge)
 			ftx.Response().SetStatusCode(fiber.StatusRequestEntityTooLarge)
 			_, err = ftx.WriteString("request body too large")
 			return
 		}
-		if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-			server.metrics.ErrorResponsesTotal.WithLabelValues("rest", "400", clientID).Inc()
-		}
-		ftx.Response().SetStatusCode(fiber.StatusBadRequest)
-		_, err = ftx.WriteString("request body could not be decoded: " + err.Error())
-		return
+		return sendBadRequest(ftx, clientID, err)
 	}
 
 	var response responseShapesPostEntity
-	response, err = http.postEntity(ftx.UserContext(), request)
+	ctx := withMethodLogger(ftx.Context(), "shapes", "postEntity")
+	if response.Result, err = http.svc.postEntity(ctx, request.Body); err != nil {
+		if http.errorHandler != nil {
+			err = http.errorHandler(err)
+		}
+	}
 	if err == nil {
-		var iResponse any = response
-		if redirect, ok := iResponse.(withRedirect); ok {
-			return ftx.Redirect(redirect.RedirectTo())
+		if redirect, ok := any(response).(withRedirect); ok {
+			return ftx.Redirect().To(redirect.RedirectTo())
 		}
 
 		return sendResponse(ftx, response)
 	}
-	var statusCode int
-	if errCoder, ok := err.(withErrorCode); ok {
-		statusCode = errCoder.Code()
-		ftx.Status(statusCode)
-	} else {
-		statusCode = fiber.StatusInternalServerError
-		ftx.Status(statusCode)
-	}
-	if server, ok := ftx.Locals("server").(*Server); ok && server.metrics != nil {
-		server.metrics.ErrorResponsesTotal.WithLabelValues("rest", strconv.Itoa(statusCode), clientID).Inc()
-	}
-	return sendResponse(ftx, err)
+	return restErrorResponse(ftx, clientID, err)
 }

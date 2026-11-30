@@ -3,10 +3,9 @@ package webui
 import (
 	"embed"
 	"io/fs"
-	"net/http"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/filesystem"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
 )
 
 //go:embed all:dist
@@ -22,18 +21,25 @@ func Mount(app *fiber.App) {
 	}
 
 	app.Get(Prefix, sendIndex)
-	app.Use(Prefix, filesystem.New(filesystem.Config{
-		Root:   http.FS(sub),
+	app.Use(Prefix, static.New("/", static.Config{
+		FS:     sub,
 		Browse: false,
+		ModifyResponse: func(ctx fiber.Ctx) error {
+			// Статика без content-hash в имени файла: ревалидация обязательна
+			// (no-cache), иначе rebuild бинарника не доходит до браузеров.
+			ctx.Set(fiber.HeaderCacheControl, "no-cache")
+			return nil
+		},
 	}))
 }
 
-func sendIndex(ctx *fiber.Ctx) (err error) {
+func sendIndex(ctx fiber.Ctx) (err error) {
 
 	var body []byte
 	if body, err = distFS.ReadFile("dist/index.html"); err != nil {
 		return
 	}
 	ctx.Set(fiber.HeaderContentType, "text/html; charset=utf-8")
+	ctx.Set(fiber.HeaderCacheControl, "no-cache")
 	return ctx.Send(body)
 }

@@ -101,11 +101,6 @@ func (svc *Service) emitMeta(ctx context.Context, symbol string, meta string) (t
 	return
 }
 
-func (svc *Service) HeaderExplicit(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
-
-	return svc.emitMeta(ctx, symbol, "header-explicit:"+room+":"+token)
-}
-
 func (svc *Service) HeaderBody(ctx context.Context, room string, token string, symbol string) (ticks <-chan dto.Tick, err error) {
 
 	return svc.emitMeta(ctx, symbol, "header-body:"+room+":"+token)
@@ -114,11 +109,6 @@ func (svc *Service) HeaderBody(ctx context.Context, room string, token string, s
 func (svc *Service) HeaderImplicit(ctx context.Context, room string, locale string, symbol string) (ticks <-chan dto.Tick, err error) {
 
 	return svc.emitMeta(ctx, symbol, "header-implicit:"+room+":"+locale)
-}
-
-func (svc *Service) CookieExplicit(ctx context.Context, room string, session string, symbol string) (ticks <-chan dto.Tick, err error) {
-
-	return svc.emitMeta(ctx, symbol, "cookie-explicit:"+room+":"+session)
 }
 
 func (svc *Service) CookieBody(ctx context.Context, room string, ref string, symbol string) (ticks <-chan dto.Tick, err error) {
@@ -144,4 +134,9 @@ func (svc *Service) QueryBody(ctx context.Context, room string, filter string, s
 func (svc *Service) QueryImplicit(ctx context.Context, room string, filter string, symbol string) (ticks <-chan dto.Tick, err error) {
 
 	return svc.emitMeta(ctx, symbol, "query-implicit:"+room+":"+filter)
+}
+
+func (svc *Service) Combined(ctx context.Context, room string, token string, session string, filter string) (ticks <-chan dto.Tick, err error) {
+
+	return svc.emitMeta(ctx, filter, "combined:"+room+":"+token+":"+session)
 }

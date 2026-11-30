@@ -2,3 +2,5 @@
 package client
 
 const VersionASTg = "1.1.0"
+
+const maxErrorBodySize = 1048576

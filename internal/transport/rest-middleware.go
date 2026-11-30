@@ -7,6 +7,7 @@ import (
 
 	"demo/contracts"
 	"demo/contracts/dto"
+	"demo/pkg/token"
 )
 
 type RESTGetByPath func(ctx context.Context, id string) (item *dto.Item, err error)
@@ -25,6 +26,10 @@ type RESTMultipartUploadMulti func(ctx context.Context, partA io.Reader, partB i
 type RESTDownloadMultipart func(ctx context.Context) (part1 io.ReadCloser, part2 io.ReadCloser, err error)
 type RESTPostWithSuccess func(ctx context.Context, body dto.Item) (item *dto.Item, err error)
 type RESTReturnsError func(ctx context.Context) (err error)
+type RESTReturnsErrorData func(ctx context.Context, id string) (err error)
+type RESTQueryScalars func(ctx context.Context, count *int, ratio *float64, enabled *bool) (out string, err error)
+type RESTQuerySlice func(ctx context.Context, ids []int64, codes []token.Code) (out string, err error)
+type RESTQueryRequiredMix func(ctx context.Context, id string, q string, limit *int) (value string, err error)
 type RESTOptionsProbe func(ctx context.Context) (err error)
 type RESTXmlRoundTrip func(ctx context.Context, payload string) (out string, err error)
 
@@ -46,5 +51,9 @@ type MiddlewareRESTMultipartUploadMulti func(next RESTMultipartUploadMulti) REST
 type MiddlewareRESTDownloadMultipart func(next RESTDownloadMultipart) RESTDownloadMultipart
 type MiddlewareRESTPostWithSuccess func(next RESTPostWithSuccess) RESTPostWithSuccess
 type MiddlewareRESTReturnsError func(next RESTReturnsError) RESTReturnsError
+type MiddlewareRESTReturnsErrorData func(next RESTReturnsErrorData) RESTReturnsErrorData
+type MiddlewareRESTQueryScalars func(next RESTQueryScalars) RESTQueryScalars
+type MiddlewareRESTQuerySlice func(next RESTQuerySlice) RESTQuerySlice
+type MiddlewareRESTQueryRequiredMix func(next RESTQueryRequiredMix) RESTQueryRequiredMix
 type MiddlewareRESTOptionsProbe func(next RESTOptionsProbe) RESTOptionsProbe
 type MiddlewareRESTXmlRoundTrip func(next RESTXmlRoundTrip) RESTXmlRoundTrip

@@ -1,0 +1,1 @@
+{"version":3,"file":"hybrid-http.d.ts","sourceRoot":"","sources":["../hybrid-http.ts"],"names":[],"mappings":"AACA,OAAO,EAAC,MAAM,EAAC,MAAM,UAAU,CAAC;AAGhC,qBAAa,gBAAgB;IACzB,OAAO,CAAC,UAAU,CAAQ;gBAEd,WAAW,EAAC,MAAM;IAKjB,QAAQ,CAAC,GAAG,EAAC,MAAM,EAAE,MAAM,CAAC,EAAC,WAAW,GAAG,OAAO,CAAC,MAAM,CAAC;CA6B1E"}

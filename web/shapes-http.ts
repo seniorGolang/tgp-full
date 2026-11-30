@@ -10,7 +10,6 @@ export namespace filters {
     subjects?:string[];
 }
 }
-// HTTP клиент для сервиса Shapes
 export class ShapesHTTPClient {
     private baseClient:Client;
 
@@ -19,7 +18,7 @@ export class ShapesHTTPClient {
 }
 
     // PostEntity — HTTP body с dto.Entity (swagger + HTTP client).
-    public async postEntity(body:dto.Entity): Promise<dto.Entity> {
+    public async postEntity(body:dto.Entity, signal?:AbortSignal): Promise<dto.Entity> {
     const _params_ =  {body:body
  };
     let _path_ = "/api/v1/shapes/entity";
@@ -37,6 +36,7 @@ export class ShapesHTTPClient {
     const _response_ = await fetch(_url_,  {method:"POST"
 ,headers:_headers_
 ,body:_body_
+,signal:signal
  });
     if (_response_.status != 200) {
         const _errorBody_ = await _response_.text();

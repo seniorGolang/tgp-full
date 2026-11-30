@@ -2,7 +2,6 @@
 import {Client} from './client';
 import {type ResponseHybridHttpEcho} from './hybrid-exchange';
 
-// HTTP клиент для сервиса Hybrid
 export class HybridHTTPClient {
     private baseClient:Client;
 
@@ -11,12 +10,16 @@ export class HybridHTTPClient {
 }
 
     // HttpEcho — явный HTTP-метод на том же интерфейсе.
-    public async httpEcho(msg:string): Promise<string> {
+    public async httpEcho(msg:string, signal?:AbortSignal): Promise<string> {
     const _params_ =  {msg:msg
  };
     let _path_ = "/api/v1/hybrid/echo";
     let _url_ = this.baseClient.resolveURL(_path_);
-    _url_ = _url_ + "?msg=" + encodeURIComponent(_params_.msg);
+    const _query_ = new URLSearchParams();
+    _query_.set("msg", _params_.msg);
+    if (_query_.toString() !== "") {
+    _url_ = _url_ + "?" + _query_.toString();
+}
     const _clientHeaders_:Record<string, string> = await this.baseClient.getHeaders();
     const _headers_ = new Headers();
     _headers_.set("Accept", "application/json");
@@ -25,6 +28,7 @@ export class HybridHTTPClient {
 };
     const _response_ = await fetch(_url_,  {method:"GET"
 ,headers:_headers_
+,signal:signal
  });
     if (_response_.status != 200) {
         const _errorBody_ = await _response_.text();

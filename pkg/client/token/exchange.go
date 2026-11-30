@@ -5,6 +5,7 @@ package token
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -15,6 +16,7 @@ type exchange struct {
 	tokenURL string
 	subject  oauth2.TokenSource
 	audience string
+	base     http.RoundTripper
 }
 
 func Exchange(tokenURL string, subject oauth2.TokenSource, audience string, opts ...Option) (src oauth2.TokenSource, err error) {
@@ -39,6 +41,7 @@ func Exchange(tokenURL string, subject oauth2.TokenSource, audience string, opts
 		tokenURL: tokenURL,
 		subject:  subject,
 		audience: audience,
+		base:     cfg.base,
 	}, cfg)
 	return
 }
@@ -66,5 +69,5 @@ func (src *exchange) TokenContext(ctx context.Context) (token *oauth2.Token, err
 	form.Set("subject_token", subjectToken.AccessToken)
 	form.Set("subject_token_type", tokenTypeAccess)
 	form.Set("audience", src.audience)
-	return fetchToken(ctx, src.tokenURL, form)
+	return fetchToken(ctx, src.base, src.tokenURL, form)
 }

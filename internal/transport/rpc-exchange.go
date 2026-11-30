@@ -42,6 +42,24 @@ type responseRPCEchoAnnotated struct {
 	Out dto.Annotated `json:"out"`
 }
 
+type requestRPCEchoComposite struct {
+	Payload dto.Composite `json:"payload"`
+}
+
+type responseRPCEchoComposite struct {
+	Out dto.Composite `json:"out"`
+}
+
+type requestRPCReturnsErrorWithData struct {
+	Id string `json:"id"`
+}
+
+type responseRPCReturnsErrorWithData struct{}
+
+type requestRPCReturnsInternal struct{}
+
+type responseRPCReturnsInternal struct{}
+
 type requestRPCSecretGreeting struct {
 	Secret string `dumper:"hide" json:"secret"`
 	Name   string `json:"name"`

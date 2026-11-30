@@ -11,5 +11,4 @@ type Metadata struct {
 
 const WellKnownPath = "/.well-known/oauth-protected-resource"
 
-// MethodsHeader is the RFC 9728 bearer_methods_supported value for Authorization header.
 var MethodsHeader = []string{"header"}

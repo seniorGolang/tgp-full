@@ -20,7 +20,6 @@ import {RPCClient} from './rpc';
 import {ShapesClient} from './shapes';
 import {ShapesHTTPClient} from './shapes-http';
 
-// Base client for all services
 export class Client {
     private rpcClient:JsonRpcClient;
     private endpoint:string;
@@ -48,8 +47,7 @@ export class Client {
     return this.endpoint;
 }
 
-    // Resolves a declared route against the endpoint path with overlapping segment collapse
-resolveURL(path:string, query?:Record<string, string>):string {
+    resolveURL(path:string, query?:Record<string, string>):string {
     const url = new URL(this.endpoint);
     const route = path.startsWith("/") ? path : ("/" + path);
     url.pathname = this.joinEndpointPath(url.pathname, route);
@@ -109,13 +107,11 @@ resolveURL(path:string, query?:Record<string, string>):string {
     return true;
 }
 
-    // Decodes JSON-RPC error object from response
-decodeRPCError(errData:unknown):Error {
+    decodeRPCError(errData:unknown):Error {
     return this.options.errorDecoder!(errData);
 }
 
-    // Decodes REST HTTP error response body
-decodeHTTPError(statusCode:number, contentType:string, body:string):Error {
+    decodeHTTPError(statusCode:number, contentType:string, body:string):Error {
     return this.options.httpErrorDecoder!(statusCode, contentType, body);
 }
 
@@ -124,8 +120,7 @@ async getHeaders(): Promise<Record<string, string>> {
     return buildClientHeaders(this.options);
 }
 
-    // Executes a batch of JSON-RPC requests
-async batch(requests:BatchRequest[]): Promise<void> {
+    async batch(requests:BatchRequest[]): Promise<void> {
     const rpcRequests:RequestRPC[] = [];
     const callbacks:Map<ID, RpcCallback> = new Map();
     const requestIDs:Set<ID> = new Set();
@@ -139,7 +134,16 @@ async batch(requests:BatchRequest[]): Promise<void> {
         callbacks.set(request.rpcRequest.id, request.retHandler);
     }
 }
-    const rpcResponses:Map<ID, ResponseRPC> | null = await this.rpcClient.callBatch(rpcRequests);
+    let rpcResponses:Map<ID, ResponseRPC> | null = null;
+    try {
+    rpcResponses = await this.rpcClient.callBatch(rpcRequests);
+} catch (_error) {
+    const caught = _error instanceof Error ? _error : new Error(String(_error));
+    for (const callback of callbacks.values()) {
+    callback(caught, null);
+}
+    return ;
+}
     if (rpcResponses === null) {
         for (const callback of callbacks.values()) {
     callback(new Error("batch request failed"), null);
@@ -220,9 +224,6 @@ shapesHTTP():ShapesHTTPClient {
 }
 
 }
-// Creates a new base client
-// @param endpoint - Server endpoint URL
-// @param opts - Optional client configuration
 export function newClient(endpoint:string, opts?:Partial<ClientOptions>):Client {
     return new Client(endpoint, opts);
 }

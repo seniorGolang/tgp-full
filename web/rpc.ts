@@ -2,12 +2,17 @@
 import {type BatchRequest} from './batch';
 import {Client} from './client';
 import {JsonRpcClient} from './jsonrpc/client';
-import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC} from './jsonrpc/utils/jsonrpc';
-import {type MapBatchResult} from './jsonrpc/utils/ts';
-import {type RequestRPCEcho, type ResponseRPCEcho, type RequestRPCAdd, type ResponseRPCAdd, type ResponseRPCInlineSingle, type RequestRPCEchoAnnotated, type ResponseRPCEchoAnnotated, type RequestRPCSecretGreeting, type ResponseRPCSecretGreeting} from './rpc-exchange';
+import {type JsonRpcCall, type JsonRpcParams, type ResponseRPC, type ID} from './jsonrpc/utils/jsonrpc';
+import {type RequestRPCEcho, type ResponseRPCEcho, type RequestRPCAdd, type ResponseRPCAdd, type ResponseRPCInlineSingle, type RequestRPCEchoAnnotated, type ResponseRPCEchoAnnotated, type RequestRPCEchoComposite, type ResponseRPCEchoComposite, type RequestRPCReturnsErrorWithData, type RequestRPCSecretGreeting, type ResponseRPCSecretGreeting} from './rpc-exchange';
 import * as dto from './rpc-exchange';
 
-// Error type: errs.NotFound
+export interface errsError {
+    message:string;
+    code:number;
+    trKey:string;
+    data?:any;
+    cause?:any;
+}
 export interface errsNotFound {
     message:string;
     code:number;
@@ -15,16 +20,19 @@ export interface errsNotFound {
     data?:any;
     cause?:any;
 }
-// Union type for possible errors of ReturnsError method
 export type ReturnsErrorError =errsNotFound;
+export type ReturnsErrorWithDataError =errsError;
+export type ReturnsInternalError =errsError;
 export type retRPCDo = (error:Error | null) => void;
 export type retRPCEcho = (out:string | null, error:Error | null) => void;
 export type retRPCAdd = (sum:number | null, error:Error | null) => void;
 export type retRPCInlineSingle = (value:string | null, error:Error | null) => void;
 export type retRPCReturnsError = (error:Error | null) => void;
 export type retRPCEchoAnnotated = (out:dto.Annotated | null, error:Error | null) => void;
+export type retRPCEchoComposite = (out:dto.Composite | null, error:Error | null) => void;
+export type retRPCReturnsErrorWithData = (error:Error | null) => void;
+export type retRPCReturnsInternal = (error:Error | null) => void;
 export type retRPCSecretGreeting = (greeting:string | null, error:Error | null) => void;
-// JSON-RPC client for RPC service
 // RPC — контракт только JSON-RPC: все аспекты (метод без/с параметрами, batch, ошибки).
 export class RPCClient {
     private baseClient:Client;
@@ -285,6 +293,131 @@ export class RPCClient {
     return _request;
 }
 
+    // EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+    public async echoComposite(payload:dto.Composite): Promise<dto.Composite> {
+    const params:RequestRPCEchoComposite =  {payload:payload
+ };
+    const execResult = await this.client.exec("RPC.echoComposite", params);
+    if (execResult.type !== "success") {
+        throw this.baseClient.decodeRPCError(execResult.error);
+    }
+    const result:ResponseRPCEchoComposite = execResult.result as ResponseRPCEchoComposite;
+    return result.out;
+}
+
+    // EchoComposite — DTO с desc на скаляре, $ref (allOf), массиве и pointer-полем (oneOf nullable).
+    reqEchoComposite(callback:retRPCEchoComposite, payload:dto.Composite):BatchRequest {
+    const params:RequestRPCEchoComposite =  {payload:payload
+ };
+    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
+,method: "RPC.echoComposite"
+,params: params
+,id:this.baseClient.getRpcClient().generateId()
+ }
+,retHandler: undefined
+ };
+    if (callback) {
+        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
+    if (error === null && rpcResponse) {
+        if (rpcResponse.error) {
+            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+            callback(null, rpcErr);
+        }
+        if (rpcResponse &&  ! rpcResponse.error) {
+            const result:ResponseRPCEchoComposite = rpcResponse.result as ResponseRPCEchoComposite;
+            callback(result.out, null);
+        }
+    }
+    if (error ||  ! rpcResponse) {
+        callback(null, error || new Error("unknown error"));
+    }
+};
+    }
+    return _request;
+}
+
+    // ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+    public async returnsErrorWithData(id:string): Promise<void> {
+    const params:RequestRPCReturnsErrorWithData =  {id:id
+ };
+    const execResult = await this.client.exec("RPC.returnsErrorWithData", params);
+    if (execResult.type !== "success") {
+        throw this.baseClient.decodeRPCError(execResult.error);
+    }
+    return;
+}
+
+    // ReturnsErrorWithData — ошибка с data (passthrough в error.data JSON-RPC).
+    reqReturnsErrorWithData(callback:retRPCReturnsErrorWithData, id:string):BatchRequest {
+    const params:RequestRPCReturnsErrorWithData =  {id:id
+ };
+    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
+,method: "RPC.returnsErrorWithData"
+,params: params
+,id:this.baseClient.getRpcClient().generateId()
+ }
+,retHandler: undefined
+ };
+    if (callback) {
+        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
+    if (error === null && rpcResponse) {
+        if (rpcResponse.error) {
+            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+            callback(rpcErr);
+        }
+        if (rpcResponse &&  ! rpcResponse.error) {
+            callback(null);
+        }
+    }
+    if (error ||  ! rpcResponse) {
+        callback(error || new Error("unknown error"));
+    }
+};
+    }
+    return _request;
+}
+
+    // ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data
+    // внутренней формы на wire не идут, код подставляется из Code().
+    public async returnsInternal(): Promise<void> {
+    const params:Record<string, never> =  { };
+    const execResult = await this.client.exec("RPC.returnsInternal", params);
+    if (execResult.type !== "success") {
+        throw this.baseClient.decodeRPCError(execResult.error);
+    }
+    return;
+}
+
+    // ReturnsInternal — errs.Internal с разделением (Internal(err)): message+data
+    // внутренней формы на wire не идут, код подставляется из Code().
+    reqReturnsInternal(callback:retRPCReturnsInternal):BatchRequest {
+    const params:Record<string, never> =  { };
+    const _request:BatchRequest =  {rpcRequest: {jsonrpc: "2.0"
+,method: "RPC.returnsInternal"
+,params: params
+,id:this.baseClient.getRpcClient().generateId()
+ }
+,retHandler: undefined
+ };
+    if (callback) {
+        _request.retHandler = (error:Error | null, rpcResponse:ResponseRPC | null) =>  {
+    if (error === null && rpcResponse) {
+        if (rpcResponse.error) {
+            const rpcErr = this.baseClient.decodeRPCError(rpcResponse.error);
+            callback(rpcErr);
+        }
+        if (rpcResponse &&  ! rpcResponse.error) {
+            callback(null);
+        }
+    }
+    if (error ||  ! rpcResponse) {
+        callback(error || new Error("unknown error"));
+    }
+};
+    }
+    return _request;
+}
+
     // SecretGreeting — log-skip на аргументе метода.
     public async secretGreeting(secret:string, name:string): Promise<string> {
     const params:RequestRPCSecretGreeting =  {secret:secret
@@ -330,10 +463,8 @@ export class RPCClient {
     return _request;
 }
 
-    // Executes a batch of JSON-RPC requests
-    // @param calls - Array of JSON-RPC calls to execute
-    async execBatch<Calls extends readonly JsonRpcCall<JsonRpcParams>[]>(calls:Calls): Promise<MapBatchResult<Calls>> {
-    return this.client.callBatch(calls) as MapBatchResult<Calls>;
+    async execBatch(calls:readonly JsonRpcCall<JsonRpcParams>[]): Promise<Map<ID, ResponseRPC> | null> {
+    return this.client.callBatch(calls);
 }
 
 }

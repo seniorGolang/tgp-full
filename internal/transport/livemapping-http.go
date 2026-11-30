@@ -3,38 +3,24 @@ package transport
 
 import (
 	"demo/contracts"
-	"github.com/gofiber/contrib/websocket"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/contrib/v3/websocket"
+	"github.com/gofiber/fiber/v3"
 )
 
 type httpLiveMapping struct {
 	errorHandler ErrorHandler
 	svc          *serverLiveMapping
-	base         contracts.LiveMapping
 	srv          *Server
 }
 
 func newLiveMapping(svcLiveMapping contracts.LiveMapping) (srv *httpLiveMapping) {
 
-	srv = &httpLiveMapping{
-		base: svcLiveMapping,
-		svc:  newServerLiveMapping(svcLiveMapping),
-	}
+	srv = &httpLiveMapping{svc: newServerLiveMapping(svcLiveMapping)}
 	return
 }
 
 func (http *httpLiveMapping) Service() *serverLiveMapping {
 	return http.svc
-}
-
-func (http *httpLiveMapping) WithLog() *httpLiveMapping {
-	http.svc.WithLog()
-	return http
-}
-
-func (http *httpLiveMapping) WithMetrics(metrics *Metrics) *httpLiveMapping {
-	http.svc.WithMetrics(metrics)
-	return http
 }
 
 func (http *httpLiveMapping) WithErrorHandler(handler ErrorHandler) *httpLiveMapping {
@@ -43,16 +29,23 @@ func (http *httpLiveMapping) WithErrorHandler(handler ErrorHandler) *httpLiveMap
 }
 
 func (http *httpLiveMapping) SetRoutes(route *fiber.App) {
-	route.Use("/api/v1/ws/live-mapping/:room", func(ftx *fiber.Ctx) (err error) {
+	inFlight := http.srv.inFlightMiddleware
+	route.Use("/api/v1/ws/live-mapping/:room", func(ftx fiber.Ctx) (err error) {
 		if !websocket.IsWebSocketUpgrade(ftx) {
 			return fiber.ErrUpgradeRequired
+		}
+		if http.srv != nil && http.srv.wsOriginSame {
+			origin := ftx.Get("Origin")
+			if origin != "" && !wsOriginMatches(origin, ftx.Hostname()) {
+				return fiber.ErrForbidden
+			}
 		}
 		if http.srv != nil {
 			if !http.srv.acquireWS() {
 				return fiber.NewError(fiber.StatusServiceUnavailable, "too many WS connections")
 			}
 		}
-		ftx.Locals("wsCtx", ftx.UserContext())
+		ftx.Locals("wsCtx", ftx.Context())
 		if err = ftx.Next(); err != nil {
 			if http.srv != nil {
 				http.srv.releaseWS()
@@ -61,14 +54,13 @@ func (http *httpLiveMapping) SetRoutes(route *fiber.App) {
 		}
 		return
 	})
-	route.Get("/api/v1/ws/live-mapping/:room", websocket.New(http.serveWS))
-	route.Post("/api/v1/sse/live-mapping/:room/header", http.serveSSEHeaderExplicit)
-	route.Post("/api/v1/sse/live-mapping/:room/header-body", http.serveSSEHeaderBody)
-	route.Post("/api/v1/sse/live-mapping/:room/header-implicit", http.serveSSEHeaderImplicit)
-	route.Post("/api/v1/sse/live-mapping/:room/cookie", http.serveSSECookieExplicit)
-	route.Post("/api/v1/sse/live-mapping/:room/cookie-body", http.serveSSECookieBody)
-	route.Post("/api/v1/sse/live-mapping/:room/cookie-implicit", http.serveSSECookieImplicit)
-	route.Post("/api/v1/sse/live-mapping/:room/query", http.serveSSEQueryExplicit)
-	route.Post("/api/v1/sse/live-mapping/:room/query-body", http.serveSSEQueryBody)
-	route.Post("/api/v1/sse/live-mapping/:room/query-implicit", http.serveSSEQueryImplicit)
+	route.Get("/api/v1/ws/live-mapping/:room", inFlight, websocket.New(http.serveWS))
+	route.Post("/api/v1/sse/live-mapping/:room/header-body", inFlight, http.serveSSEHeaderBody)
+	route.Post("/api/v1/sse/live-mapping/:room/header-implicit", inFlight, http.serveSSEHeaderImplicit)
+	route.Post("/api/v1/sse/live-mapping/:room/cookie-body", inFlight, http.serveSSECookieBody)
+	route.Post("/api/v1/sse/live-mapping/:room/cookie-implicit", inFlight, http.serveSSECookieImplicit)
+	route.Post("/api/v1/sse/live-mapping/:room/query", inFlight, http.serveSSEQueryExplicit)
+	route.Post("/api/v1/sse/live-mapping/:room/query-body", inFlight, http.serveSSEQueryBody)
+	route.Post("/api/v1/sse/live-mapping/:room/query-implicit", inFlight, http.serveSSEQueryImplicit)
+	route.Post("/api/v1/sse/live-mapping/:room/combined", inFlight, http.serveSSECombined)
 }

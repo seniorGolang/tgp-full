@@ -200,6 +200,93 @@ func (m loggerRPC) EchoAnnotated(ctx context.Context, payload dto.Annotated) (ou
 	return m.next.EchoAnnotated(ctx, payload)
 }
 
+func (m loggerRPC) EchoComposite(ctx context.Context, payload dto.Composite) (out dto.Composite, err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 4)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCEchoComposite{Payload: payload}))
+		_attrs_ = append(_attrs_, viewer.Any("response", responseRPCEchoComposite{Out: out}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call echoComposite", _attrs_...)
+			return
+		}
+		sLogger.Info("call echoComposite", _attrs_...)
+	}()
+	return m.next.EchoComposite(ctx, payload)
+}
+
+func (m loggerRPC) ReturnsErrorWithData(ctx context.Context, id string) (err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 3)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		_attrs_ = append(_attrs_, viewer.Any("request", requestRPCReturnsErrorWithData{Id: id}))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call returnsErrorWithData", _attrs_...)
+			return
+		}
+		sLogger.Info("call returnsErrorWithData", _attrs_...)
+	}()
+	return m.next.ReturnsErrorWithData(ctx, id)
+}
+
+func (m loggerRPC) ReturnsInternal(ctx context.Context) (err error) {
+	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
+	if sLogger == nil {
+		sLogger = slog.Default()
+	}
+	_begin_ := time.Now()
+	defer func() {
+		r := recover()
+		if r != nil {
+			panic(r)
+		}
+		if !sLogger.Enabled(ctx, slog.LevelInfo) && err == nil || !sLogger.Enabled(ctx, slog.LevelError) && err != nil {
+			return
+		}
+		_attrs_ := make([]any, 0, 2)
+		_attrs_ = append(_attrs_, slog.String("took", time.Since(_begin_).String()))
+		if err != nil {
+			_attrs_ = append(_attrs_, slog.Any("error", err))
+		}
+		if err != nil {
+			sLogger.Error("call returnsInternal", _attrs_...)
+			return
+		}
+		sLogger.Info("call returnsInternal", _attrs_...)
+	}()
+	return m.next.ReturnsInternal(ctx)
+}
+
 func (m loggerRPC) SecretGreeting(ctx context.Context, secret string, name string) (greeting string, err error) {
 	sLogger := srvctx.FromCtx[*slog.Logger](ctx)
 	if sLogger == nil {
